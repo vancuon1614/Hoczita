@@ -52,6 +52,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   bool _isSavingScore = false;
   late List<String?> _userAnswers;
   late List<bool?> _questionResults;
+  dynamic _gameActiveNotifier;
 
   bool get _isEnglishGame {
     final cleanCode = GameCodeRegistry.getCodeFromInternalName(widget.gameName);
@@ -90,7 +91,8 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     _startQuestion();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(isGameActiveProvider.notifier).state = true;
+      _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+      _gameActiveNotifier?.state = true;
       _precacheImages();
     });
   }
@@ -110,7 +112,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     _timerController.dispose();
     TtsService.instance.stopAll();
     super.dispose();

@@ -49,10 +49,12 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
   int _secondsRemaining = 10;
   bool _isGameOver = false;
   bool _isSavingScore = false;
+  dynamic _gameActiveNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     _stopwatch = Stopwatch()..start();
     _timerController = AnimationController(
       vsync: this,
@@ -80,7 +82,7 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     _timerController.dispose();
     TtsService.instance.stopAll();
     super.dispose();

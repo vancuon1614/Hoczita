@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
@@ -45,6 +46,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
   int? _secondCardIndex;
   bool _isBusy = false;
   Timer? _singleCardAutoCloseTimer;
+  dynamic _gameActiveNotifier;
 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _timer;
@@ -192,13 +194,14 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
     _setupGame();
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(isGameActiveProvider.notifier).state = true;
+      _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+      _gameActiveNotifier?.state = true;
     });
   }
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     _singleCardAutoCloseTimer?.cancel();
     _timer?.cancel();
     _stopwatch.stop();
@@ -423,11 +426,12 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
             final availableHeight = constraints.maxHeight;
             // Trừ phần Header (~38px) + Banner (~36px) + spacings (~20px) + đệm đáy an toàn (~16px)
             final availableGridHeight = (availableHeight - 110.0).clamp(320.0, 720.0);
-            final availableGridWidth = constraints.maxWidth - (horizontalPadding * 2);
+            final contentWidth = min(constraints.maxWidth, 480.0);
+            final availableGridWidth = contentWidth - (horizontalPadding * 2);
 
             final itemWidth = (availableGridWidth - (crossAxisSpacing * 3)) / 4;
             final itemHeight = (availableGridHeight - (mainAxisSpacing * 3)) / 4;
-            final dynamicAspectRatio = (itemWidth / itemHeight).clamp(0.59, 0.65);
+            final dynamicAspectRatio = (itemWidth / itemHeight).clamp(0.58, 0.72);
             final remaining = 8 - _matchedPairsCount;
             final isNearEnd = remaining <= 3 && remaining > 0;
 

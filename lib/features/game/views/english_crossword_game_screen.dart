@@ -74,10 +74,12 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
   int _easyStars = 0;
   int _mediumStars = 0;
   int _hardStars = 0;
+  dynamic _gameActiveNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(isGameActiveProvider.notifier).state = true;
@@ -104,7 +106,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
     ]);
@@ -413,7 +415,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
           ),
           TextButton(
             onPressed: () {
-              ref.read(isGameActiveProvider.notifier).state = false;
+              _gameActiveNotifier?.state = false;
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // quit game screen
             },

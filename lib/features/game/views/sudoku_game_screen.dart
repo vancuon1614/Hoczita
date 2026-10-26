@@ -68,10 +68,14 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   bool _isGameOver = false;
 
   Set<int> _conflicts = {};
+  dynamic _gameActiveNotifier;
+  dynamic _chatContextNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+    _chatContextNotifier = ref.read(chatContextProvider.notifier);
     _difficulty = widget.initialDifficulty;
     if (widget.multiplayerService != null && widget.multiplayerService!.currentPuzzle != null) {
       _puzzle = widget.multiplayerService!.currentPuzzle!;
@@ -98,8 +102,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
 
   @override
   void dispose() {
-    ref.read(chatContextProvider.notifier).state = null;
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _chatContextNotifier?.state = null;
+    _gameActiveNotifier?.state = false;
     _gameTimer?.cancel();
     widget.multiplayerService?.removeListener(_onMultiplayerUpdate);
     super.dispose();

@@ -160,12 +160,14 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
   int _undoCount = 0;
   int _hintCount = 0;
   int _score = 0;
+  dynamic _gameActiveNotifier;
   
   Offset? _lastLocalPosition;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     _generatePuzzle();
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -175,7 +177,7 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     _timer?.cancel();
     super.dispose();
   }

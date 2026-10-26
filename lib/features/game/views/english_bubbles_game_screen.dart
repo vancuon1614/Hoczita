@@ -1083,73 +1083,84 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
   }
 
   // ==========================================
-  // SCREEN 1: INTRO / LOBBY (ĐỒNG BỘ BỐ CỤC THEO THIẾT KẾ MẪU)
+  // SCREEN 1: INTRO / LOBBY (ĐỒNG BỘ BỐ CỤC VÀ TƯƠNG THÍCH MỌI TỶ LỆ MÀN HÌNH)
   // ==========================================
   Widget _buildIntroScreen() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenHeight = constraints.maxHeight;
-        final isShortScreen = screenHeight < 540;
+        final screenWidth = constraints.maxWidth;
+        final isShortScreen = screenHeight < 640;
 
         Widget introBody;
         if (isShortScreen) {
-          // Màn hình quá ngắn (landscape hoặc máy cũ cực nhỏ): cuộn an toàn
+          // Màn hình ngắn (16:9, màn hình nhỏ, hoặc chế độ ngang): cuộn an toàn và co giãn linh hoạt
           introBody = SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 240,
-                  width: double.infinity,
-                  child: _buildFloatingBubblesSky(
-                    width: constraints.maxWidth - 40,
-                    height: 240,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _buildIntroTutorialCard(),
-                const SizedBox(height: 16),
-                _buildIntroStartButton(),
-                const SizedBox(height: 10),
-                _buildIntroHighScore(),
-                const SizedBox(height: 16),
-              ],
-            ),
-          );
-        } else {
-          // Bố cục chuẩn như thiết kế mẫu (media_1792748609068_2c2d9d27.png):
-          // - 3 quả bóng từ vựng lơ lửng chiếm trọn vùng trời ở giữa (Expanded)
-          // - Cụm nút BẮT ĐẦU + thẻ hướng dẫn được ghim sát đáy màn hình (loại bỏ khoảng trống chết)
-          introBody = Column(
-            children: [
-              // Khu vực bong bóng lơ lửng ở giữa chiếm toàn bộ không gian còn lại
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, skyConstraints) {
-                    return _buildFloatingBubblesSky(
-                      width: skyConstraints.maxWidth,
-                      height: skyConstraints.maxHeight,
-                    );
-                  },
-                ),
-              ),
-
-              // Cụm hướng dẫn + Nút Bắt đầu + Kỷ lục ghim sát đáy
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildIntroTutorialCard(),
-                    const SizedBox(height: 16),
-                    _buildIntroStartButton(),
-                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: (screenHeight * 0.38).clamp(180.0, 260.0).toDouble(),
+                      width: double.infinity,
+                      child: _buildFloatingBubblesSky(
+                        width: min(screenWidth - 40, 480.0),
+                        height: (screenHeight * 0.38).clamp(180.0, 260.0).toDouble(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildIntroTutorialCard(isCompact: true),
+                    const SizedBox(height: 12),
+                    _buildIntroStartButton(height: 48.0),
+                    const SizedBox(height: 8),
                     _buildIntroHighScore(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),
-            ],
+            ),
+          );
+        } else {
+          // Màn hình chuẩn & màn hình dài (18:9, 19.5:9, 20:9, tablet):
+          // Căn giữa với maxWidth để không bị bè ngang trên màn hình rộng / tablet
+          introBody = Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                children: [
+                  // Khu vực bong bóng lơ lửng chiếm trọn không gian ở giữa
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, skyConstraints) {
+                        return _buildFloatingBubblesSky(
+                          width: skyConstraints.maxWidth,
+                          height: skyConstraints.maxHeight,
+                        );
+                      },
+                    ),
+                  ),
+
+                  // Cụm hướng dẫn + Nút Bắt đầu + Kỷ lục ghim sát đáy
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildIntroTutorialCard(),
+                        const SizedBox(height: 14),
+                        _buildIntroStartButton(),
+                        const SizedBox(height: 8),
+                        _buildIntroHighScore(),
+                        const SizedBox(height: 14),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         }
 
@@ -1168,75 +1179,80 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
   }
 
   Widget _buildIntroTopBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Nút quay lại tròn
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: EnglishBubblesColors.borderLight),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: EnglishBubblesColors.textPrimary, size: 18),
-            ),
-          ),
-
-          // Tiêu đề + Icon (i) ngay cạnh
-          Row(
-            mainAxisSize: MainAxisSize.min,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Bong Bóng Tiếng Anh',
-                style: GoogleFonts.baloo2(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: EnglishBubblesColors.primaryCobalt,
+              // Nút quay lại tròn
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: EnglishBubblesColors.borderLight),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: EnglishBubblesColors.textPrimary, size: 18),
                 ),
               ),
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: _showReferenceSheet,
-                child: Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: EnglishBubblesColors.borderCobalt),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
+
+              // Tiêu đề + Icon (i) ngay cạnh
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Bong Bóng Tiếng Anh',
+                    style: GoogleFonts.baloo2(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: EnglishBubblesColors.primaryCobalt,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: _showReferenceSheet,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: EnglishBubblesColors.borderCobalt),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
-                    ],
+                      child: const Center(
+                        child: Icon(Icons.info_outline_rounded, color: EnglishBubblesColors.primaryCobalt, size: 15),
+                      ),
+                    ),
                   ),
-                  child: const Center(
-                    child: Icon(Icons.info_outline_rounded, color: EnglishBubblesColors.primaryCobalt, size: 15),
-                  ),
-                ),
+                ],
               ),
+
+              // Nút bật/tắt âm thanh tròn
+              const GameSoundToggleButton(isPlayScreen: false),
             ],
           ),
-
-          // Nút bật/tắt âm thanh tròn
-          const GameSoundToggleButton(isPlayScreen: false),
-        ],
+        ),
       ),
     );
   }
@@ -1256,22 +1272,20 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
         final dy3 = sin(t + 4.2) * 9.0;
         final dx3 = cos(t * 0.6 + 2.8) * 5.0;
 
-        // Kích thước bong bóng tương tự hình mẫu
-        final double d1 = (height * 0.26).clamp(100.0, 126.0).toDouble();
-        final double d2 = (height * 0.24).clamp(94.0, 118.0).toDouble();
-        final double d3 = (height * 0.23).clamp(90.0, 112.0).toDouble();
+        // Kích thước bong bóng thích ứng linh hoạt theo tỷ lệ màn hình (min giữa rộng và cao)
+        final baseDim = min(width, height);
+        final double d1 = (baseDim * 0.32).clamp(76.0, 126.0).toDouble();
+        final double d2 = (baseDim * 0.29).clamp(70.0, 118.0).toDouble();
+        final double d3 = (baseDim * 0.27).clamp(66.0, 112.0).toDouble();
 
-        // Vị trí hình tam giác ngược như hình mẫu media_1792748609068_2c2d9d27.png:
-        // Bóng 1 (Con chó): Phía trên - bên trái
-        final top1 = (height * 0.14 + dy1).clamp(6.0, max(6.0, height - d1 - 6)).toDouble();
-        final left1 = (width * 0.10 + dx1).clamp(6.0, max(6.0, width - d1 - 6)).toDouble();
+        // Tọa độ an toàn tuyệt đối với mọi tỷ lệ khung hình
+        final top1 = (height * 0.12 + dy1).clamp(6.0, max(6.0, height - d1 - 6)).toDouble();
+        final left1 = (width * 0.08 + dx1).clamp(6.0, max(6.0, width - d1 - 6)).toDouble();
 
-        // Bóng 2 (Quả táo): Phía trên - bên phải
-        final top2 = (height * 0.18 + dy2).clamp(6.0, max(6.0, height - d2 - 6)).toDouble();
-        final right2 = (width * 0.10 + dx2).clamp(6.0, max(6.0, width - d2 - 6)).toDouble();
+        final top2 = (height * 0.16 + dy2).clamp(6.0, max(6.0, height - d2 - 6)).toDouble();
+        final right2 = (width * 0.08 + dx2).clamp(6.0, max(6.0, width - d2 - 6)).toDouble();
 
-        // Bóng 3 (Mặt trời): Ở giữa phía dưới
-        final top3 = (height * 0.54 + dy3).clamp(6.0, max(6.0, height - d3 - 6)).toDouble();
+        final top3 = (height * 0.52 + dy3).clamp(6.0, max(6.0, height - d3 - 6)).toDouble();
         final left3 = ((width - d3) / 2 + dx3).clamp(6.0, max(6.0, width - d3 - 6)).toDouble();
 
         return Stack(
@@ -1324,13 +1338,16 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
     );
   }
 
-  Widget _buildIntroTutorialCard() {
+  Widget _buildIntroTutorialCard({bool isCompact = false}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 10 : 14,
+        vertical: isCompact ? 10 : 14,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: EnglishBubblesColors.borderLight),
         boxShadow: [
           BoxShadow(
@@ -1343,32 +1360,48 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStepItem(
-            icon: '🇻🇳',
-            text: 'Đọc nghĩa\nTiếng Việt',
-            bgColor: const Color(0xFFEFF6FF),
+          Expanded(
+            child: _buildStepItem(
+              icon: '🇻🇳',
+              text: 'Đọc nghĩa\nTiếng Việt',
+              bgColor: const Color(0xFFEFF6FF),
+              isCompact: isCompact,
+            ),
           ),
-          const Icon(Icons.arrow_forward_rounded, color: Color(0xFF94A3B8), size: 18),
-          _buildStepItem(
-            icon: '🔤',
-            text: 'Gõ từ vựng\nTiếng Anh',
-            bgColor: const Color(0xFFEFF6FF),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Icons.arrow_forward_rounded, color: const Color(0xFF94A3B8), size: isCompact ? 14 : 16),
           ),
-          const Icon(Icons.arrow_forward_rounded, color: Color(0xFF94A3B8), size: 18),
-          _buildStepItem(
-            icon: '🫧',
-            text: 'Nổ bóng trong\n35 giây!',
-            bgColor: const Color(0xFFF5F3FF),
+          Expanded(
+            child: _buildStepItem(
+              icon: '🔤',
+              text: 'Gõ từ vựng\nTiếng Anh',
+              bgColor: const Color(0xFFEFF6FF),
+              isCompact: isCompact,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Icons.arrow_forward_rounded, color: const Color(0xFF94A3B8), size: isCompact ? 14 : 16),
+          ),
+          Expanded(
+            child: _buildStepItem(
+              icon: '🫧',
+              text: 'Nổ bóng trong\n35 giây!',
+              bgColor: const Color(0xFFF5F3FF),
+              isCompact: isCompact,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildIntroStartButton() {
+  Widget _buildIntroStartButton({double height = 52.0}) {
     return _build3DButton(
       label: 'BẮT ĐẦU',
       color: EnglishBubblesColors.primaryButton,
+      height: height,
       onTap: _startGame,
     );
   }
@@ -1398,31 +1431,35 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
     );
   }
 
-  Widget _buildStepItem({required String icon, required String text, Color? bgColor}) {
+  Widget _buildStepItem({required String icon, required String text, Color? bgColor, bool isCompact = false}) {
+    final iconBoxSize = isCompact ? 38.0 : 44.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 44,
-          height: 44,
+          width: iconBoxSize,
+          height: iconBoxSize,
           decoration: BoxDecoration(
             color: bgColor ?? const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Center(
-            child: Text(icon, style: const TextStyle(fontSize: 22)),
+            child: Text(icon, style: TextStyle(fontSize: isCompact ? 18 : 22)),
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.baloo2(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: EnglishBubblesColors.textPrimary,
-            height: 1.25,
+        const SizedBox(height: 5),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.baloo2(
+              fontSize: isCompact ? 11 : 12,
+              fontWeight: FontWeight.bold,
+              color: EnglishBubblesColors.textPrimary,
+              height: 1.25,
+            ),
           ),
         ),
       ],
@@ -1433,6 +1470,10 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
   // SCREEN 2: GAMEPLAY CHÍNH (TIẾNG ANH - 40 GIÂY)
   // ==========================================
   Widget _buildPlayScreen() {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isCompactHeight = screenHeight < 680;
+    final keyHeight = isCompactHeight ? 38.0 : 44.0;
+
     return KeyboardListener(
       key: const ValueKey('play_screen'),
       focusNode: _focusNode,
@@ -1441,148 +1482,18 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
       child: Column(
       children: [
         // 1. TOP STATUS BAR (Hài hòa tông sáng)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Nút Quay lại
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: EnglishBubblesColors.borderLight),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: EnglishBubblesColors.textPrimary, size: 18),
-                ),
-              ),
-
-              // Pill Điểm sao + Cấp độ
-              Row(
-                mainAxisSize: MainAxisSize.min,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  ScaleTransition(
-                    scale: _scorePulseController,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: EnglishBubblesColors.scoreStar, size: 18),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$_score',
-                            style: GoogleFonts.baloo2(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFFD97706),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
+                  // Nút Quay lại
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: EnglishBubblesColors.lightBlueBg,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: EnglishBubblesColors.borderCobalt),
-                    ),
-                    child: Text(
-                      'Cấp $_level',
-                      style: GoogleFonts.baloo2(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: EnglishBubblesColors.primaryCobalt,
-                      ),
-                    ),
-                  ),
-
-                  // Huy hiệu Combo rực lửa khi đạt chuỗi liên tiếp từ 2 trở lên
-                  if (_comboStreak >= 2) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFEF4444), Color(0xFFF59E0B)],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.red.withValues(alpha: 0.3),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('🔥', style: TextStyle(fontSize: 13)),
-                          const SizedBox(width: 3),
-                          Text(
-                            'x$_comboStreak',
-                            style: GoogleFonts.baloo2(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-
-              // Trái tim + Nút Pause
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ...List.generate(3, (i) {
-                    final isAlive = i < _hearts;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Icon(
-                        Icons.favorite_rounded,
-                        size: 20,
-                        color: isAlive
-                            ? EnglishBubblesColors.heartRed
-                            : EnglishBubblesColors.heartGrey,
-                      ),
-                    );
-                  }),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 36,
-                    height: 36,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
@@ -1590,20 +1501,155 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 4,
+                          blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
                       ],
                     ),
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      onPressed: _showPauseDialog,
-                      icon: const Icon(Icons.pause_rounded, color: EnglishBubblesColors.textSecondary, size: 20),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: EnglishBubblesColors.textPrimary, size: 18),
                     ),
+                  ),
+
+                  // Pill Điểm sao + Cấp độ
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ScaleTransition(
+                        scale: _scorePulseController,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star_rounded, color: EnglishBubblesColors.scoreStar, size: 18),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$_score',
+                                style: GoogleFonts.baloo2(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFFD97706),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: EnglishBubblesColors.lightBlueBg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: EnglishBubblesColors.borderCobalt),
+                        ),
+                        child: Text(
+                          'Cấp $_level',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: EnglishBubblesColors.primaryCobalt,
+                          ),
+                        ),
+                      ),
+
+                      // Huy hiệu Combo rực lửa khi đạt chuỗi liên tiếp từ 2 trở lên
+                      if (_comboStreak >= 2) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFEF4444), Color(0xFFF59E0B)],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.red.withValues(alpha: 0.3),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('🔥', style: TextStyle(fontSize: 13)),
+                              const SizedBox(width: 3),
+                              Text(
+                                'x$_comboStreak',
+                                style: GoogleFonts.baloo2(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  // Trái tim + Nút Pause
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...List.generate(3, (i) {
+                        final isAlive = i < _hearts;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Icon(
+                            Icons.favorite_rounded,
+                            size: 20,
+                            color: isAlive
+                                ? EnglishBubblesColors.heartRed
+                                : EnglishBubblesColors.heartGrey,
+                          ),
+                        );
+                      }),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: EnglishBubblesColors.borderLight),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          onPressed: _showPauseDialog,
+                          icon: const Icon(Icons.pause_rounded, color: EnglishBubblesColors.textSecondary, size: 20),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
 
@@ -1616,6 +1662,10 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
               builder: (context, constraints) {
                 final playfieldWidth = constraints.maxWidth;
                 final playfieldHeight = constraints.maxHeight;
+                final basePlayDim = min(playfieldWidth, playfieldHeight);
+                final bubbleDiameter = (basePlayDim * 0.33).clamp(92.0, 148.0);
+                final safeMaxX = max(6.0, playfieldWidth - bubbleDiameter - 6.0);
+                final safeMaxY = max(6.0, playfieldHeight - bubbleDiameter - 6.0);
 
                 return Stack(
                   clipBehavior: Clip.none,
@@ -1689,8 +1739,6 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
 
                     // BONG BÓNG TIẾNG VIỆT TRÔI BỒNG BỀNH RỘNG KHẮP LIÊN TỤC
                     ..._activeBubbles.map((bubble) {
-                      final bubbleDiameter = 148.0;
-                      
                       // Chuyển động bồng bềnh lơ lửng đa hướng liên tục
                       final wobbleX = sin(bubble.floatElapsed * bubble.floatSpeedX + bubble.floatPhase) * 35.0 +
                                       cos(bubble.floatElapsed * bubble.wanderSpeed + bubble.wanderPhase) * 22.0;
@@ -1702,8 +1750,8 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
                       final topPos = bubble.yRatio * (playfieldHeight - bubbleDiameter) + wobbleY;
 
                       return Positioned(
-                        left: leftPos.clamp(8.0, playfieldWidth - bubbleDiameter - 8.0).toDouble(),
-                        top: topPos.clamp(8.0, playfieldHeight - bubbleDiameter - 8.0).toDouble(),
+                        left: leftPos.clamp(6.0, safeMaxX).toDouble(),
+                        top: topPos.clamp(6.0, safeMaxY).toDouble(),
                         child: Transform.scale(
                           scale: wobbleScale,
                           child: EnglishGlossyBubbleWidget(
@@ -1855,104 +1903,124 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
         ),
 
         // 3. INPUT DISPLAY (Ô HIỂN THỊ ĐÁP ÁN ĐANG GÕ)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _feedbackStatus == 'correct'
-                    ? EnglishBubblesColors.correctGreen
-                    : (_feedbackStatus == 'wrong'
-                        ? EnglishBubblesColors.noticeAmber
-                        : const Color(0xFFCBD5E1)),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (_currentInput.isEmpty)
-                  Text(
-                    'Chạm chữ cái bên dưới để gõ đáp án',
-                    style: GoogleFonts.baloo2(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF94A3B8),
-                    ),
-                  )
-                else
-                  Text(
-                    _currentInput,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2.0,
-                      color: _feedbackStatus == 'correct'
-                          ? EnglishBubblesColors.correctGreen
-                          : (_feedbackStatus == 'wrong'
-                              ? EnglishBubblesColors.noticeAmber
-                              : const Color(0xFF1E293B)),
-                    ),
-                  ),
-
-                if (_feedbackText != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(
-                    _feedbackStatus == 'correct'
-                        ? Icons.check_circle_rounded
-                        : Icons.error_rounded,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
                     color: _feedbackStatus == 'correct'
                         ? EnglishBubblesColors.correctGreen
-                        : EnglishBubblesColors.noticeAmber,
-                    size: 22,
+                        : (_feedbackStatus == 'wrong'
+                            ? EnglishBubblesColors.noticeAmber
+                            : const Color(0xFFCBD5E1)),
+                    width: 1.5,
                   ),
-                ],
-              ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_currentInput.isEmpty)
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Chạm chữ cái bên dưới để gõ đáp án',
+                            style: GoogleFonts.baloo2(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _currentInput,
+                            style: GoogleFonts.baloo2(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2.0,
+                              color: _feedbackStatus == 'correct'
+                                  ? EnglishBubblesColors.correctGreen
+                                  : (_feedbackStatus == 'wrong'
+                                      ? EnglishBubblesColors.noticeAmber
+                                      : const Color(0xFF1E293B)),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    if (_feedbackText != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        _feedbackStatus == 'correct'
+                            ? Icons.check_circle_rounded
+                            : Icons.error_rounded,
+                        color: _feedbackStatus == 'correct'
+                            ? EnglishBubblesColors.correctGreen
+                            : EnglishBubblesColors.noticeAmber,
+                        size: 22,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
 
         // 4. ON-SCREEN QWERTY KEYPAD (BÀN PHÍM PHỔ THÔNG, KHÔNG MÀU MÈ)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(6, 8, 6, 12),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF1F5F9), // Màu xám nhạt trung tính chuẩn bàn phím
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(22),
-              topRight: Radius.circular(22),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x0F000000),
-                blurRadius: 8,
-                offset: Offset(0, -2),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(6, isCompactHeight ? 6 : 8, 6, isCompactHeight ? 8 : 12),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF1F5F9), // Màu xám nhạt trung tính chuẩn bàn phím
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(22),
+                  topRight: Radius.circular(22),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x0F000000),
+                    blurRadius: 8,
+                    offset: Offset(0, -2),
+                  ),
+                ],
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+                ),
               ),
-            ],
-            border: Border(
-              top: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildQwertyRow(['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'], keyHeight: keyHeight),
+                  SizedBox(height: isCompactHeight ? 4.5 : 6),
+                  _buildQwertyRow(['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'], horizontalPadding: 12, keyHeight: keyHeight),
+                  SizedBox(height: isCompactHeight ? 4.5 : 6),
+                  _buildQwertyRowWithActions(keyHeight: keyHeight),
+                ],
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildQwertyRow(['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P']),
-              const SizedBox(height: 6),
-              _buildQwertyRow(['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'], horizontalPadding: 14),
-              const SizedBox(height: 6),
-              _buildQwertyRowWithActions(),
-            ],
           ),
         ),
       ],
@@ -1960,15 +2028,15 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
     );
   }
 
-  Widget _buildQwertyRow(List<String> keys, {double horizontalPadding = 0}) {
+  Widget _buildQwertyRow(List<String> keys, {double horizontalPadding = 0, double keyHeight = 44.0}) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: Row(
         children: keys.map((key) {
           return Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2.5),
-              child: _buildKeyButton(key),
+              padding: const EdgeInsets.symmetric(horizontal: 1.5),
+              child: _buildKeyButton(key, height: keyHeight),
             ),
           );
         }).toList(),
@@ -1976,16 +2044,16 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
     );
   }
 
-  Widget _buildQwertyRowWithActions() {
+  Widget _buildQwertyRowWithActions({double keyHeight = 44.0}) {
     const letters = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
     return Row(
       children: [
         // Nút CLEAR
         Expanded(
-          flex: 14,
+          flex: 13,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.5),
-            child: _buildKeyButton('CLEAR'),
+            padding: const EdgeInsets.symmetric(horizontal: 1.5),
+            child: _buildKeyButton('CLEAR', height: keyHeight),
           ),
         ),
         // Chữ cái dòng cuối
@@ -1993,24 +2061,24 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
           return Expanded(
             flex: 10,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2.5),
-              child: _buildKeyButton(key),
+              padding: const EdgeInsets.symmetric(horizontal: 1.5),
+              child: _buildKeyButton(key, height: keyHeight),
             ),
           );
         }),
         // Nút BACKSPACE
         Expanded(
-          flex: 14,
+          flex: 13,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.5),
-            child: _buildKeyButton('BACK'),
+            padding: const EdgeInsets.symmetric(horizontal: 1.5),
+            child: _buildKeyButton('BACK', height: keyHeight),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildKeyButton(String key) {
+  Widget _buildKeyButton(String key, {double height = 44.0}) {
     final isBack = key == 'BACK';
     final isClear = key == 'CLEAR';
     final isAction = isBack || isClear;
@@ -2021,24 +2089,30 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
 
     Widget content;
     if (isBack) {
-      content = const Icon(Icons.backspace_outlined, color: Color(0xFF475569), size: 19);
+      content = Icon(Icons.backspace_outlined, color: const Color(0xFF475569), size: height < 40 ? 17 : 19);
     } else if (isClear) {
-      content = Text(
-        'XÓA',
-        style: GoogleFonts.baloo2(
-          fontSize: 12.5,
-          fontWeight: FontWeight.bold,
-          color: textColor,
-          letterSpacing: 0.5,
+      content = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          'XÓA',
+          style: GoogleFonts.baloo2(
+            fontSize: height < 40 ? 11.5 : 12.5,
+            fontWeight: FontWeight.bold,
+            color: textColor,
+            letterSpacing: 0.5,
+          ),
         ),
       );
     } else {
-      content = Text(
-        key,
-        style: GoogleFonts.baloo2(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: textColor,
+      content = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          key,
+          style: GoogleFonts.baloo2(
+            fontSize: height < 40 ? 16 : 18,
+            fontWeight: FontWeight.bold,
+            color: textColor,
+          ),
         ),
       );
     }
@@ -2049,7 +2123,7 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
         onTap: () => _onKeyPress(key),
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          height: 44,
+          height: height,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: bgColor,
@@ -2078,116 +2152,122 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
   Widget _buildGameOverScreen() {
     return Center(
       key: const ValueKey('game_over_screen'),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: EnglishBubblesColors.primaryCobalt.withValues(alpha: 0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFFEF3C7),
-                  border: Border.all(color: const Color(0xFFFDE68A), width: 2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: EnglishBubblesColors.primaryCobalt.withValues(alpha: 0.1),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
                 ),
-                alignment: Alignment.center,
-                child: const Text('🌟', style: TextStyle(fontSize: 38)),
-              ),
-              const SizedBox(height: 16),
-
-              Text(
-                'Xuất sắc!',
-                style: GoogleFonts.baloo2(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: EnglishBubblesColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Con đã nổ $_poppedCount từ vựng tiếng Anh',
-                style: GoogleFonts.baloo2(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: EnglishBubblesColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  3,
-                  (i) => const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Icon(Icons.favorite_rounded, color: Color(0xFFCBD5E1), size: 24),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFEF3C7),
+                    border: Border.all(color: const Color(0xFFFDE68A), width: 2),
                   ),
+                  alignment: Alignment.center,
+                  child: const Text('🌟', style: TextStyle(fontSize: 38)),
                 ),
-              ),
-              const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: EnglishBubblesColors.lightBlueBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: EnglishBubblesColors.borderCobalt),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildStatColumn('Điểm', '$_score'),
-                    Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
-                    _buildStatColumn('Combo', '$_maxCombo 🔥'),
-                    Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
-                    _buildStatColumn('Cấp', '$_level'),
-                    Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
-                    _buildStatColumn('Kỷ lục', '$_highScore'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              MiniGameRankBanner(
-                gameName: 'english_bubbles',
-                gameTitle: 'Bong Bóng Tiếng Anh',
-                currentScore: _score,
-              ),
-              const SizedBox(height: 20),
-
-              _build3DButton(
-                label: 'Chơi Lại',
-                color: EnglishBubblesColors.primaryButton,
-                onTap: _startGame,
-              ),
-              const SizedBox(height: 10),
-
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'Về Trang Chủ',
+                Text(
+                  'Xuất sắc!',
                   style: GoogleFonts.baloo2(
-                    fontSize: 15,
+                    fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: EnglishBubblesColors.textSecondary,
+                    color: EnglishBubblesColors.textPrimary,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Con đã nổ $_poppedCount từ vựng tiếng Anh',
+                    style: GoogleFonts.baloo2(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: EnglishBubblesColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    3,
+                    (i) => const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(Icons.favorite_rounded, color: Color(0xFFCBD5E1), size: 24),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: EnglishBubblesColors.lightBlueBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: EnglishBubblesColors.borderCobalt),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildStatColumn('Điểm', '$_score'),
+                      Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
+                      _buildStatColumn('Combo', '$_maxCombo 🔥'),
+                      Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
+                      _buildStatColumn('Cấp', '$_level'),
+                      Container(width: 1, height: 28, color: const Color(0xFFCBD5E1)),
+                      _buildStatColumn('Kỷ lục', '$_highScore'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                MiniGameRankBanner(
+                  gameName: 'english_bubbles',
+                  gameTitle: 'Bong Bóng Tiếng Anh',
+                  currentScore: _score,
+                ),
+                const SizedBox(height: 20),
+
+                _build3DButton(
+                  label: 'Chơi Lại',
+                  color: EnglishBubblesColors.primaryButton,
+                  onTap: _startGame,
+                ),
+                const SizedBox(height: 10),
+
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'Về Trang Chủ',
+                    style: GoogleFonts.baloo2(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: EnglishBubblesColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2217,38 +2297,47 @@ class _EnglishBubblesGameScreenState extends ConsumerState<EnglishBubblesGameScr
     required String label,
     required Color color,
     required VoidCallback onTap,
+    double height = 52.0,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(26),
-        child: Container(
-          width: double.infinity,
-          height: 54,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: color,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
             borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: color == EnglishBubblesColors.primaryButton
-                    ? EnglishBubblesColors.primaryButtonShadow
-                    : const Color(0xFF1447A0),
-                offset: const Offset(0, 3.5),
-                blurRadius: 0,
+            child: Container(
+              width: double.infinity,
+              height: height,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: color == EnglishBubblesColors.primaryButton
+                        ? EnglishBubblesColors.primaryButtonShadow
+                        : const Color(0xFF1447A0),
+                    offset: const Offset(0, 3.5),
+                    blurRadius: 0,
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.baloo2(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -2301,25 +2390,30 @@ class EnglishGlossyBubbleWidget extends StatelessWidget {
               height: diameter,
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        vietnameseText,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.baloo2(
-                          fontSize: fontSize ?? (diameter >= 135 ? 24 : 20),
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white.withValues(alpha: max(0.4, opacity)),
-                          height: 1.2,
-                          shadows: [
-                            BoxShadow(
-                              color: const Color(0xFF001B44).withValues(alpha: 0.6),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            vietnameseText,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.baloo2(
+                              fontSize: fontSize ?? (diameter >= 135 ? 24 : 20),
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white.withValues(alpha: max(0.4, opacity)),
+                              height: 1.2,
+                              shadows: [
+                                BoxShadow(
+                                  color: const Color(0xFF001B44).withValues(alpha: 0.6),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),

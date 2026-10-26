@@ -101,10 +101,12 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
   int _easyStars = 0;
   int _mediumStars = 0;
   int _hardStars = 0;
+  dynamic _gameActiveNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(isGameActiveProvider.notifier).state = true;
@@ -128,7 +130,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     if (_isPlaying) _timer?.cancel();
     _stopwatch.stop();
@@ -352,7 +354,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
     final multiplier = (diff == 5) ? 1 : (diff == 10 ? 2 : 3);
     final finalScore = baseScore * multiplier;
 
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     setState(() {
       _score = finalScore;
       _isGameOver = true;
@@ -397,7 +399,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
           ),
           TextButton(
             onPressed: () {
-              ref.read(isGameActiveProvider.notifier).state = false;
+              _gameActiveNotifier?.state = false;
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // quit game screen
             },

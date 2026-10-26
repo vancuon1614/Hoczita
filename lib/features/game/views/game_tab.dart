@@ -18,6 +18,7 @@ import 'sudoku_lobby_screen.dart';
 import 'multiplication_table_game_screen.dart';
 import 'math_bubbles_game_screen.dart';
 import 'english_bubbles_game_screen.dart';
+import '../../../core/constants/app_features.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -267,9 +268,13 @@ class _GameTabState extends ConsumerState<GameTab> {
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-              child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 48,
+                  maxWidth: 680,
+                ),
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   _buildGameCard(
@@ -365,22 +370,25 @@ class _GameTabState extends ConsumerState<GameTab> {
                       const MagicWordsGameScreen(),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _buildGameCard(
-                    context: context,
-                    title: 'Word Bubbles',
-                    subtitle: 'Read Vietnamese meanings and type English words to pop bubbles in 15 seconds.',
-                    icon: Icons.bubble_chart_rounded,
-                    color: const Color(0xFF0047AB),
-                    stars: _highestStars['english_bubbles'] ?? 0,
-                    animationType: GameAnimationType.bounce,
-                    imagePath: 'ImageFolder/Designer.png',
-                    onTap: () => _playGame(
-                      const EnglishBubblesGameScreen(),
+                  if (AppFeatures.enableEnglishBubbles) ...[
+                    const SizedBox(height: 16),
+                    _buildGameCard(
+                      context: context,
+                      title: 'Word Bubbles',
+                      subtitle: 'Read Vietnamese meanings and type English words to pop bubbles in 15 seconds.',
+                      icon: Icons.bubble_chart_rounded,
+                      color: const Color(0xFF0047AB),
+                      stars: _highestStars['english_bubbles'] ?? 0,
+                      animationType: GameAnimationType.bounce,
+                      imagePath: 'ImageFolder/Designer.png',
+                      onTap: () => _playGame(
+                        const EnglishBubblesGameScreen(),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
+            ),
             ),
           );
         },
@@ -396,9 +404,13 @@ class _GameTabState extends ConsumerState<GameTab> {
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-              child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 48,
+                  maxWidth: 680,
+                ),
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   _buildGameCard(
@@ -528,6 +540,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   ),
                 ],
               ),
+            ),
             ),
           );
         },

@@ -55,10 +55,12 @@ class _MultiplicationTableGameScreenState
 
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
+  dynamic _gameActiveNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -74,7 +76,7 @@ class _MultiplicationTableGameScreenState
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    _gameActiveNotifier?.state = false;
     _timer?.cancel();
     _animController.dispose();
     TtsService.instance.stopAll();

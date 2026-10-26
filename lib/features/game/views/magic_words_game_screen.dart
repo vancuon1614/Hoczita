@@ -148,10 +148,16 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
   int _hintCount = 0;
   int _errorCount = 0;
   int _score = 0;
+  dynamic _gameActiveNotifier;
+  dynamic _gameDraggingNotifier;
+  dynamic _chatContextNotifier;
 
   @override
   void initState() {
     super.initState();
+    _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+    _gameDraggingNotifier = ref.read(isGameDraggingProvider.notifier);
+    _chatContextNotifier = ref.read(chatContextProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(isGameActiveProvider.notifier).state = true;
@@ -191,9 +197,9 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
 
   @override
   void dispose() {
-    ref.read(chatContextProvider.notifier).state = null;
-    ref.read(isGameActiveProvider.notifier).state = false;
-    ref.read(isGameDraggingProvider.notifier).state = false;
+    _chatContextNotifier?.state = null;
+    _gameActiveNotifier?.state = false;
+    _gameDraggingNotifier?.state = false;
     _timer?.cancel();
     TtsService.instance.stopAll();
     super.dispose();
@@ -297,7 +303,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
           TextButton(
             onPressed: () {
               _timer?.cancel();
-              ref.read(isGameActiveProvider.notifier).state = false;
+              _gameActiveNotifier?.state = false;
               Navigator.pop(context); // close dialog
               setState(() {
                 _selectedDifficulty = null;
@@ -1741,11 +1747,11 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
             },
             onPointerUp: (_) {
               setState(() => _isGridDragging = false);
-              ref.read(isGameDraggingProvider.notifier).state = false;
+              _gameDraggingNotifier?.state = false;
             },
             onPointerCancel: (_) {
               setState(() => _isGridDragging = false);
-              ref.read(isGameDraggingProvider.notifier).state = false;
+              _gameDraggingNotifier?.state = false;
             },
             child: GestureDetector(
               onPanStart: (d) => _handlePanStart(d, BoxConstraints.tightFor(width: size, height: size)),
