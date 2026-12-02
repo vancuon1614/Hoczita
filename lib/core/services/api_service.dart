@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,7 +9,6 @@ class ApiService {
   ApiService._internal();
 
   static const String _accountBaseUrl = 'https://account.nks.vn/api';
-  static const String _onlineBaseUrl = 'https://online.nks.vn/api';
 
   // Local storage keys
   static const String _tokenKey = 'nks_access_token';
@@ -321,68 +321,68 @@ class ApiService {
     }
   }
 
-  // 7. Lấy dữ liệu tỉnh, thành phố (provinces)
-  // URL: https://online.nks.vn/api/nks/provinces
-  // Method: POST
+  // 7. Lấy dữ liệu tỉnh, thành phố (provinces) - Tự chủ 100% qua Local Assets
   Future<List<Map<String, dynamic>>> getProvinces({
     int countryId = 192,
     bool slcBox = true,
   }) async {
-    final url = Uri.parse('$_onlineBaseUrl/nks/provinces?country_id=$countryId&slcBox=$slcBox');
     try {
-      final response = await http.post(url);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        if (data['success'] == true && data['data'] != null) {
-          final List<dynamic> list = data['data'];
-          return list.map((item) => <String, dynamic>{
-            'id': item['id']?.toString() ?? '',
-            'title': item['title']?.toString() ?? '',
-          }).toList();
-        }
-        return [];
-      } else {
-        throw Exception('Server returned status code ${response.statusCode}');
-      }
+      final jsonString = await rootBundle.loadString('assets/data/vietnam_provinces.json');
+      final List<dynamic> list = jsonDecode(jsonString);
+      return list.map((item) => <String, dynamic>{
+        'id': item['id']?.toString() ?? '',
+        'title': (item['name'] ?? item['title'])?.toString() ?? '',
+      }).toList();
     } catch (e) {
-      debugPrint('Get Provinces API error: $e');
-      return [];
+      debugPrint('Get Provinces Local Asset error: $e');
+      return [
+        {'id': '79', 'title': 'Hồ Chí Minh'},
+        {'id': '01', 'title': 'Hà Nội'},
+        {'id': '74', 'title': 'Bình Dương'},
+        {'id': '75', 'title': 'Đồng Nai'},
+        {'id': '48', 'title': 'Đà Nẵng'},
+        {'id': '31', 'title': 'Hải Phòng'},
+        {'id': '92', 'title': 'Cần Thơ'},
+      ];
     }
   }
 
-  // 8. Lấy dữ liệu phường, xã (administratives)
-  // URL: https://online.nks.vn/api/nks/administratives
-  // Method: POST
+  // 8. Lấy dữ liệu quận, huyện, phường, xã (administratives) - Tự chủ 100% qua Local Assets
   Future<List<Map<String, dynamic>>> getAdministratives({
     String? provinceId,
     String? districtId,
     bool slcBox = true,
   }) async {
-    String query = 'slcBox=$slcBox';
-    if (provinceId != null) query += '&province_id=$provinceId';
-    if (districtId != null) query += '&district_id=$districtId';
-    
-    final url = Uri.parse('$_onlineBaseUrl/nks/administratives?$query');
     try {
-      final response = await http.post(url);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final bool isSuccess = data['success'] ?? (data['error'] == null);
-        if (isSuccess && data['data'] != null) {
-          final List<dynamic> list = data['data'];
-          return list.map((item) => <String, dynamic>{
-            'id': item['id']?.toString() ?? '',
-            'title': item['title']?.toString() ?? '',
+      final jsonString = await rootBundle.loadString('assets/data/vietnam_provinces.json');
+      final List<dynamic> list = jsonDecode(jsonString);
+      
+      // Nếu có provinceId -> Lấy danh sách quận/huyện của tỉnh đó
+      if (provinceId != null && provinceId.isNotEmpty) {
+        final prov = list.firstWhere(
+          (item) => item['id']?.toString() == provinceId.toString() ||
+                    item['name']?.toString().toLowerCase() == provinceId.toLowerCase(),
+          orElse: () => null,
+        );
+        if (prov != null && prov['districts'] is List) {
+          final List<dynamic> districts = prov['districts'];
+          return districts.asMap().entries.map((entry) => <String, dynamic>{
+            'id': '${provinceId}_${entry.key + 1}',
+            'title': entry.value.toString(),
           }).toList();
         }
-        return [];
-      } else {
-        throw Exception('Server returned status code ${response.statusCode}');
       }
+
+      // Fallback: Danh sách quận/huyện phổ biến
+      return [
+        {'id': 'd1', 'title': 'Quận 1'},
+        {'id': 'd3', 'title': 'Quận 3'},
+        {'id': 'tdm', 'title': 'Thủ Dầu Một'},
+        {'id': 'cg', 'title': 'Cầu Giấy'},
+        {'id': 'hc', 'title': 'Hải Châu'},
+      ];
     } catch (e) {
-      debugPrint('Get Administratives API error: $e');
+      debugPrint('Get Administratives Local Asset error: $e');
       return [];
     }
   }

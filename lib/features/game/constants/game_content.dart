@@ -323,7 +323,7 @@ class GameContent {
     return questions;
   }
 
-  // 5. Left-Right Comparison Data Generator
+  // 5. Left-Right Comparison Data Generator (Chiếc Cân Toán Học)
   static List<GameQuestion> getComparisonQuestions() {
     final List<String> emojis = ['🍎', '⭐️', '🎈', '🍪', '🐝', '🐸', '🦁'];
     final List<GameQuestion> questions = [];
@@ -347,18 +347,24 @@ class GameContent {
       final String leftAsset = emoji * leftCount;
       final String rightAsset = emoji * rightCount;
 
+      // Đan xen 2 dạng câu hỏi: "lớn hơn" và "bé hơn"
+      final bool askGreater = _random.nextBool();
+      final String prompt = askGreater ? 'Số nào lớn hơn?' : 'Số nào bé hơn?';
+
       final String correct;
       if (leftCount == rightCount) {
         correct = 'Bằng nhau';
-      } else {
+      } else if (askGreater) {
         correct = leftCount > rightCount ? 'Bên trái' : 'Bên phải';
+      } else {
+        correct = leftCount < rightCount ? 'Bên trái' : 'Bên phải';
       }
 
       final List<String> choices = ['Bên trái', 'Bên phải', 'Bằng nhau'];
 
       questions.add(
         GameQuestion(
-          prompt: 'Bên nào có số lượng nhiều hơn?',
+          prompt: prompt,
           comparisonLeft: leftAsset,
           comparisonRight: rightAsset,
           choices: choices,

@@ -19,6 +19,7 @@ import 'multiplication_table_game_screen.dart';
 import 'math_bubbles_game_screen.dart';
 import 'english_bubbles_game_screen.dart';
 import '../../../core/constants/app_features.dart';
+import '../../../core/constants/supabase_constants.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -195,12 +196,21 @@ class _GameTabState extends ConsumerState<GameTab> {
                 style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
               ),
               const SizedBox(width: 8),
-              Image.asset(
-                'ImageFolder/store_mini_games.gif',
+              CachedNetworkImage(
+                imageUrl: SupabaseConstants.getGameAssetUrl('store_mini_games.gif'),
                 width: 30,
                 height: 30,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Text('🎮'),
+                placeholder: (context, url) => const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 1.5),
+                ),
+                errorWidget: (context, error, stackTrace) => const Icon(
+                  Icons.sports_esports_rounded,
+                  color: AppColors.primary,
+                  size: 26,
+                ),
               ),
             ],
           ),
@@ -214,35 +224,23 @@ class _GameTabState extends ConsumerState<GameTab> {
             preferredSize: const Size.fromHeight(60),
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(20),
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: TabBar(
                 indicator: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1E60D0), Color(0xFF0047AB)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x330047AB),
-                      offset: Offset(0, 2),
-                      blurRadius: 4,
-                    ),
-                  ],
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 labelColor: Colors.white,
-                unselectedLabelColor: const Color(0xFF64748B),
+                unselectedLabelColor: AppColors.textSecondary,
                 labelStyle: GoogleFonts.baloo2(fontWeight: FontWeight.bold, fontSize: 14),
                 dividerColor: Colors.transparent,
                 tabs: const [
-                  Tab(text: 'English 🇬🇧'),
-                  Tab(text: 'Toán học 🔢'),
+                  Tab(text: 'Ngoại ngữ'),
+                  Tab(text: 'Toán học'),
                 ],
               ),
             ),
@@ -285,7 +283,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.amber,
                     stars: _highestStars['flashcard_speed'] ?? 0,
                     animationType: GameAnimationType.bounce,
-                    imagePath: 'ImageFolder/flashcard.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('flashcard.gif'),
                     onTap: () => _playGame(
                       MultipleChoiceGameScreen(
                         gameName: 'flashcard_speed',
@@ -304,7 +302,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.purple,
                     stars: _highestStars['memory_match'] ?? 0,
                     animationType: GameAnimationType.swing,
-                    imagePath: 'ImageFolder/memorymatch.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('memorymatch.gif'),
                     onTap: () => _playGame(
                       const MemoryMatchGameScreen(),
                     ),
@@ -318,7 +316,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.teal,
                     stars: _highestStars['picture_guess'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/pictureguess.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('pictureguess.gif'),
                     onTap: () => _playGame(
                       MultipleChoiceGameScreen(
                         gameName: 'picture_guess',
@@ -337,7 +335,8 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.pink,
                     stars: _highestStars['english_crossword'] ?? 0,
                     animationType: GameAnimationType.swing,
-                    imagePath: 'ImageFolder/crossword.gif',
+                    badgeLabel: 'A-Z',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('crossword.gif'),
                     onTap: () => _playGame(
                       const EnglishCrosswordGameScreen(),
                     ),
@@ -351,7 +350,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.deepOrange,
                     stars: _highestStars['word_scramble'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/wordscramble.webp',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('wordscramble.webp'),
                     onTap: () => _playGame(
                       const WordScrambleGameScreen(),
                     ),
@@ -365,7 +364,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.indigo,
                     stars: _highestStars['magic_words'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/magic_word.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('magic_word.gif'),
                     onTap: () => _playGame(
                       const MagicWordsGameScreen(),
                     ),
@@ -380,7 +379,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                       color: const Color(0xFF0047AB),
                       stars: _highestStars['english_bubbles'] ?? 0,
                       animationType: GameAnimationType.bounce,
-                      imagePath: 'ImageFolder/Designer.png',
+                      badgeLabel: 'ABC',
                       onTap: () => _playGame(
                         const EnglishBubblesGameScreen(),
                       ),
@@ -421,7 +420,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.orange,
                     stars: _highestStars['counting'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/mathcount.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('mathcount.gif'),
                     onTap: () => _playGame(
                       MultipleChoiceGameScreen(
                         gameName: 'counting',
@@ -436,11 +435,12 @@ class _GameTabState extends ConsumerState<GameTab> {
                     context: context,
                     title: 'Tính Nhanh',
                     subtitle: 'Điền kết quả đúng cho phép tính cộng trừ trong phạm vi 100 trong vòng 7 giây.',
-                    icon: Icons.train_rounded,
+                    icon: Icons.bolt_rounded,
                     color: Colors.blue,
                     stars: _highestStars['math_ops'] ?? 0,
                     animationType: GameAnimationType.bounce,
-                    imagePath: 'ImageFolder/thembotvuinhon.gif',
+                    badgeLabel: '+−',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('thembotvuinhon.gif'),
                     onTap: () => _playGame(
                       MultipleChoiceGameScreen(
                         gameName: 'math_ops',
@@ -453,18 +453,19 @@ class _GameTabState extends ConsumerState<GameTab> {
                   const SizedBox(height: 16),
                   _buildGameCard(
                     context: context,
-                    title: 'So Sánh Trái Phải',
-                    subtitle: 'Lựa chọn bên nhiều hơn hoặc ít hơn dựa theo câu đố trong 6 giây.',
-                    icon: Icons.compare_arrows_rounded,
-                    color: Colors.red,
+                    title: 'Chiếc Cân Toán Học',
+                    subtitle: 'Quan sát cán cân cơ học và chọn đúng bên nhiều hơn hoặc ít hơn.',
+                    icon: Icons.balance_rounded,
+                    color: const Color(0xFF0284C7),
                     stars: _highestStars['comparison'] ?? 0,
                     animationType: GameAnimationType.swing,
-                    imagePath: 'ImageFolder/sosanhtraiphai.gif',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('sosanhtraiphai.gif'),
                     onTap: () => _playGame(
                       MultipleChoiceGameScreen(
                         gameName: 'comparison',
-                        gameTitle: 'So Sánh Trái Phải',
+                        gameTitle: 'Chiếc Cân Toán Học',
                         questions: GameContent.getComparisonQuestions(),
+                        timeLimitInSeconds: 8,
                       ),
                     ),
                   ),
@@ -477,7 +478,8 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.purple,
                     stars: _highestStars['math_crossword'] ?? 0,
                     animationType: GameAnimationType.swing,
-                    imagePath: 'ImageFolder/crossword.gif',
+                    badgeLabel: '+÷',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('crossword.gif'),
                     onTap: () => _playGame(
                       const MathCrosswordGameScreen(),
                     ),
@@ -491,7 +493,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: Colors.green,
                     stars: _highestStars['magic_number_path'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/number.webp',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('number.webp'),
                     onTap: () => _playGame(
                       const MagicNumberPathGameScreen(),
                     ),
@@ -505,7 +507,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: const Color(0xFF1D4ED8),
                     stars: _highestStars['sudoku_medium'] ?? 0,
                     animationType: GameAnimationType.swing,
-                    imagePath: 'ImageFolder/sudoku.webp',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('sudoku.webp'),
                     onTap: () => _playGame(
                       const SudokuLobbyScreen(),
                     ),
@@ -519,7 +521,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: const Color(0xFF00629D),
                     stars: _highestStars['multiplication_table'] ?? 0,
                     animationType: GameAnimationType.pulse,
-                    imagePath: 'ImageFolder/Multiplication.webp',
+                    imageUrl: SupabaseConstants.getGameAssetUrl('Multiplication.webp'),
                     onTap: () => _playGame(
                       const MultiplicationTableGameScreen(),
                     ),
@@ -533,7 +535,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                     color: const Color(0xFF1E60D0),
                     stars: _highestStars['math_bubbles'] ?? 0,
                     animationType: GameAnimationType.bounce,
-                    imagePath: 'ImageFolder/Multiplication.webp',
+                    badgeLabel: '1+2',
                     onTap: () => _playGame(
                       const MathBubblesGameScreen(),
                     ),
@@ -554,8 +556,9 @@ class _GameTabState extends ConsumerState<GameTab> {
     required String subtitle,
     required IconData icon,
     required Color color,
-    required int stars,
+    int stars = 0,
     required GameAnimationType animationType,
+    String? badgeLabel,
     String? imagePath,
     String? imageUrl,
     required VoidCallback onTap,
@@ -564,19 +567,12 @@ class _GameTabState extends ConsumerState<GameTab> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: color.withValues(alpha: 0.12), width: 1.2),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F6EA0).withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-            spreadRadius: -4,
-          ),
-          BoxShadow(
-            color: const Color(0xFF4F6EA0).withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
-            spreadRadius: -2,
           ),
         ],
       ),
@@ -586,39 +582,24 @@ class _GameTabState extends ConsumerState<GameTab> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(24),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                // Visual Squircle Icon/Image (des.zip style)
+                // Visual Icon/Image
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: 64,
+                  height: 64,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        color.withValues(alpha: 0.18),
-                        color.withValues(alpha: 0.06),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: color.withValues(alpha: 0.22), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.12),
-                        offset: const Offset(0, 3),
-                        blurRadius: 8,
-                      ),
-                    ],
+                    color: color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   clipBehavior: Clip.antiAlias,
                   alignment: Alignment.center,
                   child: imageUrl != null
                       ? CachedNetworkImage(
                           imageUrl: imageUrl,
-                          width: 46,
-                          height: 46,
+                          width: 48,
+                          height: 48,
                           fit: BoxFit.contain,
                           placeholder: (context, url) => const SizedBox(
                             width: 20,
@@ -628,8 +609,9 @@ class _GameTabState extends ConsumerState<GameTab> {
                           errorWidget: (context, url, error) => AnimatedGameIcon(
                             icon: icon,
                             color: color,
-                            size: 26,
+                            size: 32,
                             animationType: animationType,
+                            badgeLabel: badgeLabel,
                           ),
                         )
                       : imagePath != null
@@ -643,44 +625,64 @@ class _GameTabState extends ConsumerState<GameTab> {
                                 errorBuilder: (context, error, stackTrace) => AnimatedGameIcon(
                                   icon: icon,
                                   color: color,
-                                  size: 26,
+                                  size: 32,
                                   animationType: animationType,
+                                  badgeLabel: badgeLabel,
                                 ),
                               ),
                             )
                           : AnimatedGameIcon(
                               icon: icon,
                               color: color,
-                              size: 26,
+                              size: 32,
                               animationType: animationType,
+                              badgeLabel: badgeLabel,
                             ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 // Texts
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.baloo2(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1E293B),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.baloo2(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(
+                              3,
+                              (index) => Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: index < stars ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
                         subtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
-                          height: 1.35,
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          height: 1.3,
                         ),
                       ),
                     ],

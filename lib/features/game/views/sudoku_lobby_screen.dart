@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/supabase_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../utils/sudoku_generator.dart';
 import '../services/sudoku_multiplayer_service.dart';
@@ -392,10 +394,17 @@ class _SudokuLobbyScreenState extends State<SudokuLobbyScreen> {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.asset(
-                        'ImageFolder/sudoku.webp',
+                      child: CachedNetworkImage(
+                        imageUrl: SupabaseConstants.getGameAssetUrl('sudoku.webp'),
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => const Center(
+                        placeholder: (context, url) => const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                        errorWidget: (context, error, stackTrace) => const Center(
                           child: Text('🔢', style: TextStyle(fontSize: 32)),
                         ),
                       ),

@@ -6,4 +6,9 @@ class SupabaseConstants {
   static const String tableProfiles = 'profiles';
   static const String tableGameScores = 'game_scores';
   static const String tableDailyCheckins = 'daily_checkins';
+
+  // Storage Buckets
+  static const String bucketGameAssets = 'game-assets';
+  static String getGameAssetUrl(String fileName) =>
+      '$url/storage/v1/object/public/$bucketGameAssets/$fileName';
 }

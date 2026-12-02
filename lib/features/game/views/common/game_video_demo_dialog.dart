@@ -47,7 +47,11 @@ class _GameVideoDemoDialogState extends State<GameVideoDemoDialog> {
 
   Future<void> _initializeVideo() async {
     try {
-      _controller = VideoPlayerController.asset(widget.assetPath);
+      if (widget.assetPath.startsWith('http://') || widget.assetPath.startsWith('https://')) {
+        _controller = VideoPlayerController.networkUrl(Uri.parse(widget.assetPath));
+      } else {
+        _controller = VideoPlayerController.asset(widget.assetPath);
+      }
       await _controller.initialize();
       _controller.addListener(_videoListener);
       await _controller.play();

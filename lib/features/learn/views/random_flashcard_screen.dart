@@ -2,7 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flip_card/flip_card.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/game_sound_toggle_button.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -28,7 +29,6 @@ class RandomFlashcardScreen extends StatefulWidget {
 class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
   late PageController _pageController;
   int _currentIndex = 0;
-  final FlutterTts _flutterTts = FlutterTts();
   final Random _random = Random();
 
   final List<VocabItem> _cards = [];
@@ -38,7 +38,11 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
   void initState() {
     super.initState();
     _pageController = PageController(viewportFraction: 0.85);
-    _initTts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _speakCurrentWord();
+      }
+    });
 
     // Lọc kho từ theo chủ đề đã chọn
     if (widget.selectedCategory != null) {
@@ -93,31 +97,24 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
     }
   }
 
-  Future<void> _initTts() async {
-    await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
+  void _speakCurrentWord() {
+    if (!TtsService.instance.isEnabled) return;
+    if (_currentIndex < 0 || _currentIndex >= _cards.length) return;
+    final word = _cards[_currentIndex].en;
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(word);
   }
 
-  DateTime _lastSpeakTime = DateTime.fromMillisecondsSinceEpoch(0);
-
-  Future<void> _speak(String text) async {
-    final now = DateTime.now();
-    if (now.difference(_lastSpeakTime).inMilliseconds < 450) {
-      return; // Chống spam tap
-    }
-    _lastSpeakTime = now;
-    try {
-      await _flutterTts.stop();
-    } catch (_) {}
-    await _flutterTts.speak(text);
+  void _speak(String text) {
+    if (!TtsService.instance.isEnabled) return;
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(text);
   }
 
   @override
   void dispose() {
     _pageController.dispose();
-    _flutterTts.stop();
+    TtsService.instance.stopAll();
     super.dispose();
   }
 
@@ -172,6 +169,19 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: GameSoundToggleButton(
+              padding: EdgeInsets.zero,
+              onToggled: (enabled) {
+                if (enabled) {
+                  _speakCurrentWord();
+                } else {
+                  TtsService.instance.stopAll();
+                }
+              },
+            ),
+          ),
           IconButton(
             tooltip: 'Đổi chủ đề',
             icon: const Icon(Icons.category_rounded, color: AppColors.primary),
@@ -234,6 +244,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
                     }
                   });
                   _recordCurrentWord();
+                  _speakCurrentWord();
                 },
                 itemCount: _cards.length,
                 itemBuilder: (context, index) {

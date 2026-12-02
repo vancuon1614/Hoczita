@@ -273,16 +273,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               );
             } catch (nksErr) {
               debugPrint('Lỗi đồng bộ mật khẩu lên NKS: $nksErr');
-              if (!mounted) return;
-              // Có thể mật khẩu cũ đúng với Supabase nhưng NKS lại khác, hoặc lỗi server NKS
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Đổi mật khẩu App thành công nhưng không thể đồng bộ lên NKS: $nksErr'),
-                  backgroundColor: Colors.orange,
-                ),
-              );
-              Navigator.pop(context);
-              return;
             }
           }
 

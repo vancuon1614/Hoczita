@@ -16,6 +16,8 @@ import 'common/mini_game_rank_banner.dart';
 import '../models/english_crossword_level.dart';
 import '../utils/english_crossword_generator.dart';
 import 'common/game_video_demo_dialog.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/supabase_constants.dart';
 
 class EnglishCrosswordCell {
   final int row;
@@ -522,7 +524,13 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
               ),
             ),
           ),
-          const GameSoundToggleButton(),
+          GameSoundToggleButton(
+            onToggled: (enabled) {
+              if (!enabled) {
+                TtsService.instance.stopAll();
+              }
+            },
+          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -1254,7 +1262,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
             onPressed: () {
               GameVideoDemoDialog.show(
                 context,
-                assetPath: 'ImageFolder/demo_crossword.webm',
+                assetPath: SupabaseConstants.getGameAssetUrl('demo_crossword.webm'),
                 title: 'How to Play - English Crossword',
               );
             },
@@ -1346,10 +1354,17 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: Image.asset(
-                          'ImageFolder/crossword.gif',
+                        child: CachedNetworkImage(
+                          imageUrl: SupabaseConstants.getGameAssetUrl('crossword.gif'),
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Center(
+                          placeholder: (context, url) => const Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                          errorWidget: (context, error, stackTrace) => const Center(
                             child: Text(
                               '🔠',
                               style: TextStyle(fontSize: 34),
@@ -1370,7 +1385,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   onTap: () {
                     GameVideoDemoDialog.show(
                       context,
-                      assetPath: 'ImageFolder/demo_crossword.webm',
+                      assetPath: SupabaseConstants.getGameAssetUrl('demo_crossword.webm'),
                       title: 'Demo Tutorial - English Crossword',
                     );
                   },

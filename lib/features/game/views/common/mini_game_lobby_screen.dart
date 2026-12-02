@@ -70,6 +70,11 @@ class _MiniGameLobbyScreenState extends State<MiniGameLobbyScreen> {
   void initState() {
     super.initState();
     _selectedIndex = widget.initialDifficultyIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && TtsService.instance.isEnabled) {
+        TtsService.instance.speakVietnamese(widget.welcomeTitle);
+      }
+    });
   }
 
   @override
@@ -112,7 +117,25 @@ class _MiniGameLobbyScreenState extends State<MiniGameLobbyScreen> {
         ),
         centerTitle: true,
         actions: [
-          const GameSoundToggleButton(isPlayScreen: false),
+          GameSoundToggleButton(
+
+            isPlayScreen: false,
+
+            onToggled: (enabled) {
+
+              if (enabled) {
+
+                TtsService.instance.speakVietnamese(widget.welcomeTitle);
+
+              } else {
+
+                TtsService.instance.stopAll();
+
+              }
+
+            },
+
+          ),
           Container(
             margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -126,7 +149,7 @@ class _MiniGameLobbyScreenState extends State<MiniGameLobbyScreen> {
                 const Icon(Icons.stars_rounded, color: Color(0xFF885200), size: 18),
                 const SizedBox(width: 4),
                 Text(
-                  '${widget.starsCount} ⭐',
+                  '${widget.starsCount}',
                   style: GoogleFonts.baloo2(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -360,7 +383,7 @@ class _MiniGameLobbyScreenState extends State<MiniGameLobbyScreen> {
                 message: 'Nghe lời chào',
                 child: GestureDetector(
                   onTap: () {
-                    TtsService.instance.speakVietnamese(widget.welcomeTitle, forced: true);
+                    TtsService.instance.speakVietnamese(widget.welcomeTitle);
                   },
                   child: Container(
                     width: 38,

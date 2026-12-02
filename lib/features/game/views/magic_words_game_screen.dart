@@ -7,6 +7,8 @@ import '../../../core/providers/game_interaction_provider.dart';
 
 import 'package:hoczita_app/features/game/views/magic_words_report_sheet.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/supabase_constants.dart';
 import 'dart:math';
 import 'dart:async';
 import '../../../core/theme/app_theme.dart';
@@ -890,10 +892,17 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: Image.asset(
-                          'ImageFolder/magic_word.gif',
+                        child: CachedNetworkImage(
+                          imageUrl: SupabaseConstants.getGameAssetUrl('magic_word.gif'),
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Center(
+                          placeholder: (context, url) => const Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                          errorWidget: (context, error, stackTrace) => const Center(
                             child: Icon(
                               Icons.auto_stories_rounded,
                               size: 34,

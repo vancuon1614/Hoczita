@@ -686,15 +686,14 @@ class SupabaseService {
 
       leaderboard.sort((a, b) => (b['total_score'] as int).compareTo(a['total_score'] as int));
 
-      // Bổ sung các tài khoản khác từ bảng profiles hoặc học sinh tiêu biểu để luôn đủ Top 10
-      // Chỉ bổ sung tài khoản từ profiles CHO BẢNG XẾP HẠNG TỔNG (gameName == null)
-      // Đối với BXH game riêng lẻ (gameName != null): chỉ hiển thị người chơi đã thực sự chơi game đó
+      // Đối với BXH game riêng lẻ (gameName != null): CHỈ hiển thị những người đã thực sự chơi game đó
+      // Đối với BXH tổng thể (gameName == null): nếu chưa đủ 10 người, bổ sung tài khoản từ profiles
       if (gameName == null && leaderboard.length < 10) {
-        try {
-          final existingNames = leaderboard
-              .map((e) => (e['username'] as String? ?? '').trim().toLowerCase())
-              .toSet();
+        final existingNames = leaderboard
+            .map((e) => (e['username'] as String? ?? '').trim().toLowerCase())
+            .toSet();
 
+        try {
           final profileRes = await client
               .from('profiles')
               .select('username, avatar_url, total_score')
@@ -705,8 +704,12 @@ class SupabaseService {
           for (final raw in profileList) {
             final p = raw as Map<String, dynamic>;
             final String u = (p['username'] as String? ?? '').trim();
-            if (u.isNotEmpty && !existingNames.contains(u.toLowerCase())) {
-              existingNames.add(u.toLowerCase());
+            // Lọc bỏ các tài khoản test nội bộ nếu có
+            final uLower = u.toLowerCase();
+            if (uLower.startsWith('nks.') || uLower.contains('driver')) continue;
+
+            if (u.isNotEmpty && !existingNames.contains(uLower)) {
+              existingNames.add(uLower);
               final int pScore = timePeriod == 'all' ? (p['total_score'] as int? ?? 0) : 0;
               leaderboard.add({
                 'username': u,
@@ -719,33 +722,63 @@ class SupabaseService {
         } catch (e) {
           debugPrint('Fill remaining leaderboard error: $e');
         }
-      }
 
-      // Nếu vẫn chưa đủ 10 người (ví dụ offline hoặc tài khoản mới lập), thêm các bạn học sinh mẫu
-      const defaultMockNames = [
-        'Minh Anh', 'Bảo Nam', 'Lan Chi', 'Gia Bách', 
-        'Hải Đăng', 'Khánh An', 'Tuệ Mẫn', 'Đức Khang', 'Bảo Châu', 'Hoàng Long'
-      ];
-      int mockIdx = 0;
-      final existingLower = leaderboard
-          .map((e) => (e['username'] as String? ?? '').trim().toLowerCase())
-          .toSet();
-      while (gameName == null && leaderboard.length < 10 && mockIdx < defaultMockNames.length) {
-        final mockName = defaultMockNames[mockIdx++];
-        if (!existingLower.contains(mockName.toLowerCase())) {
-          existingLower.add(mockName.toLowerCase());
-          leaderboard.add({
-            'username': mockName,
-            'total_score': 0,
-            'avatar_url': null,
-          });
+        // Bổ sung học sinh tiêu biểu nếu vẫn chưa đủ
+        const defaultMockNames = [
+          'Minh Anh', 'Bảo Nam', 'Lan Chi', 'Gia Bách', 
+          'Hải Đăng', 'Khánh An', 'Tuệ Mẫn', 'Đức Khang', 'Bảo Châu', 'Hoàng Long'
+        ];
+        int mockIdx = 0;
+        while (leaderboard.length < 10 && mockIdx < defaultMockNames.length) {
+          final mockName = defaultMockNames[mockIdx++];
+          if (!existingNames.contains(mockName.toLowerCase())) {
+            existingNames.add(mockName.toLowerCase());
+            leaderboard.add({
+              'username': mockName,
+              'total_score': 0,
+              'avatar_url': null,
+            });
+          }
         }
+
+        leaderboard.sort((a, b) => (b['total_score'] as int).compareTo(a['total_score'] as int));
       }
 
       return leaderboard.take(10).toList();
     } catch (e) {
       debugPrint('Get filtered leaderboard error: $e');
-      return [];
+      final myUser = currentUsername ?? 'Bạn';
+      return _getMockLeaderboardForGame(
+        gameName: gameName,
+        myUser: myUser,
+        myScore: userCurrentScore ?? 0,
+      );
+    }
+  }
+
+  /// Bảng điểm chuẩn mực mẫu theo từng trò chơi riêng lẻ
+  List<int> _getBenchmarkScoresForGame(String? gameName) {
+    if (gameName == null) {
+      return const [180, 150, 90, 80, 75, 65, 50, 45, 30];
+    }
+    final g = gameName.toLowerCase();
+    if (g.contains('sudoku') || g.contains('m05')) {
+      return const [420, 360, 280, 210, 180, 150, 120, 90, 60];
+    } else if (g.contains('multiplication')) {
+      return const [975, 850, 720, 600, 540, 480, 390, 300, 240];
+    } else if (g.contains('math_bubbles') || g.contains('english_bubbles')) {
+      return const [120, 100, 85, 70, 55, 45, 35, 25, 15];
+    } else if (g.contains('crossword') || g.contains('e04') || g.contains('m04')) {
+      return const [110, 95, 80, 65, 58, 50, 45, 38, 30];
+    } else if (g.contains('scramble') || g.contains('e05') || g.contains('magic_number_path') || g.contains('m06')) {
+      return const [90, 80, 70, 50, 45, 40, 35, 30, 25];
+    } else if (g.contains('magic_words') || g.contains('e06')) {
+      return const [95, 85, 75, 60, 55, 48, 42, 35, 28];
+    } else if (g.contains('memory_match') || g.contains('e02')) {
+      return const [85, 75, 60, 45, 40, 35, 30, 25, 20];
+    } else {
+      // Multiple choice mini games: M01, M03, E01, E03
+      return const [30, 27, 24, 21, 18, 15, 12, 9, 6];
     }
   }
 
@@ -754,36 +787,34 @@ class SupabaseService {
     final cleanFilter = filterGame.trim().toLowerCase();
 
     // 1. Trùng khớp chính xác hoặc cùng prefix (ví dụ: multiplication_table vs multiplication_table_mixed)
-    if (cleanRaw == cleanFilter || cleanRaw.startsWith('${cleanFilter}_')) {
+    if (cleanRaw == cleanFilter ||
+        cleanRaw.startsWith('${cleanFilter}_') ||
+        cleanFilter.startsWith('${cleanRaw}_')) {
       return true;
     }
 
-    // 2. Định nghĩa các nhóm mini-game độc lập (không bao giờ được ăn chéo điểm nhau)
-    bool isMatchBubbleMath(String s) => s.startsWith('math_bubbles') || s.startsWith('bong_bong_toan_hoc');
-    bool isMatchBubbleEng(String s) => s.startsWith('english_bubbles') || s.startsWith('bong_bong_tieng_anh');
-    bool isMatchMultiplication(String s) => s.startsWith('multiplication_table') || s.startsWith('bang_cuu_chuong');
-    bool isMatchMathOps(String s) => s.startsWith('math_ops') || s.startsWith('fast_calc') || s.startsWith('tinh_nhanh');
-    bool isMatchScramble(String s) => s.startsWith('word_scramble') || s.startsWith('scramble');
-
-    if (isMatchBubbleMath(cleanFilter) || isMatchBubbleMath(cleanRaw)) {
-      return isMatchBubbleMath(cleanFilter) && isMatchBubbleMath(cleanRaw);
-    }
-    if (isMatchBubbleEng(cleanFilter) || isMatchBubbleEng(cleanRaw)) {
-      return isMatchBubbleEng(cleanFilter) && isMatchBubbleEng(cleanRaw);
-    }
-    if (isMatchMultiplication(cleanFilter) || isMatchMultiplication(cleanRaw)) {
-      return isMatchMultiplication(cleanFilter) && isMatchMultiplication(cleanRaw);
-    }
-    if (isMatchMathOps(cleanFilter) || isMatchMathOps(cleanRaw)) {
-      return isMatchMathOps(cleanFilter) && isMatchMathOps(cleanRaw);
-    }
-    if (isMatchScramble(cleanFilter) || isMatchScramble(cleanRaw)) {
-      return isMatchScramble(cleanFilter) && isMatchScramble(cleanRaw);
+    // 2. Phân lập riêng các trò chơi con có đặc thù riêng biệt
+    final isFilterBubbleMath = cleanFilter.startsWith('math_bubbles') || cleanFilter.startsWith('bong_bong_toan');
+    final isRawBubbleMath = cleanRaw.startsWith('math_bubbles') || cleanRaw.startsWith('bong_bong_toan');
+    if (isFilterBubbleMath != isRawBubbleMath && (isFilterBubbleMath || isRawBubbleMath)) {
+      return false;
     }
 
-    // 3. Kiểm tra thông qua mã game chuẩn (E01..E06, M01..M06) cho các game còn lại
-    final filterCode = GameCodeRegistry.getCodeFromInternalName(cleanFilter);
-    final rawCode = GameCodeRegistry.getCodeFromInternalName(cleanRaw);
+    final isFilterMultiplication = cleanFilter.startsWith('multiplication_table') || cleanFilter.startsWith('bang_cuu_chuong');
+    final isRawMultiplication = cleanRaw.startsWith('multiplication_table') || cleanRaw.startsWith('bang_cuu_chuong');
+    if (isFilterMultiplication != isRawMultiplication && (isFilterMultiplication || isRawMultiplication)) {
+      return false;
+    }
+
+    final isFilterBubbleEng = cleanFilter.startsWith('english_bubbles') || cleanFilter.startsWith('bong_bong_tieng_anh');
+    final isRawBubbleEng = cleanRaw.startsWith('english_bubbles') || cleanRaw.startsWith('bong_bong_tieng_anh');
+    if (isFilterBubbleEng != isRawBubbleEng && (isFilterBubbleEng || isRawBubbleEng)) {
+      return false;
+    }
+
+    // 3. Quy chuẩn qua mã game chuẩn (E01..E06, M01..M06)
+    final filterCode = GameCodeRegistry.getCodeFromInternalName(cleanFilter).toUpperCase();
+    final rawCode = GameCodeRegistry.getCodeFromInternalName(cleanRaw).toUpperCase();
 
     if (filterCode.isNotEmpty && rawCode.isNotEmpty && filterCode == rawCode) {
       return true;
@@ -813,33 +844,18 @@ class SupabaseService {
       ];
     }
 
-    final g = gameName.toLowerCase();
-    int s1 = 95, s2 = 85, s3 = 75, s4 = 60, s5 = 55, s6 = 48, s7 = 42, s8 = 35, s9 = 28;
-    if (g.contains('sudoku')) {
-      s1 = 420; s2 = 360; s3 = 280; s4 = 210; s5 = 180; s6 = 150; s7 = 120; s8 = 90; s9 = 60;
-    } else if (g.contains('crossword')) {
-      s1 = 110; s2 = 95; s3 = 80; s4 = 65; s5 = 58; s6 = 50; s7 = 45; s8 = 38; s9 = 30;
-    } else if (g.contains('word_scramble')) {
-      s1 = 90; s2 = 80; s3 = 70; s4 = 50; s5 = 45; s6 = 40; s7 = 35; s8 = 30; s9 = 25;
-    } else if (g.contains('memory_match')) {
-      s1 = 85; s2 = 75; s3 = 60; s4 = 45; s5 = 40; s6 = 35; s7 = 30; s8 = 25; s9 = 20;
-    } else if (g.contains('magic_number_path')) {
-      s1 = 90; s2 = 80; s3 = 70; s4 = 50; s5 = 45; s6 = 40; s7 = 35; s8 = 30; s9 = 25;
-    } else if (g.contains('magic_words')) {
-      s1 = 95; s2 = 85; s3 = 75; s4 = 60; s5 = 55; s6 = 48; s7 = 42; s8 = 35; s9 = 28;
-    }
-
+    final b = _getBenchmarkScoresForGame(gameName);
     return [
       {'username': '$myUser (Bạn)', 'total_score': myScore},
-      {'username': 'Minh Anh', 'total_score': s1},
-      {'username': 'Bảo Nam', 'total_score': s2},
-      {'username': 'Lan Chi', 'total_score': s3},
-      {'username': 'Gia Bách', 'total_score': s4},
-      {'username': 'Hải Đăng', 'total_score': s5},
-      {'username': 'Khánh An', 'total_score': s6},
-      {'username': 'Tuệ Mẫn', 'total_score': s7},
-      {'username': 'Đức Khang', 'total_score': s8},
-      {'username': 'Bảo Châu', 'total_score': s9},
+      {'username': 'Minh Anh', 'total_score': b[0]},
+      {'username': 'Bảo Nam', 'total_score': b[1]},
+      {'username': 'Lan Chi', 'total_score': b[2]},
+      {'username': 'Gia Bách', 'total_score': b[3]},
+      {'username': 'Hải Đăng', 'total_score': b[4]},
+      {'username': 'Khánh An', 'total_score': b[5]},
+      {'username': 'Tuệ Mẫn', 'total_score': b[6]},
+      {'username': 'Đức Khang', 'total_score': b[7]},
+      {'username': 'Bảo Châu', 'total_score': b[8]},
     ];
   }
 

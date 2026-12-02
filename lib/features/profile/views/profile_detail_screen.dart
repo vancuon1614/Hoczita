@@ -292,21 +292,23 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
             
             debugPrint('Base64 Payload Size: ${(base64Image.length / 1024).toStringAsFixed(2)} KB');
             
-            // 2. Gọi API Update Ảnh của NKS
+            // 2. Mặc định dùng base64 để lưu vào Supabase và Local Cache
+            finalPath = base64Image;
+
+            // Đồng bộ phụ NKS nếu có token
             if (ApiService.instance.hasToken) {
-              await ApiService.instance.updateAvatar(base64Image: base64Image);
-              
-              // Cập nhật lại đường dẫn hiển thị nếu API NKS trả về link mới
-              final nksAvatar = ApiService.instance.cachedUserInfo?['avatar'];
-              if (nksAvatar != null && nksAvatar.toString().isNotEmpty) {
-                finalPath = nksAvatar.toString();
+              try {
+                await ApiService.instance.updateAvatar(base64Image: base64Image);
+                final nksAvatar = ApiService.instance.cachedUserInfo?['avatar'];
+                if (nksAvatar != null && nksAvatar.toString().isNotEmpty) {
+                  finalPath = nksAvatar.toString();
+                }
+              } catch (nksErr) {
+                debugPrint('Lỗi phụ khi đồng bộ avatar NKS: $nksErr');
               }
-            } else {
-              // Nếu dùng offline/không có token, dùng luôn base64 để hiển thị tạm
-              finalPath = base64Image;
             }
           } catch (ne) {
-            debugPrint('Lỗi xử lý Base64 hoặc đồng bộ NKS: $ne');
+            debugPrint('Lỗi xử lý Base64 avatar: $ne');
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi cập nhật ảnh: $ne')));
             }

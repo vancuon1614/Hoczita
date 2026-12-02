@@ -278,8 +278,16 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: _showQuitConfirmation,
         ),
-        actions: const [
-          GameSoundToggleButton(),
+        actions: [
+          GameSoundToggleButton(
+            onToggled: (enabled) {
+              if (enabled) {
+                _speakHint();
+              } else {
+                TtsService.instance.stopAll();
+              }
+            },
+          ),
           SizedBox(width: 8),
         ],
       ),

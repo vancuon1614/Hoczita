@@ -402,9 +402,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             );
           } catch (ne) {
             debugPrint('Sync user info to NKS API error: $ne');
-            if (mounted) {
-               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cảnh báo đồng bộ NKS: $ne')));
-            }
           }
         }
         

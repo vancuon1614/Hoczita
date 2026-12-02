@@ -8,7 +8,7 @@ class GameCodeRegistry {
   /// Tính nhanh / Phép tính toán học (Mini Game)
   static const String mathOperations = 'M02';
 
-  /// So sánh trái phải (Mini Game)
+  /// Chiếc cân toán học (Mini Game - trước đây là So sánh trái phải)
   static const String mathComparison = 'M03';
 
   /// Ô chữ toán học (Main Game)
@@ -53,7 +53,13 @@ class GameCodeRegistry {
     if (clean.startsWith('math_bubbles') || clean.startsWith('bong_bong')) return mathOperations;
     if (clean.startsWith('math_ops')) return mathOperations;
     if (clean.startsWith('counting') || clean.startsWith('dem_so')) return mathCounting;
-    if (clean.startsWith('comparison') || clean.startsWith('so_sanh')) return mathComparison;
+    if (clean.startsWith('comparison') ||
+        clean.startsWith('so_sanh') ||
+        clean.startsWith('chiec_can') ||
+        clean.startsWith('can_toan_hoc') ||
+        clean.startsWith('chiec_can_toan_hoc')) {
+      return mathComparison;
+    }
     if (clean.startsWith('math_crossword')) return mathCrossword;
     if (clean.startsWith('sudoku')) return mathSudoku;
     if (clean.startsWith('magic_number_path') || clean.startsWith('number_path') || clean.startsWith('zip')) return mathNumberPath;
@@ -82,6 +88,9 @@ class GameCodeRegistry {
         return mathOperations; // M02
 
       case 'comparison':
+      case 'chiec_can_toan_hoc':
+      case 'can_toan_hoc':
+      case 'chiec_can':
       case 'so_sanh_trai_phai':
       case 'so_sanh':
       case 'm03':
@@ -177,7 +186,7 @@ class GameCodeRegistry {
       case mathOperations:
         return 'Tính nhanh';
       case mathComparison:
-        return 'So sánh trái phải';
+        return 'Chiếc Cân Toán Học';
       case mathCrossword:
         return 'Ô chữ toán học';
       case mathSudoku:

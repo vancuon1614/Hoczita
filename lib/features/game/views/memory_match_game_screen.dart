@@ -278,9 +278,9 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
 
     // Phát âm từ vựng tương ứng khi lật
     if (card.isEnglish) {
-      TtsService.instance.speakEnglish(card.text, forced: true);
+      TtsService.instance.speakEnglish(card.text);
     } else {
-      TtsService.instance.speakVietnamese(card.text, forced: true);
+      TtsService.instance.speakVietnamese(card.text);
     }
 
     if (_firstCardIndex == null) {
@@ -410,8 +410,14 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => _showQuitConfirmation(),
         ),
-        actions: const [
-          GameSoundToggleButton(),
+        actions: [
+          GameSoundToggleButton(
+            onToggled: (enabled) {
+              if (!enabled) {
+                TtsService.instance.stopAll();
+              }
+            },
+          ),
           SizedBox(width: 8),
         ],
       ),

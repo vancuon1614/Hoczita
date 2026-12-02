@@ -1,0 +1,1067 @@
+[
+  {
+    "id": "89",
+    "name": "An Giang",
+    "districts": [
+      "Long Xuyên",
+      "Châu Đốc",
+      "An Phú",
+      "Tân Châu",
+      "Phú Tân",
+      "Châu Phú",
+      "Tịnh Biên",
+      "Tri Tôn",
+      "Châu Thành",
+      "Chợ Mới",
+      "Thoại Sơn"
+    ]
+  },
+  {
+    "id": "77",
+    "name": "Bà Rịa - Vũng Tàu",
+    "districts": [
+      "Vũng Tàu",
+      "Bà Rịa",
+      "Phú Mỹ",
+      "Châu Đức",
+      "Xuyên Mộc",
+      "Đất Đỏ",
+      "Long Điền",
+      "Côn Đảo"
+    ]
+  },
+  {
+    "id": "74",
+    "name": "Bình Dương",
+    "districts": [
+      "Thủ Dầu Một",
+      "Thuận An",
+      "Dĩ An",
+      "Tân Uyên",
+      "Bến Cát",
+      "Bàu Bàng",
+      "Bắc Tân Uyên",
+      "Dầu Tiếng",
+      "Phú Giáo"
+    ]
+  },
+  {
+    "id": "70",
+    "name": "Bình Phước",
+    "districts": [
+      "Đồng Xoài",
+      "Bình Long",
+      "Phước Long",
+      "Bù Gia Mập",
+      "Lộc Ninh",
+      "Bù Đốp",
+      "Hớn Quản",
+      "Đồng Phú",
+      "Bù Đăng",
+      "Chơn Thành",
+      "Phú Riềng"
+    ]
+  },
+  {
+    "id": "60b",
+    "name": "Bình Thuận",
+    "districts": [
+      "Phan Thiết",
+      "La Gi",
+      "Tuy Phong",
+      "Bắc Bình",
+      "Hàm Thuận Bắc",
+      "Hàm Thuận Nam",
+      "Hàm Tân",
+      "Đức Linh",
+      "Tánh Linh",
+      "Phú Quý"
+    ]
+  },
+  {
+    "id": "52",
+    "name": "Bình Định",
+    "districts": [
+      "Quy Nhơn",
+      "An Nhơn",
+      "Hoài Nhơn",
+      "An Lão",
+      "Hoài Ân",
+      "Phù Mỹ",
+      "Vĩnh Thạnh",
+      "Tây Sơn",
+      "Phù Cát",
+      "Tuy Phước",
+      "Vân Canh"
+    ]
+  },
+  {
+    "id": "95",
+    "name": "Bạc Liêu",
+    "districts": [
+      "Bạc Liêu",
+      "Hồng Dân",
+      "Phước Long",
+      "Vĩnh Lợi",
+      "Giá Rai",
+      "Đông Hải",
+      "Hòa Bình"
+    ]
+  },
+  {
+    "id": "24",
+    "name": "Bắc Giang",
+    "districts": [
+      "Bắc Giang",
+      "Việt Yên",
+      "Hiệp Hòa",
+      "Tân Yên",
+      "Lạng Giang",
+      "Lục Nam",
+      "Lục Ngạn",
+      "Sơn Động",
+      "Yên Thế",
+      "Yên Dũng"
+    ]
+  },
+  {
+    "id": "06",
+    "name": "Bắc Kạn",
+    "districts": [
+      "Bắc Kạn",
+      "Pác Nặm",
+      "Ba Bể",
+      "Ngân Sơn",
+      "Bạch Thông",
+      "Chợ Đồn",
+      "Chợ Mới",
+      "Na Rì"
+    ]
+  },
+  {
+    "id": "27",
+    "name": "Bắc Ninh",
+    "districts": [
+      "Bắc Ninh",
+      "Từ Sơn",
+      "Yên Phong",
+      "Quế Võ",
+      "Tiên Du",
+      "Thuận Thành",
+      "Gia Bình",
+      "Lương Tài"
+    ]
+  },
+  {
+    "id": "83",
+    "name": "Bến Tre",
+    "districts": [
+      "Bến Tre",
+      "Châu Thành",
+      "Chợ Lách",
+      "Mỏ Cày Nam",
+      "Mỏ Cày Bắc",
+      "Giồng Trôm",
+      "Bình Đại",
+      "Ba Tri",
+      "Thạnh Phú"
+    ]
+  },
+  {
+    "id": "04",
+    "name": "Cao Bằng",
+    "districts": [
+      "Cao Bằng",
+      "Bảo Lâm",
+      "Bảo Lạc",
+      "Hà Quảng",
+      "Trùng Khánh",
+      "Hạ Lang",
+      "Quảng Hòa",
+      "Hoà An",
+      "Nguyên Bình",
+      "Thạch An"
+    ]
+  },
+  {
+    "id": "96",
+    "name": "Cà Mau",
+    "districts": [
+      "Cà Mau",
+      "U Minh",
+      "Thới Bình",
+      "Trần Văn Thời",
+      "Cái Nước",
+      "Đầm Dơi",
+      "Năm Căn",
+      "Phú Tân",
+      "Ngọc Hiển"
+    ]
+  },
+  {
+    "id": "92",
+    "name": "Cần Thơ",
+    "districts": [
+      "Ninh Kiều",
+      "Ô Môn",
+      "Bình Thủy",
+      "Cái Răng",
+      "Thốt Nốt",
+      "Vĩnh Thạnh",
+      "Cờ Đỏ",
+      "Phong Điền",
+      "Thới Lai"
+    ]
+  },
+  {
+    "id": "64",
+    "name": "Gia Lai",
+    "districts": [
+      "Pleiku",
+      "An Khê",
+      "Ayun Pa",
+      "KBang",
+      "Đăk Đoa",
+      "Chư Păh",
+      "Ia Grai",
+      "Mang Yang",
+      "Kông Chro",
+      "Đức Cơ",
+      "Chư Prông",
+      "Chư Sê",
+      "Đăk Pơ",
+      "Ia Pa",
+      "Krông Pa",
+      "Phú Thiện",
+      "Chư Pưh"
+    ]
+  },
+  {
+    "id": "02",
+    "name": "Hà Giang",
+    "districts": [
+      "Hà Giang",
+      "Đồng Văn",
+      "Mèo Vạc",
+      "Yên Minh",
+      "Quản Bạ",
+      "Vị Xuyên",
+      "Bắc Mê",
+      "Hoàng Su Phì",
+      "Xín Mần",
+      "Bắc Quang",
+      "Quang Bình"
+    ]
+  },
+  {
+    "id": "35",
+    "name": "Hà Nam",
+    "districts": [
+      "Phủ Lý",
+      "Duy Tiên",
+      "Kim Bảng",
+      "Thanh Liêm",
+      "Bình Lục",
+      "Lý Nhân"
+    ]
+  },
+  {
+    "id": "01",
+    "name": "Hà Nội",
+    "districts": [
+      "Ba Đình",
+      "Hoàn Kiếm",
+      "Tây Hồ",
+      "Long Biên",
+      "Cầu Giấy",
+      "Đống Đa",
+      "Hai Bà Trưng",
+      "Hoàng Mai",
+      "Thanh Xuân",
+      "Hà Đông",
+      "Nam Từ Liêm",
+      "Bắc Từ Liêm",
+      "Sơn Tây",
+      "Ba Vì",
+      "Đông Anh",
+      "Gia Lâm",
+      "Sóc Sơn",
+      "Thanh Trì"
+    ]
+  },
+  {
+    "id": "40",
+    "name": "Hà Tĩnh",
+    "districts": [
+      "Hà Tĩnh",
+      "Hồng Lĩnh",
+      "Kỳ Anh",
+      "Nghi Xuân",
+      "Đức Thọ",
+      "Vũ Quang",
+      "Hương Sơn",
+      "Hương Khê",
+      "Thạch Hà",
+      "Cẩm Xuyên",
+      "Can Lộc",
+      "Lộc Hà"
+    ]
+  },
+  {
+    "id": "17",
+    "name": "Hòa Bình",
+    "districts": [
+      "Hòa Bình",
+      "Đà Bắc",
+      "Lương Sơn",
+      "Kim Bôi",
+      "Cao Phong",
+      "Tân Lạc",
+      "Mai Châu",
+      "Lạc Sơn",
+      "Yên Thủy",
+      "Lạc Thủy"
+    ]
+  },
+  {
+    "id": "33",
+    "name": "Hưng Yên",
+    "districts": [
+      "Hưng Yên",
+      "Mỹ Hào",
+      "Văn Lâm",
+      "Văn Giang",
+      "Yên Mỹ",
+      "Khoái Châu",
+      "Ân Thi",
+      "Kim Động",
+      "Tiên Lữ",
+      "Phù Cừ"
+    ]
+  },
+  {
+    "id": "30",
+    "name": "Hải Dương",
+    "districts": [
+      "Hải Dương",
+      "Chí Linh",
+      "Kinh Môn",
+      "Nam Sách",
+      "Kim Thành",
+      "Thanh Hà",
+      "Cẩm Giàng",
+      "Bình Giang",
+      "Gia Lộc",
+      "Tứ Kỳ",
+      "Ninh Giang",
+      "Thanh Miện"
+    ]
+  },
+  {
+    "id": "31",
+    "name": "Hải Phòng",
+    "districts": [
+      "Hồng Bàng",
+      "Ngô Quyền",
+      "Lê Chân",
+      "Hải An",
+      "Kiến An",
+      "Đồ Sơn",
+      "Dương Kinh",
+      "Thủy Nguyên",
+      "An Dương",
+      "An Lão",
+      "Kiến Thụy",
+      "Tiên Lãng",
+      "Vĩnh Bảo",
+      "Cát Hải",
+      "Bạch Long Vĩ"
+    ]
+  },
+  {
+    "id": "93",
+    "name": "Hậu Giang",
+    "districts": [
+      "Vị Thanh",
+      "Ngã Bảy",
+      "Châu Thành",
+      "Châu Thành A",
+      "Long Mỹ",
+      "Phụng Hiệp",
+      "Vị Thủy"
+    ]
+  },
+  {
+    "id": "79",
+    "name": "Hồ Chí Minh",
+    "districts": [
+      "Quận 1",
+      "Quận 3",
+      "Quận 4",
+      "Quận 5",
+      "Quận 6",
+      "Quận 7",
+      "Quận 8",
+      "Quận 10",
+      "Quận 11",
+      "Quận 12",
+      "Bình Thạnh",
+      "Gò Vấp",
+      "Phú Nhuận",
+      "Tân Bình",
+      "Tân Phú",
+      "Bình Tân",
+      "Thành phố Thủ Đức",
+      "Củ Chi",
+      "Hóc Môn",
+      "Bình Chánh",
+      "Nhà Bè",
+      "Cần Giờ"
+    ]
+  },
+  {
+    "id": "56",
+    "name": "Khánh Hòa",
+    "districts": [
+      "Nha Trang",
+      "Cam Ranh",
+      "Ninh Hòa",
+      "Vạn Ninh",
+      "Diên Khánh",
+      "Khánh Vĩnh",
+      "Khánh Sơn",
+      "Cam Lâm",
+      "Trường Sa"
+    ]
+  },
+  {
+    "id": "91",
+    "name": "Kiên Giang",
+    "districts": [
+      "Rạch Giá",
+      "Hà Tiên",
+      "Phú Quốc",
+      "Kiên Lương",
+      "Hòn Đất",
+      "Tân Hiệp",
+      "Châu Thành",
+      "Giồng Riềng",
+      "Gò Quao",
+      "An Biên",
+      "An Minh",
+      "Vĩnh Thuận",
+      "U Minh Thượng",
+      "Kiên Hải",
+      "Giang Thành"
+    ]
+  },
+  {
+    "id": "66",
+    "name": "Kon Tum",
+    "districts": [
+      "Kon Tum",
+      "Đắk Glei",
+      "Ngọc Hồi",
+      "Đắk Tô",
+      "Kon Plông",
+      "Kon Rẫy",
+      "Đắk Hà",
+      "Sa Thầy",
+      "Tu Mơ Rông",
+      "Ia H'Drai"
+    ]
+  },
+  {
+    "id": "12",
+    "name": "Lai Châu",
+    "districts": [
+      "Lai Châu",
+      "Tam Đường",
+      "Mường Tè",
+      "Sìn Hồ",
+      "Phong Thổ",
+      "Than Uyên",
+      "Tân Uyên",
+      "Nậm Nhùn"
+    ]
+  },
+  {
+    "id": "80",
+    "name": "Long An",
+    "districts": [
+      "Tân An",
+      "Kiến Tường",
+      "Bến Lức",
+      "Cần Đước",
+      "Cần Giuộc",
+      "Châu Thành",
+      "Đức Hòa",
+      "Đức Huệ",
+      "Mộc Hóa",
+      "Tân Hưng",
+      "Tân Thạnh",
+      "Tân Trụ",
+      "Thạnh Hóa",
+      "Thủ Thừa",
+      "Vĩnh Hưng"
+    ]
+  },
+  {
+    "id": "10",
+    "name": "Lào Cai",
+    "districts": [
+      "Lào Cai",
+      "Sa Pa",
+      "Bát Xát",
+      "Mường Khương",
+      "Si Ma Cai",
+      "Bắc Hà",
+      "Bảo Thắng",
+      "Bảo Yên",
+      "Văn Bàn"
+    ]
+  },
+  {
+    "id": "68",
+    "name": "Lâm Đồng",
+    "districts": [
+      "Đà Lạt",
+      "Bảo Lộc",
+      "Đam Rông",
+      "Lạc Dương",
+      "Đơn Dương",
+      "Đức Trọng",
+      "Lâm Hà",
+      "Bảo Lâm",
+      "Di Linh",
+      "Đạ Huoai",
+      "Đạ Tẻh",
+      "Cát Tiên"
+    ]
+  },
+  {
+    "id": "20",
+    "name": "Lạng Sơn",
+    "districts": [
+      "Lạng Sơn",
+      "Tràng Định",
+      "Bình Gia",
+      "Văn Lãng",
+      "Cao Lộc",
+      "Văn Quan",
+      "Bắc Sơn",
+      "Hữu Lũng",
+      "Chi Lăng",
+      "Lộc Bình",
+      "Đình Lập"
+    ]
+  },
+  {
+    "id": "36b",
+    "name": "Nam Định",
+    "districts": [
+      "Nam Định",
+      "Mỹ Lộc",
+      "Vụ Bản",
+      "Ý Yên",
+      "Nghĩa Hưng",
+      "Nam Trực",
+      "Trực Ninh",
+      "Xuân Trường",
+      "Giao Thủy",
+      "Hải Hậu"
+    ]
+  },
+  {
+    "id": "38",
+    "name": "Nghệ An",
+    "districts": [
+      "Vinh",
+      "Cửa Lò",
+      "Thái Hòa",
+      "Hoàng Mai",
+      "Quỳnh Lưu",
+      "Diễn Châu",
+      "Yên Thành",
+      "Đô Lương",
+      "Nghi Lộc",
+      "Hưng Nguyên",
+      "Nam Đàn",
+      "Thanh Chương",
+      "Tân Kỳ",
+      "Anh Sơn",
+      "Con Cuông",
+      "Tương Dương",
+      "Kỳ Sơn",
+      "Quỳ Châu",
+      "Quỳ Hợp",
+      "Nghĩa Đàn",
+      "Quế Phong"
+    ]
+  },
+  {
+    "id": "37",
+    "name": "Ninh Bình",
+    "districts": [
+      "Ninh Bình",
+      "Tam Điệp",
+      "Nho Quan",
+      "Gia Viễn",
+      "Hoa Lư",
+      "Yên Khánh",
+      "Kim Sơn",
+      "Yên Mô"
+    ]
+  },
+  {
+    "id": "58",
+    "name": "Ninh Thuận",
+    "districts": [
+      "Phan Rang - Tháp Chàm",
+      "Bác Ái",
+      "Ninh Sơn",
+      "Ninh Hải",
+      "Ninh Phước",
+      "Thuận Bắc",
+      "Thuận Nam"
+    ]
+  },
+  {
+    "id": "25",
+    "name": "Phú Thọ",
+    "districts": [
+      "Việt Trì",
+      "Phú Thọ",
+      "Đoan Hùng",
+      "Hạ Hòa",
+      "Thanh Ba",
+      "Phù Ninh",
+      "Yên Lập",
+      "Cẩm Khê",
+      "Tam Nông",
+      "Lâm Thao",
+      "Thanh Sơn",
+      "Thanh Thủy",
+      "Tân Sơn"
+    ]
+  },
+  {
+    "id": "54",
+    "name": "Phú Yên",
+    "districts": [
+      "Tuy Hòa",
+      "Sông Cầu",
+      "Đông Hòa",
+      "Đồng Xuân",
+      "Tuy An",
+      "Sơn Hòa",
+      "Sông Hinh",
+      "Tây Hòa",
+      "Phú Hòa"
+    ]
+  },
+  {
+    "id": "42",
+    "name": "Quảng Bình",
+    "districts": [
+      "Đồng Hới",
+      "Ba Đồn",
+      "Minh Hóa",
+      "Tuyên Hóa",
+      "Quảng Trạch",
+      "Bố Trạch",
+      "Quảng Ninh",
+      "Lệ Thủy"
+    ]
+  },
+  {
+    "id": "49",
+    "name": "Quảng Nam",
+    "districts": [
+      "Tam Kỳ",
+      "Hội An",
+      "Điện Bàn",
+      "Đại Lộc",
+      "Duy Xuyên",
+      "Thăng Bình",
+      "Quế Sơn",
+      "Núi Thành",
+      "Tiên Phước",
+      "Bắc Trà My",
+      "Nam Trà My",
+      "Đông Giang",
+      "Nam Giang",
+      "Tây Giang",
+      "Phước Sơn",
+      "Hiệp Đức",
+      "Nông Sơn",
+      "Phú Ninh"
+    ]
+  },
+  {
+    "id": "51",
+    "name": "Quảng Ngãi",
+    "districts": [
+      "Quảng Ngãi",
+      "Bình Sơn",
+      "Trà Bồng",
+      "Sơn Tịnh",
+      "Tư Nghĩa",
+      "Sơn Hà",
+      "Tư Nghĩa",
+      "Nghĩa Hành",
+      "Mộ Đức",
+      "Đức Phổ",
+      "Ba Tơ",
+      "Minh Long",
+      "Lý Sơn"
+    ]
+  },
+  {
+    "id": "22",
+    "name": "Quảng Ninh",
+    "districts": [
+      "Hạ Long",
+      "Cẩm Phả",
+      "Uông Bí",
+      "Móng Cái",
+      "Đông Triều",
+      "Quảng Yên",
+      "Vân Đồn",
+      "Tiên Yên",
+      "Hải Hà",
+      "Ba Chẽ",
+      "Bình Liêu",
+      "Đầm Hà",
+      "Cô Tô"
+    ]
+  },
+  {
+    "id": "44",
+    "name": "Quảng Trị",
+    "districts": [
+      "Đông Hà",
+      "Quảng Trị",
+      "Vĩnh Linh",
+      "Hướng Hóa",
+      "Gio Linh",
+      "Đakrông",
+      "Cam Lộ",
+      "Triệu Phong",
+      "Hải Lăng",
+      "Cồn Cỏ"
+    ]
+  },
+  {
+    "id": "94",
+    "name": "Sóc Trăng",
+    "districts": [
+      "Sóc Trăng",
+      "Châu Thành",
+      "Kế Sách",
+      "Mỹ Tú",
+      "Cù Lao Dung",
+      "Long Phú",
+      "Mỹ Xuyên",
+      "Ngã Năm",
+      "Thạnh Trị",
+      "Vĩnh Châu",
+      "Trần Đề"
+    ]
+  },
+  {
+    "id": "14",
+    "name": "Sơn La",
+    "districts": [
+      "Sơn La",
+      "Quỳnh Nhai",
+      "Thuận Châu",
+      "Mường La",
+      "Bắc Yên",
+      "Phù Yên",
+      "Mộc Châu",
+      "Yên Châu",
+      "Mai Sơn",
+      "Sông Mã",
+      "Sốp Cộp",
+      "Vân Hồ"
+    ]
+  },
+  {
+    "id": "36",
+    "name": "Thanh Hóa",
+    "districts": [
+      "Thanh Hóa",
+      "Bỉm Sơn",
+      "Sầm Sơn",
+      "Nghi Sơn",
+      "Hà Trung",
+      "Nga Sơn",
+      "Hậu Lộc",
+      "Hoằng Hóa",
+      "Nga Sơn",
+      "Triệu Sơn",
+      "Thiệu Hóa",
+      "Yên Định",
+      "Thọ Xuân",
+      "Nông Cống",
+      "Đông Sơn",
+      "Quảng Xương",
+      "Tĩnh Gia",
+      "Thường Xuân",
+      "Như Xuân",
+      "Như Thanh",
+      "Lang Chánh",
+      "Bá Thước",
+      "Cẩm Thủy",
+      "Thạch Thành",
+      "Quan Hóa",
+      "Quan Sơn",
+      "Mường Lát"
+    ]
+  },
+  {
+    "id": "34",
+    "name": "Thái Bình",
+    "districts": [
+      "Thái Bình",
+      "Quỳnh Phụ",
+      "Hưng Hà",
+      "Đông Hưng",
+      "Thái Thụy",
+      "Tiền Hải",
+      "Kiến Xương",
+      "Vũ Thư"
+    ]
+  },
+  {
+    "id": "19",
+    "name": "Thái Nguyên",
+    "districts": [
+      "Thái Nguyên",
+      "Sông Công",
+      "Phổ Yên",
+      "Định Hóa",
+      "Phú Lương",
+      "Đồng Hỷ",
+      "Võ Nhai",
+      "Đại Từ",
+      "Phú Bình"
+    ]
+  },
+  {
+    "id": "46",
+    "name": "Thừa Thiên Huế",
+    "districts": [
+      "Huế",
+      "Hương Thủy",
+      "Hương Trà",
+      "Phong Điền",
+      "Quảng Điền",
+      "Phú Vang",
+      "Phú Lộc",
+      "A Lưới",
+      "Nam Đông"
+    ]
+  },
+  {
+    "id": "82",
+    "name": "Tiền Giang",
+    "districts": [
+      "Mỹ Tho",
+      "Gò Công",
+      "Cai Lậy",
+      "Cái Bè",
+      "Châu Thành",
+      "Chợ Gạo",
+      "Gò Công Đông",
+      "Gò Công Tây",
+      "Tân Phước",
+      "Tân Phú Đông"
+    ]
+  },
+  {
+    "id": "84",
+    "name": "Trà Vinh",
+    "districts": [
+      "Trà Vinh",
+      "Càng Long",
+      "Cầu Kè",
+      "Tiểu Cần",
+      "Châu Thành",
+      "Cầu Ngang",
+      "Trà Cú",
+      "Duyên Hải"
+    ]
+  },
+  {
+    "id": "08",
+    "name": "Tuyên Quang",
+    "districts": [
+      "Tuyên Quang",
+      "Lâm Bình",
+      "Na Hang",
+      "Chiêm Hóa",
+      "Hàm Yên",
+      "Yên Sơn",
+      "Sơn Dương"
+    ]
+  },
+  {
+    "id": "72",
+    "name": "Tây Ninh",
+    "districts": [
+      "Tây Ninh",
+      "Trảng Bàng",
+      "Hòa Thành",
+      "Tân Biên",
+      "Tân Châu",
+      "Dương Minh Châu",
+      "Châu Thành",
+      "Gò Dầu",
+      "Bến Cầu"
+    ]
+  },
+  {
+    "id": "86",
+    "name": "Vĩnh Long",
+    "districts": [
+      "Vĩnh Long",
+      "Long Hồ",
+      "Mang Thít",
+      "Vũng Liêm",
+      "Tam Bình",
+      "Bình Minh",
+      "Trà Ôn",
+      "Bình Tân"
+    ]
+  },
+  {
+    "id": "26",
+    "name": "Vĩnh Phúc",
+    "districts": [
+      "Vĩnh Yên",
+      "Phúc Yên",
+      "Lập Thạch",
+      "Tam Dương",
+      "Tam Đảo",
+      "Bình Xuyên",
+      "Yên Lạc",
+      "Vĩnh Tường",
+      "Sông Lô"
+    ]
+  },
+  {
+    "id": "15",
+    "name": "Yên Bái",
+    "districts": [
+      "Yên Bái",
+      "Nghĩa Lộ",
+      "Lục Yên",
+      "Văn Yên",
+      "Mù Cang Chải",
+      "Trấn Yên",
+      "Trạm Tấu",
+      "Văn Chấn",
+      "Yên Bình"
+    ]
+  },
+  {
+    "id": "11",
+    "name": "Điện Biên",
+    "districts": [
+      "Điện Biên Phủ",
+      "Mường Lay",
+      "Điện Biên",
+      "Điện Biên Đông",
+      "Mường Ảng",
+      "Mường Chà",
+      "Tủa Chùa",
+      "Tuần Giáo",
+      "Nậm Pồ",
+      "Mường Nhé"
+    ]
+  },
+  {
+    "id": "48",
+    "name": "Đà Nẵng",
+    "districts": [
+      "Hải Châu",
+      "Thanh Khê",
+      "Sơn Trà",
+      "Ngũ Hành Sơn",
+      "Liên Chiểu",
+      "Cẩm Lệ",
+      "Hòa Vang",
+      "Hoàng Sa"
+    ]
+  },
+  {
+    "id": "60",
+    "name": "Đắk Lắk",
+    "districts": [
+      "Buôn Ma Thuột",
+      "Buôn Hồ",
+      "Ea H'leo",
+      "Ea Súp",
+      "Krông Năng",
+      "Krông Bông",
+      "Krông Búk",
+      "Krông Pắc",
+      "Krông Ana",
+      "Cư M'gar",
+      "Cư Kuin",
+      "Ea Kar",
+      "M'Đrắk",
+      "Lắk",
+      "Buôn Đôn"
+    ]
+  },
+  {
+    "id": "62",
+    "name": "Đắk Nông",
+    "districts": [
+      "Gia Nghĩa",
+      "Đắk Glong",
+      "Cư Jút",
+      "Đắk Mil",
+      "Krông Nô",
+      "Đắk Song",
+      "Đắk R'lấp",
+      "Tuy Đức"
+    ]
+  },
+  {
+    "id": "75",
+    "name": "Đồng Nai",
+    "districts": [
+      "Biên Hòa",
+      "Long Khánh",
+      "Long Thành",
+      "Nhơn Trạch",
+      "Vĩnh Cửu",
+      "Trảng Bom",
+      "Thống Nhất",
+      "Định Quán",
+      "Xuân Lộc",
+      "Cẩm Mỹ",
+      "Tân Phú"
+    ]
+  },
+  {
+    "id": "87",
+    "name": "Đồng Tháp",
+    "districts": [
+      "Cao Lãnh",
+      "Sa Đéc",
+      "Hồng Ngự",
+      "Tân Hồng",
+      "Tam Nông",
+      "Tháp Mười",
+      "Thanh Bình",
+      "Lấp Vò",
+      "Lai Vung",
+      "Châu Thành"
+    ]
+  }
+]

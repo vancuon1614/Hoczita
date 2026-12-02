@@ -3,11 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/supabase_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/mini_game_timer.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
-import '../../../core/widgets/pastel_toy_card.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -45,6 +46,7 @@ class _MultiplicationTableGameScreenState
 
   int? _selectedBubbleIndex;
   bool _isAnswering = false;
+  bool _canAnswer = false;
 
   Timer? _timer;
   int _secondsElapsed = 0;
@@ -107,6 +109,7 @@ class _MultiplicationTableGameScreenState
       _secondsElapsed = 0;
       _selectedBubbleIndex = null;
       _isAnswering = false;
+      _canAnswer = false;
       for (int i = 0; i < 10; i++) {
         _questionResults[i] = null;
         _userSelectedAnswers[i] = null;
@@ -121,6 +124,13 @@ class _MultiplicationTableGameScreenState
     ref.read(isGameActiveProvider.notifier).state = true;
     _startTimer();
     _speakCurrentQuestion();
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        setState(() {
+          _canAnswer = true;
+        });
+      }
+    });
   }
 
   void _startTimer() {
@@ -142,13 +152,14 @@ class _MultiplicationTableGameScreenState
   }
 
   void _handleBubbleTap(int bubbleIndex) {
-    if (_isAnswering || _isGameOver || _questions.isEmpty) return;
+    if (!_canAnswer || _isAnswering || _isGameOver || _questions.isEmpty) return;
 
     final q = _questions[_currentQuestionIndex];
     final chosenOpt = q.options[bubbleIndex];
     final isCorrect = (chosenOpt.value == q.correctResult);
 
     setState(() {
+      _canAnswer = false;
       _isAnswering = true;
       _selectedBubbleIndex = bubbleIndex;
       _userSelectedAnswers[_currentQuestionIndex] = chosenOpt.value;
@@ -198,9 +209,17 @@ class _MultiplicationTableGameScreenState
         _currentQuestionIndex++;
         _selectedBubbleIndex = null;
         _isAnswering = false;
+        _canAnswer = false;
       });
       _animController.reset();
       _speakCurrentQuestion();
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          setState(() {
+            _canAnswer = true;
+          });
+        }
+      });
     } else {
       _endGame();
     }
@@ -418,10 +437,17 @@ class _MultiplicationTableGameScreenState
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: Image.asset(
-                          'ImageFolder/Multiplication.webp',
+                        child: CachedNetworkImage(
+                          imageUrl: SupabaseConstants.getGameAssetUrl('Multiplication.webp'),
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Center(
+                          placeholder: (context, url) => const Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                          errorWidget: (context, error, stackTrace) => const Center(
                             child: Text(
                               '✖️',
                               style: TextStyle(fontSize: 34),
@@ -825,32 +851,32 @@ class _MultiplicationTableGameScreenState
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
+                  const SizedBox(width: 10),
 
-                    // Mũi tên điều hướng
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: lightBgColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: borderColor.withValues(alpha: 0.8)),
-                      ),
-                      child: Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 13,
-                        color: primaryColor,
-                      ),
+                  // Mũi tên điều hướng
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: lightBgColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: borderColor.withValues(alpha: 0.8)),
                     ),
-                  ],
-                ),
+                    child: Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: primaryColor,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+}
 
   void _showBonusExplanationDialog(BuildContext context) {
     showDialog(
@@ -1031,7 +1057,9 @@ class _MultiplicationTableGameScreenState
               padding: EdgeInsets.zero,
               onToggled: (enabled) {
                 if (enabled) {
-                  _speakCurrentQuestion(forced: true);
+                  _speakCurrentQuestion();
+                } else {
+                  TtsService.instance.stopAll();
                 }
               },
             ),
@@ -1369,16 +1397,78 @@ class _MultiplicationTableGameScreenState
   Widget _buildBubbleItem(int index, MultiplicationQuestionModel q) {
     final opt = q.options[index];
     final isSelected = (_selectedBubbleIndex == index);
-    final labels = ['(A)', '(B)', '(C)', '(D)'];
-    final colors = PastelToyCardColor.standardFour;
+    final labels = ['A', 'B', 'C', 'D'];
+    final label = labels[index % 4];
 
-    Widget card = PastelToyCard(
-      label: labels[index % 4],
-      title: opt.display,
-      colorConfig: colors[index % 4],
-      isSelected: isSelected,
-      isCorrect: null, // Tắt tự động chọn/tiết lộ đáp án khi chơi, xem ở report cuối cùng
-      onTap: () => _handleBubbleTap(index),
+    Widget card = GestureDetector(
+      onTap: (!_canAnswer || _isAnswering || _isGameOver) ? null : () => _handleBubbleTap(index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+            width: isSelected ? 2.0 : 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? AppColors.primary.withValues(alpha: 0.12)
+                  : Colors.black.withValues(alpha: 0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        padding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            // Ký hiệu (A, B, C, D) ở góc trên bên trái khung, cách mép vừa vặn
+            Positioned(
+              top: 10,
+              left: 12,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  label,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? Colors.white : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            // Nội dung đáp án nằm ở chính giữa trung tâm ô
+            Positioned.fill(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Text(
+                    opt.display,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
 
     if (isSelected) {
@@ -1792,4 +1882,3 @@ class _CurvedDashedPathPainter extends CustomPainter {
   bool shouldRepaint(covariant _CurvedDashedPathPainter oldDelegate) =>
       oldDelegate.curveToRight != curveToRight;
 }
-

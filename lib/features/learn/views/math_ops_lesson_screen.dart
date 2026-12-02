@@ -45,6 +45,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
 
   int? _selectedChoiceIndex;
   bool _isAnswering = false;
+  bool _canAnswer = false; // Khóa chặn spam đáp án
   bool _isGameOver = false;
 
   late AnimationController _animController;
@@ -116,6 +117,16 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       );
       _selectedChoiceIndex = null;
       _isAnswering = false;
+      _canAnswer = false; // Tạm khóa để tránh spam tap từ câu trước
+    });
+
+    // Buffer 300ms chống spam tap
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted && !_isAnswering && !_isGameOver) {
+        setState(() {
+          _canAnswer = true;
+        });
+      }
     });
   }
 
@@ -126,12 +137,14 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
   }
 
   void _handleChoiceTap(int index) {
-    if (_isAnswering) return;
+    // Chặn triệt để spam tap, multi-touch khi đang chuyển câu hoặc chưa mở khóa
+    if (!_canAnswer || _isAnswering || _isGameOver) return;
 
     final chosenValue = _currentQuestionData.choices[index];
     final isCorrect = (chosenValue == _currentQuestionData.correctResult);
 
     setState(() {
+      _canAnswer = false;
       _isAnswering = true;
       _selectedChoiceIndex = index;
     });
@@ -168,6 +181,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       _correctAnswers = 0;
       _selectedChoiceIndex = null;
       _isAnswering = false;
+      _canAnswer = false;
       _isGameOver = false;
       _generateNewQuestion();
     });
@@ -244,7 +258,9 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
               padding: EdgeInsets.zero,
               onToggled: (enabled) {
                 if (enabled) {
-                  _speakCurrentQuestion(forced: true);
+                  _speakCurrentQuestion();
+                } else {
+                  TtsService.instance.stopAll();
                 }
               },
             ),
@@ -494,7 +510,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       isSelected: isSelected,
       isCorrect: null, // Tắt tự động chọn/tiết lộ đáp án khi chơi, xem ở report cuối cùng
       height: null,
-      onTap: () => _handleChoiceTap(index),
+      onTap: (!_canAnswer || _isAnswering) ? null : () => _handleChoiceTap(index),
     );
 
     if (isSelected) {

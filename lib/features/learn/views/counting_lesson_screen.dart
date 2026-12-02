@@ -52,6 +52,8 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
   int _correctAnswers = 0;
   int? _selectedChoiceIndex;
   bool _hasAnswered = false;
+  bool _canAnswer = false; // Khóa chặn spam đáp án
+  bool _isTransitioning = false; // Đang chuyển câu hỏi
   bool _isGameOver = false;
 
   @override
@@ -110,8 +112,19 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
     setState(() {
       _selectedChoiceIndex = null;
       _hasAnswered = false;
+      _canAnswer = false; // Tạm khóa để triệt tiêu spam tap từ câu trước
+      _isTransitioning = false;
     });
     _animController.reset();
+
+    // Buffer 300ms chống spam tap
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted && !_hasAnswered && !_isTransitioning) {
+        setState(() {
+          _canAnswer = true;
+        });
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -127,13 +140,16 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
   }
 
   void _handleAnswer(int choiceIndex, int answerValue) {
-    if (_hasAnswered) return;
+    // Chặn triệt để spam tap, multi-touch khi đang chuyển câu hoặc chưa mở khóa
+    if (!_canAnswer || _hasAnswered || _isTransitioning || _isGameOver) return;
 
     final q = _questions[_currentQuestionIndex];
     final isCorrect = (answerValue == q.correctCount);
 
     setState(() {
+      _canAnswer = false;
       _hasAnswered = true;
+      _isTransitioning = true;
       _selectedChoiceIndex = choiceIndex;
 
       if (isCorrect) {
@@ -178,6 +194,8 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
       _isGameOver = false;
       _selectedChoiceIndex = null;
       _hasAnswered = false;
+      _canAnswer = false;
+      _isTransitioning = false;
     });
     _startQuestion();
   }
@@ -256,7 +274,9 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
               padding: EdgeInsets.zero,
               onToggled: (enabled) {
                 if (enabled) {
-                  TtsService.instance.speakVietnamese(q.prompt, forced: true);
+                  TtsService.instance.speakVietnamese(q.prompt);
+                } else {
+                  TtsService.instance.stopAll();
                 }
               },
             ),
@@ -412,7 +432,6 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
             ),
           ),
 
-
           // Nội dung câu hỏi và icon đếm
           Center(
             child: SingleChildScrollView(
@@ -503,7 +522,9 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
               isSelected: isSelected,
               isCorrect: null, // Tắt tự động chọn/tiết lộ đáp án, xem ở report cuối cùng
               height: null,
-              onTap: () => _handleAnswer(index, choiceValue),
+              onTap: (!_canAnswer || _hasAnswered || _isTransitioning)
+                  ? null
+                  : () => _handleAnswer(index, choiceValue),
             );
 
             if (isSelected) {

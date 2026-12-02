@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flip_card/flip_card.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../models/game_question.dart';
@@ -27,46 +28,37 @@ class FlashcardStudyScreen extends ConsumerStatefulWidget {
 class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
   late PageController _pageController;
   int _currentIndex = 0;
-  final FlutterTts _flutterTts = FlutterTts();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(isGameActiveProvider.notifier).state = true;
+        _speakCurrentCard();
       }
     });
     _pageController = PageController(viewportFraction: 0.85);
-    _initTts();
   }
 
-  Future<void> _initTts() async {
-    await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
+  void _speakCurrentCard() {
+    if (!TtsService.instance.isEnabled) return;
+    if (_currentIndex < 0 || _currentIndex >= widget.questions.length) return;
+    final word = _extractEnglishWord(widget.questions[_currentIndex].prompt);
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(word);
   }
 
-  DateTime _lastSpeakTime = DateTime.fromMillisecondsSinceEpoch(0);
-
-  Future<void> _speak(String text) async {
-    final now = DateTime.now();
-    if (now.difference(_lastSpeakTime).inMilliseconds < 450) {
-      return; // Chống spam tap
-    }
-    _lastSpeakTime = now;
-    try {
-      await _flutterTts.stop();
-    } catch (_) {}
-    await _flutterTts.speak(text);
+  void _speak(String text) {
+    if (!TtsService.instance.isEnabled) return;
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(text);
   }
 
   @override
   void dispose() {
     ref.read(isGameActiveProvider.notifier).state = false;
     _pageController.dispose();
-    _flutterTts.stop();
+    TtsService.instance.stopAll();
     super.dispose();
   }
 
@@ -121,6 +113,21 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: GameSoundToggleButton(
+              padding: EdgeInsets.zero,
+              onToggled: (enabled) {
+                if (enabled) {
+                  _speakCurrentCard();
+                } else {
+                  TtsService.instance.stopAll();
+                }
+              },
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -181,6 +188,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                   setState(() {
                     _currentIndex = index;
                   });
+                  _speakCurrentCard();
                 },
                 itemCount: widget.questions.length,
                 itemBuilder: (context, index) {

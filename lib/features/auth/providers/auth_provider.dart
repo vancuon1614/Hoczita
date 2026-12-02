@@ -168,18 +168,32 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<bool> signIn(String email, String password) async {
     state = state.copyWith(status: AuthStatus.authenticating);
     try {
-      // 1. Thử đăng nhập qua NKS API trước
+      // 1. Ưu tiên đăng nhập trực tiếp qua Supabase (Hạ tầng đám mây chính thức của dự án)
+      try {
+        final success = await _service.signIn(email: email, password: password);
+        if (success) {
+          state = AuthState(
+            status: AuthStatus.authenticated,
+            email: _service.currentUserEmail,
+            username: _service.currentUsername,
+          );
+          return true;
+        }
+      } catch (supaError) {
+        debugPrint('Supabase Sign In failed: $supaError');
+      }
+
+      // 2. Dự phòng: Thử đăng nhập qua NKS API nếu là tài khoản cũ
       try {
         final response = await ApiService.instance.login(
           username: email,
           password: password,
-        );
+        ).timeout(const Duration(seconds: 4));
         final bool isSuccess =
             response['success'] ?? (response['error'] == null);
         if (isSuccess && ApiService.instance.hasToken) {
           final userInfo = ApiService.instance.cachedUserInfo;
           final rawEmail = userInfo?['email'];
-          // Ensure we have a valid email format for Supabase
           String userEmail = (rawEmail != null && rawEmail.isNotEmpty)
               ? rawEmail
               : email;
@@ -198,73 +212,24 @@ class AuthNotifier extends Notifier<AuthState> {
             username: username,
           );
 
-          // Đồng bộ cache cục bộ của user
           await syncUserDataToCache(
             name: username,
             avatar: userInfo?['avatar'] ?? '',
             point: userInfo?['point'] ?? 0,
             email: userEmail,
           );
-
-          // Gọi Edge Function để đổi lấy session Supabase chuẩn từ token của NKS API
-          try {
-            final companyToken = ApiService.instance.accessToken;
-            if (companyToken != null) {
-              await syncSupabaseSession(companyToken);
-            }
-          } catch (syncError) {
-            debugPrint('Lỗi đồng bộ Supabase qua Edge Function: $syncError');
-          }
-
-          // Tự động lưu link ảnh avatar từ NKS API lên Supabase profiles
-          final avatarUrl = (userInfo?['avatar'] ?? '').toString().trim();
-          if (avatarUrl.isNotEmpty) {
-            try {
-              final supabase = SupabaseService.instance;
-              if (supabase.hasSession) {
-                final userId = supabase.client.auth.currentUser?.id;
-                if (userId != null) {
-                  await supabase.client
-                      .from(SupabaseConstants.tableProfiles)
-                      .update({
-                        'avatar_url': avatarUrl,
-                        'username': username,
-                        'updated_at': DateTime.now().toIso8601String(),
-                      })
-                      .eq('id', userId);
-                  debugPrint('Đã tự động lưu avatar từ NKS API lên Supabase: $avatarUrl');
-                }
-              }
-            } catch (e) {
-              debugPrint('Lỗi đồng bộ avatar lên Supabase sau đăng nhập: $e');
-            }
-          }
-
           return true;
         }
       } catch (apiError) {
-        debugPrint(
-          'NKS API Sign In failed, falling back to Supabase: $apiError',
-        );
+        debugPrint('NKS API Sign In failed: $apiError');
       }
 
-      // 2. Fallback sang Supabase
-      final success = await _service.signIn(email: email, password: password);
-      if (success) {
-        state = AuthState(
-          status: AuthStatus.authenticated,
-          email: _service.currentUserEmail,
-          username: _service.currentUsername,
-        );
-        return true;
-      } else {
-        state = AuthState(
-          status: AuthStatus.unauthenticated,
-          errorMessage:
-              'Tài khoản không tồn tại trong hệ thống, vui lòng tạo mới.',
-        );
-        return false;
-      }
+      state = AuthState(
+        status: AuthStatus.unauthenticated,
+        errorMessage:
+            'Tài khoản không tồn tại trong hệ thống, vui lòng tạo mới.',
+      );
+      return false;
     } catch (e) {
       String errMsg = e.toString().replaceFirst('Exception: ', '');
       final lowerMsg = errMsg.toLowerCase();

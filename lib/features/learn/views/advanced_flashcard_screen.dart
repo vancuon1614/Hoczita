@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flip_card/flip_card.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/game_sound_toggle_button.dart';
 
 import '../services/advanced_vocab_api_service.dart';
 import '../services/learning_progress_service.dart';
@@ -17,7 +18,6 @@ class AdvancedFlashcardScreen extends StatefulWidget {
 class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
   late PageController _pageController;
   int _currentIndex = 0;
-  final FlutterTts _flutterTts = FlutterTts();
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -31,29 +31,21 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
   void initState() {
     super.initState();
     _pageController = PageController(viewportFraction: 0.85);
-    _initTts();
     _loadWords();
   }
 
-  Future<void> _initTts() async {
-    await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.48);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
+  void _speakCurrentWord() {
+    if (!TtsService.instance.isEnabled) return;
+    if (_currentIndex < 0 || _currentIndex >= _filteredWords.length) return;
+    final word = _filteredWords[_currentIndex].word;
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(word);
   }
 
-  DateTime _lastSpeakTime = DateTime.fromMillisecondsSinceEpoch(0);
-
-  Future<void> _speak(String text) async {
-    final now = DateTime.now();
-    if (now.difference(_lastSpeakTime).inMilliseconds < 450) {
-      return; // Chống spam tap
-    }
-    _lastSpeakTime = now;
-    try {
-      await _flutterTts.stop();
-    } catch (_) {}
-    await _flutterTts.speak(text);
+  void _speak(String text) {
+    if (!TtsService.instance.isEnabled) return;
+    TtsService.instance.stopAll();
+    TtsService.instance.speakEnglish(text);
   }
 
   Future<void> _loadWords({bool refresh = false}) async {
@@ -71,6 +63,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
           _isLoading = false;
         });
         _recordCurrentWord();
+        _speakCurrentWord();
       }
     } catch (e) {
       if (mounted) {
@@ -92,6 +85,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
       _filteredWords = List.from(_allWords);
     }
     _currentIndex = 0;
+    _speakCurrentWord();
   }
 
   void _recordCurrentWord() {
@@ -104,7 +98,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
   @override
   void dispose() {
     _pageController.dispose();
-    _flutterTts.stop();
+    TtsService.instance.stopAll();
     super.dispose();
   }
 
@@ -159,6 +153,19 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: GameSoundToggleButton(
+              padding: EdgeInsets.zero,
+              onToggled: (enabled) {
+                if (enabled) {
+                  _speakCurrentWord();
+                } else {
+                  TtsService.instance.stopAll();
+                }
+              },
+            ),
+          ),
           IconButton(
             tooltip: 'Tải lại',
             icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
@@ -290,6 +297,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
                               _currentIndex = index;
                             });
                             _recordCurrentWord();
+                            _speakCurrentWord();
                           },
                           itemCount: _filteredWords.length,
                           itemBuilder: (context, index) {

@@ -178,14 +178,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  // void _handleOfflineDemo() {
-  //   ref.read(authProvider.notifier).enterDemoMode();
-  //   ScaffoldMessenger.of(context).showSnackBar(
-  //     const SnackBar(content: Text('Đã kích hoạt Chế độ Demo Offline! 🚀')),
-  //   );
-  //   Navigator.pop(context);
-  // }
-
   void _showErrorDialog(String message) {
     final lowerMsg = message.toLowerCase();
     final isNetworkOrServerError = lowerMsg.contains('503') ||
@@ -222,13 +214,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
-              child: Text('Chế độ Offline'),
+              child: const Text('Chế độ Offline'),
             ),
         ],
       ),
     );
   }
-
 
   Widget _buildAvatarWidget(String email, double radius, double iconSize) {
     final avatarPath = _emailToAvatarPath[email];
@@ -275,10 +266,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                       textAlign: TextAlign.center,
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     if (_savedEmails.isEmpty)
                       Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
+                        padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(
                           'Không có tài khoản nào được lưu',
                           textAlign: TextAlign.center,
@@ -318,7 +309,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               trailing: IconButton(
-                                icon: Icon(
+                                icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   color: AppColors.error,
                                 ),
@@ -351,8 +342,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         });
                         Navigator.pop(context);
                       },
-                      icon: Icon(Icons.add_rounded),
-                      label: Text('Sử dụng tài khoản khác'),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Sử dụng tài khoản khác'),
                     ),
                   ],
                 ),
@@ -373,7 +364,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -393,7 +384,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             child: _buildAvatarWidget(email, 20, 24),
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,7 +400,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
                   email,
                   style: GoogleFonts.baloo2(
@@ -423,7 +414,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           IconButton(
-            icon: Icon(
+            icon: const Icon(
               Icons.swap_horiz_rounded,
               color: Colors.black87,
               size: 24,
@@ -449,7 +440,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       extendBodyBehindAppBar: true,
       body: Stack(
         children: [
-          // Background soft shapes / bubbles (pupple chìm màu xanh)
+          // Background soft shapes / bubbles (ambient gradient glow)
           Positioned(
             top: -60,
             right: -60,
@@ -458,7 +449,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               height: 240,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primaryLight.withValues(alpha: 0.5),
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF60A5FA).withValues(alpha: 0.35),
+                    const Color(0xFF93C5FD).withValues(alpha: 0.0),
+                  ],
+                ),
               ),
             ),
           ),
@@ -466,11 +462,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             bottom: -50,
             left: -50,
             child: Container(
-              width: 200,
-              height: 200,
+              width: 220,
+              height: 220,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primaryLight.withValues(alpha: 0.35),
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF818CF8).withValues(alpha: 0.25),
+                    const Color(0xFFC7D2FE).withValues(alpha: 0.0),
+                  ],
+                ),
               ),
             ),
           ),
@@ -491,17 +492,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Image.asset(
-                                'ImageFolder/hzt.png',
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.contain,
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(24),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: Image.asset(
+                                  'ImageFolder/hzt.png',
+                                  width: 68,
+                                  height: 68,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 12),
                               Text(
                                 'HocZiTa',
                                 style: GoogleFonts.baloo2(
-                                  fontSize: 26,
+                                  fontSize: 28,
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.primary,
                                   letterSpacing: 1.2,
@@ -524,7 +539,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Center(
                         child: Text(
                           _emailToUsername[_savedEmail] ?? _savedEmail!.split('@')[0],
@@ -535,26 +550,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       Center(child: _buildSavedAccountCard()),
-                      SizedBox(height: 20),
+                      const SizedBox(height: 20),
                     ] else ...[
                       Text(
                         'Chào mừng quay lại!',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.baloo2(
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
                         'Đăng nhập để tiếp tục học và tích lũy điểm số.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.baloo2(color: AppColors.textSecondary, fontSize: 11),
+                        style: GoogleFonts.baloo2(color: AppColors.textSecondary, fontSize: 12),
                       ),
-                      SizedBox(height: 24),
+                      const SizedBox(height: 24),
                     ],
 
                     // Email Input (only if NOT in saved mode)
@@ -566,7 +581,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         decoration: InputDecoration(
                           labelText: 'Địa chỉ Email',
                           hintText: 'email@domain.com',
-                          prefixIcon: Icon(Icons.email_outlined, color: AppColors.textSecondary),
+                          prefixIcon: const Icon(Icons.email_outlined, color: AppColors.textSecondary),
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
@@ -582,7 +597,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 20),
+                      const SizedBox(height: 20),
                     ],
 
                     // Password Input
@@ -591,7 +606,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       obscureText: _obscurePassword,
                       decoration: InputDecoration(
                         labelText: 'Mật khẩu',
-                        prefixIcon: Icon(Icons.lock_outlined, color: AppColors.textSecondary),
+                        prefixIcon: const Icon(Icons.lock_outlined, color: AppColors.textSecondary),
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
@@ -617,56 +632,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         return null;
                       },
                     ),
-                    SizedBox(height: 30),
+                    const SizedBox(height: 30),
 
-                    // Login Button (240px wide, centered)
+                    // Login Button (240px wide, centered with Material 3 Gradient)
                     Center(
-                      child: SizedBox(
+                      child: Container(
                         width: 240,
-                        height: 50,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGradient,
+                          borderRadius: BorderRadius.circular(26),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
                         child: ElevatedButton(
                           onPressed: isLoading ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
                             foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(26),
+                            ),
                           ),
                           child: isLoading
-                              ? SizedBox(
+                              ? const SizedBox(
                                   height: 20,
                                   width: 20,
                                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                 )
-                              : Text('Đăng nhập'),
+                              : Text(
+                                  'Đăng nhập',
+                                  style: GoogleFonts.baloo2(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
-                    SizedBox(height: 24),
-
-                    // Offline Demo Shortcut (Commented out per user choice)
-                    /*
-                    OutlinedButton(
-                      onPressed: isLoading ? null : _handleOfflineDemo,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        side: const BorderSide(color: AppColors.accent, width: 1.5),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.bolt_rounded, color: AppColors.accent),
-                          SizedBox(width: 8),
-                          Text(
-                            'Chế độ Demo Offline (Không cần mạng)',
-                            style: GoogleFonts.baloo2(color: AppColors.accent, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 24),
-                    */
+                    const SizedBox(height: 24),
 
                     // Register redirect
                     Row(

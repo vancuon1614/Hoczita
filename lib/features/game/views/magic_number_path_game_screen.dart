@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hoczita_app/features/game/views/result_report_sheet.dart';
 import 'package:hoczita_app/features/game/utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/supabase_constants.dart';
 import 'dart:async';
 import 'dart:math';
 import '../../../core/theme/app_theme.dart';
@@ -877,12 +879,17 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
           initiallyExpanded: _showHowToPlay,
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              'ImageFolder/number.webp',
+            child: CachedNetworkImage(
+              imageUrl: SupabaseConstants.getGameAssetUrl('number.webp'),
               width: 32,
               height: 32,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => const Icon(
+              placeholder: (context, url) => const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              errorWidget: (context, error, stackTrace) => const Icon(
                 Icons.timeline_rounded,
                 color: Colors.green,
                 size: 28,

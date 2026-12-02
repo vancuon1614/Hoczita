@@ -13,6 +13,7 @@ class AnimatedGameIcon extends StatefulWidget {
   final Color color;
   final double size;
   final GameAnimationType animationType;
+  final String? badgeLabel;
 
   const AnimatedGameIcon({
     super.key,
@@ -20,6 +21,7 @@ class AnimatedGameIcon extends StatefulWidget {
     required this.color,
     this.size = 32,
     required this.animationType,
+    this.badgeLabel,
   });
 
   @override
@@ -45,23 +47,76 @@ class _AnimatedGameIconState extends State<AnimatedGameIcon> with SingleTickerPr
     super.dispose();
   }
 
+  Widget _buildIconContent() {
+    final iconWidget = Container(
+      width: widget.size + 16,
+      height: widget.size + 16,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            widget.color.withValues(alpha: 0.18),
+            widget.color.withValues(alpha: 0.06),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: Alignment.center,
+      child: Icon(widget.icon, size: widget.size, color: widget.color),
+    );
+
+    if (widget.badgeLabel == null || widget.badgeLabel!.isEmpty) {
+      return iconWidget;
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        iconWidget,
+        Positioned(
+          right: -4,
+          bottom: -4,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: widget.color,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Colors.white, width: 1.2),
+            ),
+            child: Text(
+              widget.badgeLabel!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final content = _buildIconContent();
     switch (widget.animationType) {
       case GameAnimationType.pulse:
         // Phóng to thu nhỏ nhẹ nhàng (breathing/pulse)
         return ScaleTransition(
-          scale: Tween<double>(begin: 0.9, end: 1.15).animate(
+          scale: Tween<double>(begin: 0.9, end: 1.12).animate(
             CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
           ),
-          child: Icon(widget.icon, size: widget.size, color: widget.color),
+          child: content,
         );
 
       case GameAnimationType.rotate:
         // Xoay tròn liên tục
         return RotationTransition(
           turns: _controller,
-          child: Icon(widget.icon, size: widget.size, color: widget.color),
+          child: content,
         );
 
       case GameAnimationType.bounce:
@@ -69,12 +124,12 @@ class _AnimatedGameIconState extends State<AnimatedGameIcon> with SingleTickerPr
         return AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final double translation = Tween<double>(begin: 0, end: -8)
+            final double translation = Tween<double>(begin: 0, end: -6)
                 .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut))
                 .value;
             return Transform.translate(
               offset: Offset(0, translation),
-              child: Icon(widget.icon, size: widget.size, color: widget.color),
+              child: content,
             );
           },
         );
@@ -84,12 +139,12 @@ class _AnimatedGameIconState extends State<AnimatedGameIcon> with SingleTickerPr
         return AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final double rotation = Tween<double>(begin: -0.15, end: 0.15)
+            final double rotation = Tween<double>(begin: -0.12, end: 0.12)
                 .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut))
                 .value;
             return Transform.rotate(
               angle: rotation * math.pi,
-              child: Icon(widget.icon, size: widget.size, color: widget.color),
+              child: content,
             );
           },
         );

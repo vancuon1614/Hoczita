@@ -1,6 +1,6 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AdvancedVocabItem {
@@ -64,111 +64,82 @@ class AdvancedVocabApiService {
   static final AdvancedVocabApiService instance = AdvancedVocabApiService._internal();
   AdvancedVocabApiService._internal();
 
-  static const String _apiUrl = 'https://sdata.io.vn/wp-json/scrmai/v1/eduwords';
-  static const String _bearerToken = 'Bearer 01KWKATNQGB5TWXYDPJ671X3X1';
   static const String _cacheKey = 'advanced_vocab_cache_v1';
 
   List<AdvancedVocabItem> _cachedItems = [];
   bool _isLoading = false;
 
   List<AdvancedVocabItem> get cachedItems => _cachedItems;
+  bool get isLoading => _isLoading;
   bool get hasData => _cachedItems.isNotEmpty;
 
   /// Tải danh sách từ vựng nâng cao từ API hoặc Cache
   Future<List<AdvancedVocabItem>> fetchAdvancedVocab({bool forceRefresh = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 1. Đọc từ local cache nếu chưa force refresh
-    if (!forceRefresh && _cachedItems.isEmpty) {
-      final cachedJson = prefs.getString(_cacheKey);
-      if (cachedJson != null) {
-        try {
-          final List<dynamic> decoded = jsonDecode(cachedJson) as List<dynamic>;
-          _cachedItems = decoded.map((e) => AdvancedVocabItem.fromJson(e as Map<String, dynamic>)).toList();
-          if (_cachedItems.isNotEmpty) {
-            // Tải ngầm phiên bản mới nhất nếu có mạng
-            _fetchFromApiInBackground();
-            return _cachedItems;
-          }
-        } catch (e) {
-          debugPrint('Error reading vocab cache: $e');
-        }
-      }
-    }
-
-    if (_cachedItems.isNotEmpty && !forceRefresh) {
+    // 1. Đọc từ local cache nếu đã có
+    if (!forceRefresh && _cachedItems.isNotEmpty) {
       return _cachedItems;
     }
 
-    // 2. Gọi API POST eduwords
-    try {
-      _isLoading = true;
-      final response = await http.post(
-        Uri.parse(_apiUrl),
-        headers: {
-          'Authorization': _bearerToken,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({}),
-      ).timeout(const Duration(seconds: 12));
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        final data = decoded['data'];
-        if (data is List) {
-          _cachedItems = data
-              .map((e) => AdvancedVocabItem.fromJson(e as Map<String, dynamic>))
-              .where((item) => item.word.isNotEmpty)
-              .toList();
-
-          // Lưu vào local cache
-          await prefs.setString(_cacheKey, jsonEncode(_cachedItems.map((e) => e.toJson()).toList()));
+    final cachedJson = prefs.getString(_cacheKey);
+    if (!forceRefresh && cachedJson != null) {
+      try {
+        final List<dynamic> decoded = jsonDecode(cachedJson) as List<dynamic>;
+        _cachedItems = decoded.map((e) => AdvancedVocabItem.fromJson(e as Map<String, dynamic>)).toList();
+        if (_cachedItems.isNotEmpty) {
           return _cachedItems;
         }
+      } catch (e) {
+        debugPrint('Error reading vocab cache: $e');
+      }
+    }
+
+    // 2. Tự chủ 100%: Nạp kho từ vựng chuẩn từ Local Asset Bundle
+    try {
+      _isLoading = true;
+      final jsonString = await rootBundle.loadString('assets/data/vocab_config.json');
+      final Map<String, dynamic> data = jsonDecode(jsonString) as Map<String, dynamic>;
+      final List<dynamic>? wordsList = data['words'] as List<dynamic>?;
+
+      if (wordsList != null && wordsList.isNotEmpty) {
+        _cachedItems = wordsList.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final item = entry.value as Map<String, dynamic>;
+          final String word = (item['en'] ?? '').toString().trim();
+          final String viWord = (item['vi'] ?? '').toString().trim();
+          final String transcription = (item['transcription'] ?? '').toString().trim();
+          final String example = (item['example'] ?? '').toString().trim();
+          final String category = (item['category'] ?? '').toString().trim();
+
+          return AdvancedVocabItem(
+            id: idx + 1,
+            word: word.isNotEmpty ? word : 'Word',
+            viWord: viWord.isNotEmpty ? viWord : 'Từ vựng',
+            transcription: transcription,
+            example: example,
+            description: 'Topic: $category',
+            viDescription: 'Chủ đề: $category',
+            level: 'A1',
+          );
+        }).where((item) => item.word.isNotEmpty).toList();
+
+        // Lưu vào cache để nạp nhanh các lần sau
+        await prefs.setString(_cacheKey, jsonEncode(_cachedItems.map((e) => e.toJson()).toList()));
+        debugPrint('[AdvancedVocab] Đã nạp thành công ${_cachedItems.length} từ vựng từ Local Asset');
+        return _cachedItems;
       }
     } catch (e) {
-      debugPrint('Error fetching advanced vocab from API: $e');
+      debugPrint('Error loading vocab from local asset: $e');
     } finally {
       _isLoading = false;
     }
 
-    // 3. Fallback danh sách mẫu nếu chưa kết nối được mạng lần đầu
+    // 3. Fallback tối thiểu nếu có sự cố
     if (_cachedItems.isEmpty) {
       _cachedItems = _getFallbackItems();
     }
     return _cachedItems;
-  }
-
-  void _fetchFromApiInBackground() async {
-    if (_isLoading) return;
-    try {
-      final response = await http.post(
-        Uri.parse(_apiUrl),
-        headers: {
-          'Authorization': _bearerToken,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({}),
-      ).timeout(const Duration(seconds: 10));
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        final data = decoded['data'];
-        if (data is List) {
-          final items = data
-              .map((e) => AdvancedVocabItem.fromJson(e as Map<String, dynamic>))
-              .where((item) => item.word.isNotEmpty)
-              .toList();
-          if (items.isNotEmpty) {
-            _cachedItems = items;
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(_cacheKey, jsonEncode(_cachedItems.map((e) => e.toJson()).toList()));
-          }
-        }
-      }
-    } catch (_) {}
   }
 
   List<AdvancedVocabItem> _getFallbackItems() {
