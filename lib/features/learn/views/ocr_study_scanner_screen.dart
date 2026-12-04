@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../chat/services/chat_service.dart';
+import '../services/scanned_document_service.dart';
+import 'scanned_documents_screen.dart';
 
 /// Màn hình Quét Tài Liệu Học Tập (OCR) kết nối với TTS và Trợ lý AI.
 class OcrStudyScannerScreen extends StatefulWidget {
@@ -23,6 +25,82 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
   );
   final TextEditingController _textController = TextEditingController();
   final ChatService _chatService = ChatService.instance;
+
+  Future<void> _saveToLibrary() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+
+    final firstLine = text.split('\n').first.trim();
+    final titleCtrl = TextEditingController(
+      text: firstLine.length > 36 ? firstLine.substring(0, 36) : firstLine,
+    );
+    String selectedSubject = 'Tiếng Anh';
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Lưu vào Kho Tài Liệu'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tiêu đề tài liệu',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedSubject,
+                decoration: const InputDecoration(
+                  labelText: 'Môn học',
+                  border: OutlineInputBorder(),
+                ),
+                items: const ['Tiếng Anh', 'Toán học', 'Khoa học', 'Khác']
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selectedSubject = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Huỷ'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != true) return;
+    final title = titleCtrl.text.trim().isEmpty
+        ? 'Tài liệu quét'
+        : titleCtrl.text.trim();
+
+    await ScannedDocumentService.instance.saveDocument(
+      title: title,
+      subject: selectedSubject,
+      rawText: text,
+      imageFile: _selectedImage,
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Đã lưu tài liệu vào Kho (+15 XP)!'),
+        backgroundColor: Color(0xFF0047AB),
+      ),
+    );
+  }
 
   File? _selectedImage;
   bool _isScanning = false;
@@ -143,6 +221,20 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Kho tài liệu đã lưu',
+            icon: const Icon(Icons.folder_copy_rounded, color: Color(0xFF0047AB)),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ScannedDocumentsScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -251,6 +343,26 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: hasText ? _saveToLibrary : null,
+                      icon: const Icon(Icons.bookmark_add_rounded, size: 19),
+                      label: Text(
+                        'Lưu vào Kho Tài Liệu (+15 XP)',
+                        style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0047AB),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -379,7 +491,7 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                             style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF006D38),
+                            backgroundColor: const Color(0xFF0047AB),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
@@ -389,6 +501,26 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: hasText ? _saveToLibrary : null,
+                      icon: const Icon(Icons.bookmark_add_rounded, size: 19),
+                      label: Text(
+                        'Lưu vào Kho Tài Liệu (+15 XP)',
+                        style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0047AB),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -400,9 +532,9 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -411,7 +543,7 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                       children: [
                         const Icon(
                           Icons.smart_toy_rounded,
-                          color: Color(0xFF006D38),
+                          color: Color(0xFF0047AB),
                           size: 20,
                         ),
                         const SizedBox(width: 8),

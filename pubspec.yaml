@@ -49,6 +49,8 @@ dependencies:
   video_player: ^2.14.0
   audioplayers: ^6.8.1
   url_launcher: ^6.3.3
+  fl_chart: ^1.3.2
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:

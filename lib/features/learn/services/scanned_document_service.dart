@@ -1,0 +1,178 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/services/supabase_service.dart';
+import '../../../core/services/xp_service.dart';
+import '../models/scanned_document.dart';
+
+class ScannedDocumentService {
+  ScannedDocumentService._();
+  static final ScannedDocumentService instance = ScannedDocumentService._();
+
+  static const _cacheKey = 'hoczita_scanned_documents_cache';
+  static const _bucketName = 'scanned-docs';
+
+  Future<List<ScannedDocument>> getDocuments() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final userId = supabase.client.auth.currentUser?.id;
+        if (userId != null) {
+          final rows = await supabase.client
+              .from('scanned_documents')
+              .select()
+              .eq('user_id', userId)
+              .order('created_at', ascending: false);
+
+          final docs = (rows as List)
+              .map((e) => ScannedDocument.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+
+          await _saveCache(docs);
+          return docs;
+        }
+      } catch (e) {
+        debugPrint('ScannedDocumentService.getDocuments remote error: $e');
+      }
+    }
+
+    return _loadCache();
+  }
+
+  Future<ScannedDocument> saveDocument({
+    required String title,
+    required String subject,
+    required String rawText,
+    File? imageFile,
+  }) async {
+    final supabase = SupabaseService.instance;
+    final now = DateTime.now();
+    final localId = 'doc_${now.millisecondsSinceEpoch}';
+    String userId = 'demo_student';
+    String? remoteImagePath;
+
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final uid = supabase.client.auth.currentUser?.id;
+        if (uid != null) {
+          userId = uid;
+          if (imageFile != null && await imageFile.exists()) {
+            final storagePath = '$uid/$localId.jpg';
+            await supabase.client.storage
+                .from(_bucketName)
+                .upload(storagePath, imageFile);
+            remoteImagePath = storagePath;
+          }
+
+          final inserted = await supabase.client
+              .from('scanned_documents')
+              .insert({
+                'user_id': uid,
+                'title': title.trim(),
+                'subject': subject.trim(),
+                'raw_text': rawText.trim(),
+                'image_path': remoteImagePath,
+              })
+              .select()
+              .single();
+
+          final doc = ScannedDocument.fromJson({
+            ...Map<String, dynamic>.from(inserted),
+            'local_image_path': imageFile?.path,
+          });
+
+          final cached = await _loadCache();
+          cached.insert(0, doc);
+          await _saveCache(cached);
+          await XpService.instance.addXp(15, reason: 'save_scanned_document');
+          return doc;
+        }
+      } catch (e) {
+        debugPrint('ScannedDocumentService.saveDocument remote error: $e');
+      }
+    }
+
+    final offlineDoc = ScannedDocument(
+      id: localId,
+      userId: userId,
+      title: title.trim(),
+      subject: subject.trim(),
+      rawText: rawText.trim(),
+      imagePath: remoteImagePath,
+      localImagePath: imageFile?.path,
+      createdAt: now,
+    );
+
+    final cached = await _loadCache();
+    cached.insert(0, offlineDoc);
+    await _saveCache(cached);
+    await XpService.instance.addXp(15, reason: 'save_scanned_document_offline');
+    return offlineDoc;
+  }
+
+  Future<void> deleteDocument(ScannedDocument doc) async {
+    final cached = await _loadCache();
+    cached.removeWhere((d) => d.id == doc.id);
+    await _saveCache(cached);
+
+    final supabase = SupabaseService.instance;
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final uid = supabase.client.auth.currentUser?.id;
+        if (uid != null) {
+          if (doc.imagePath != null && doc.imagePath!.isNotEmpty) {
+            await supabase.client.storage
+                .from(_bucketName)
+                .remove([doc.imagePath!]);
+          }
+          await supabase.client
+              .from('scanned_documents')
+              .delete()
+              .eq('id', doc.id)
+              .eq('user_id', uid);
+        }
+      } catch (e) {
+        debugPrint('ScannedDocumentService.deleteDocument error: $e');
+      }
+    }
+  }
+
+  Future<String?> getSignedImageUrl(String? imagePath) async {
+    if (imagePath == null || imagePath.isEmpty) return null;
+    final supabase = SupabaseService.instance;
+    if (supabase.isOfflineDemoMode || !supabase.isConfigured) return null;
+    try {
+      return await supabase.client.storage
+          .from(_bucketName)
+          .createSignedUrl(imagePath, 3600);
+    } catch (e) {
+      debugPrint('getSignedImageUrl error: $e');
+      return null;
+    }
+  }
+
+  Future<List<ScannedDocument>> _loadCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cacheKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      final docs = list
+          .map((e) => ScannedDocument.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return docs;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveCache(List<ScannedDocument> docs) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _cacheKey,
+      jsonEncode(docs.map((e) => e.toJson()).toList()),
+    );
+  }
+}
