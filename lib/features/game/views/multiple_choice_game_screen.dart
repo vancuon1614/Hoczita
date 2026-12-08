@@ -12,6 +12,8 @@ import '../../../core/constants/game_code_registry.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/game_question.dart';
+import '../constants/game_content.dart';
+import '../utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'common/mini_game_rank_banner.dart';
 
@@ -35,10 +37,13 @@ class MultipleChoiceGameScreen extends ConsumerStatefulWidget {
   ConsumerState<MultipleChoiceGameScreen> createState() => _MultipleChoiceGameScreenState();
 }
 
-class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _timerController;
+class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScreen>
+    with WidgetsBindingObserver {
   final Stopwatch _gameStopwatch = Stopwatch();
-  String _elapsedTimeString = '0.0';
+  Timer? _elapsedTicker;
+  int _elapsedSeconds = 0;
+  DateTime _lastInteractionAt = DateTime.now();
+  String _elapsedTimeString = '00:00';
   
   int _currentQuestionIndex = 0;
   int _correctAnswersCount = 0;
@@ -51,9 +56,18 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   bool _isTransitioning = false; // Đang trong quá trình chuyển câu hỏi
   bool _isGameOver = false;
   bool _isSavingScore = false;
+  bool _autoEndedByIdle = false;
+  bool _isQuitDialogOpen = false;
+  bool _showPictureGuessHint = false;
+  bool _roundAudioEnabled = true; // Mặc định ON mỗi lượt chơi Picture Guess
   late List<String?> _userAnswers;
   late List<bool?> _questionResults;
   dynamic _gameActiveNotifier;
+
+  bool get _isPictureGuess => widget.gameName == 'picture_guess';
+
+  QuestionGameScoringConfig get _scoringConfig =>
+      QuestionGameScoringConfig.forGame(widget.gameName, level: widget.level);
 
   bool get _isEnglishGame {
     final cleanCode = GameCodeRegistry.getCodeFromInternalName(widget.gameName);
@@ -65,30 +79,15 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     
     // Initialize user answers and question results lists
     _userAnswers = List.filled(widget.questions.length, null);
     _questionResults = List.filled(widget.questions.length, null);
-    
-    // Initialize timer controller
-    _timerController = AnimationController(
-      vsync: this,
-      duration: Duration(seconds: widget.timeLimitInSeconds),
-    );
-
-    _timerController.addListener(() {
-      setState(() {});
-    });
-
-    _timerController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        if (!_hasAnswered && !_isGameOver && mounted) {
-          _handleTimeout();
-        }
-      }
-    });
+    _lastInteractionAt = DateTime.now();
 
     _gameStopwatch.start();
+    _startElapsedTicker();
     _startQuestion();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,14 +97,52 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     });
   }
 
+  void _startElapsedTicker() {
+    _elapsedTicker?.cancel();
+    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _isGameOver || _isQuitDialogOpen) return;
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        _endGameAndSaveScore(autoEndedByIdle: true);
+        return;
+      }
+      final nextElapsed = _gameStopwatch.elapsed.inSeconds;
+      if (nextElapsed != _elapsedSeconds) {
+        setState(() => _elapsedSeconds = nextElapsed);
+      }
+    });
+  }
+
+  void _recordInteraction() {
+    _lastInteractionAt = DateTime.now();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_isGameOver || _isQuitDialogOpen) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _gameStopwatch.stop();
+    } else if (state == AppLifecycleState.resumed) {
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        _endGameAndSaveScore(autoEndedByIdle: true);
+      } else {
+        _gameStopwatch.start();
+      }
+    }
+  }
+
   void _precacheImages() {
     for (final q in widget.questions) {
       final asset = q.visualAsset;
       if (asset != null && mounted) {
         if (asset.startsWith('http://') || asset.startsWith('https://')) {
-          precacheImage(CachedNetworkImageProvider(asset), context);
+          precacheImage(CachedNetworkImageProvider(asset), context, onError: (_, _) {});
         } else if (asset.startsWith('assets/') || asset.startsWith('ImageFolder/')) {
-          precacheImage(AssetImage(asset), context);
+          precacheImage(AssetImage(asset), context, onError: (_, _) {});
         }
       }
     }
@@ -113,8 +150,15 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
   @override
   void dispose() {
-    _gameActiveNotifier?.state = false;
-    _timerController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    final notifier = _gameActiveNotifier;
+    Future.microtask(() {
+      try {
+        notifier?.state = false;
+      } catch (_) {}
+    });
+    _elapsedTicker?.cancel();
+    _gameStopwatch.stop();
     TtsService.instance.stopAll();
     super.dispose();
   }
@@ -125,14 +169,14 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       _hasAnswered = false;
       _canAnswer = false; // Tạm thời khóa để triệt tiêu các cú spam tap từ câu trước
       _isTransitioning = false;
+      _showPictureGuessHint = false;
     });
 
-    _timerController.forward(from: 0.0);
     _speakCurrentQuestion();
 
     // Buffer 300ms chống spam: loại bỏ triệt để các cú chạm liên tục sót lại
     Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted && !_hasAnswered && !_isTransitioning) {
+      if (mounted && !_hasAnswered && !_isTransitioning && !_isGameOver) {
         setState(() {
           _canAnswer = true;
         });
@@ -141,6 +185,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   }
 
   void _speakCurrentQuestion() {
+    if (_isPictureGuess && !_roundAudioEnabled) return;
     if (!TtsService.instance.isEnabled) return;
     if (_currentQuestionIndex < 0 || _currentQuestionIndex >= widget.questions.length) return;
     final currentQuestion = widget.questions[_currentQuestionIndex];
@@ -152,11 +197,60 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     }
   }
 
+  void _togglePictureGuessAudio() {
+    _recordInteraction();
+    setState(() {
+      _roundAudioEnabled = !_roundAudioEnabled;
+    });
+    if (_roundAudioEnabled) {
+      _speakCurrentQuestion();
+    } else {
+      TtsService.instance.stopAll();
+    }
+  }
+
+  void _selectPictureGuessChoice(int choiceIndex) {
+    if (!_canAnswer || _hasAnswered || _isTransitioning || _isGameOver) return;
+    _recordInteraction();
+    setState(() {
+      _selectedChoiceIndex = choiceIndex;
+    });
+  }
+
+  void _togglePictureGuessHint() {
+    if (_isGameOver || _isTransitioning) return;
+    _recordInteraction();
+    setState(() {
+      _showPictureGuessHint = !_showPictureGuessHint;
+    });
+  }
+
+  void _submitPictureGuessAnswer() {
+    if (_selectedChoiceIndex == null) return;
+    final currentQuestion = widget.questions[_currentQuestionIndex];
+    if (_selectedChoiceIndex! < 0 || _selectedChoiceIndex! >= currentQuestion.choices.length) {
+      return;
+    }
+    _handleAnswer(_selectedChoiceIndex!, currentQuestion.choices[_selectedChoiceIndex!]);
+  }
+
+  String _resolvePictureGuessTopic(String answer) {
+    final target = answer.trim().toLowerCase();
+    for (final item in GameContent.allVocab) {
+      if (item.en.trim().toLowerCase() == target) {
+        final raw = item.category.trim().toLowerCase();
+        if (raw == 'vegatable') return 'VEGETABLES';
+        if (raw == 'animal') return 'ANIMALS';
+        return item.category.trim().toUpperCase();
+      }
+    }
+    return 'VOCABULARY';
+  }
+
   void _handleAnswer(int choiceIndex, String answerValue) {
     // Chặn triệt để spam tap, multi-touch hoặc tap khi chưa mở khóa / đang chuyển câu
     if (!_canAnswer || _hasAnswered || _isTransitioning || _isGameOver) return;
-
-    _timerController.stop();
+    _recordInteraction();
 
     setState(() {
       _canAnswer = false;
@@ -178,7 +272,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     // Thời gian chờ chuyển câu: 850ms cho comparison để bé quan sát cân thăng bằng nghiêng cơ học, 380ms cho các game khác
     final delayMs = widget.gameName == 'comparison' ? 850 : 380;
     Future.delayed(Duration(milliseconds: delayMs), () {
-      if (!mounted) return;
+      if (!mounted || _isGameOver) return;
       if (_currentQuestionIndex < widget.questions.length - 1) {
         setState(() {
           _currentQuestionIndex++;
@@ -190,63 +284,33 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     });
   }
 
-  /// Khi hết thời gian mà người dùng KHÔNG chọn:
-  /// - Không tự giải, không làm nghiêng cán cân, không hiển thị đáp án đúng
-  /// - Chuyển ngay sang câu kế tiếp
-  void _handleTimeout() {
-    if (_hasAnswered || _isTransitioning || _isGameOver || !mounted) return;
-
-    _timerController.stop();
-
-    setState(() {
-      _canAnswer = false;
-      _hasAnswered = true;
-      _isTransitioning = true;
-      _selectedChoiceIndex = null; // Không chọn đáp án nào
-      _questionResults[_currentQuestionIndex] = false; // Đánh dấu không kịp chọn
-      _userAnswers[_currentQuestionIndex] = null;
-    });
-
-    // Chuyển thẳng sang câu tiếp theo mà không tự động giải hay làm biến đổi giao diện
-    Future.delayed(const Duration(milliseconds: 150), () {
-      if (!mounted) return;
-      if (_currentQuestionIndex < widget.questions.length - 1) {
-        setState(() {
-          _currentQuestionIndex++;
-        });
-        _startQuestion();
-      } else {
-        _endGameAndSaveScore();
-      }
-    });
-  }
-
-  String _formatTime(double seconds) {
-    return GameCountUpTimer.formatSeconds(seconds.round());
-  }
-
-  void _endGameAndSaveScore() async {
+  void _endGameAndSaveScore({bool autoEndedByIdle = false}) async {
+    if (_isGameOver) return;
+    _elapsedTicker?.cancel();
     _gameStopwatch.stop();
-    final totalElapsedSeconds = _gameStopwatch.elapsedMilliseconds / 1000;
+    final rawElapsedSeconds = _gameStopwatch.elapsed.inSeconds;
+
+    if (autoEndedByIdle) {
+      for (int i = 0; i < _questionResults.length; i++) {
+        _questionResults[i] ??= false;
+      }
+    }
+
+    final result = calculateQuestionGameResult(
+      config: _scoringConfig,
+      correctCount: _correctAnswersCount,
+      elapsedSeconds: rawElapsedSeconds,
+      autoEndedByIdle: autoEndedByIdle,
+    );
 
     setState(() {
-      _elapsedTimeString = _formatTime(totalElapsedSeconds);
+      _autoEndedByIdle = autoEndedByIdle;
+      _score = result.totalScore;
+      _stars = result.stars;
+      _elapsedTimeString = GameCountUpTimer.formatSeconds(result.clampedDurationSeconds);
       _isGameOver = true;
       _isSavingScore = true;
     });
-
-    if (_correctAnswersCount >= 10) {
-      _stars = 3;
-    } else if (_correctAnswersCount >= 7) {
-      _stars = 2;
-    } else if (_correctAnswersCount >= 4) {
-      _stars = 1;
-    } else {
-      _stars = 0;
-    }
-
-    // Mỗi câu trả lời đúng được cộng 3 điểm để khích lệ bé học tập
-    _score = _correctAnswersCount * 3;
 
     final cleanGameCode = GameCodeRegistry.getCodeFromInternalName(widget.gameName);
     final cleanLevel = GameCodeRegistry.resolveLevel(widget.level);
@@ -260,7 +324,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
         level: cleanLevel,
         score: _score,
         stars: _stars,
-        durationSeconds: totalElapsedSeconds.round(),
+        durationSeconds: result.clampedDurationSeconds,
         memberName: memberName,
       );
     } catch (e) {
@@ -284,13 +348,10 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     final progress = (_currentQuestionIndex + 1) / widget.questions.length;
     final remaining = widget.questions.length - _currentQuestionIndex;
     final isNearEnd = remaining <= 3;
-    
-    final remainingSeconds = (widget.timeLimitInSeconds - (_timerController.value * widget.timeLimitInSeconds)).ceil().clamp(0, widget.timeLimitInSeconds);
-    // 7s: 4s đầu màu xanh (7, 6, 5, 4s), mấy giây sau màu đỏ (3, 2, 1, 0s)
-    final bool isWarning = remainingSeconds <= (widget.timeLimitInSeconds <= 6 ? 2 : 3);
-    final timerColor = isWarning ? const Color(0xFFDC2626) : const Color(0xFF0284C7);
-    final timerBg = isWarning ? const Color(0xFFFEF2F2) : Colors.white;
-    final timerBorder = isWarning ? const Color(0xFFFECACA) : const Color(0xFFBAE6FD);
+
+    const timerColor = Color(0xFF0284C7);
+    const timerBg = Colors.white;
+    const timerBorder = Color(0xFFBAE6FD);
 
     // Cách 1: Chạm trực tiếp vào hộp cho game So Sánh Trái Phải
     if (widget.gameName == 'comparison') {
@@ -300,10 +361,15 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
         timerColor,
         isNearEnd: isNearEnd,
         remaining: remaining,
-        remainingSeconds: remainingSeconds,
+        remainingSeconds: _elapsedSeconds,
         timerBg: timerBg,
         timerBorder: timerBorder,
       );
+    }
+
+    // Template Picture Guess (template.html + 1 nút loa duy nhất + count-up timer ADR-08)
+    if (_isPictureGuess) {
+      return _buildPictureGuessLayout(currentQuestion);
     }
 
     return Scaffold(
@@ -389,9 +455,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                           ),
                   ),
 
-                  // Animated Countdown Timer Pill (Format 00:00, cố định khung không thụt ra/vào)
+                  // Count-up Timer Pill (ADR-08, Format MM:SS)
                   GameCountUpTimer(
-                    elapsedSeconds: remainingSeconds,
+                    elapsedSeconds: _elapsedSeconds,
                     margin: EdgeInsets.zero,
                     bgColor: timerBg,
                     borderColor: timerBorder,
@@ -514,6 +580,452 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     );
   }
 
+  Widget _buildPictureGuessLayout(GameQuestion currentQuestion) {
+    final asset = currentQuestion.visualAsset ?? '';
+    final topicLabel = _resolvePictureGuessTopic(currentQuestion.correctAnswer);
+    final liveScore = _correctAnswersCount * _scoringConfig.pointsPerCorrect;
+    const optionLetters = ['A', 'B', 'C', 'D'];
+    final canSubmit = _canAnswer && !_hasAnswered && !_isTransitioning && _selectedChoiceIndex != null;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Unified Cobalt Header (template.html — KHÔNG đặt nút loa trên header)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            IconButton.filledTonal(
+                              tooltip: 'Back',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white24,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: _showQuitConfirmation,
+                              icon: const Icon(Icons.arrow_back_rounded),
+                            ),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      widget.gameTitle,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Text(
+                                      'EN',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF002D77),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 40),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            _buildPictureGuessMetric(
+                              'Question',
+                              '${_currentQuestionIndex + 1} / ${widget.questions.length}',
+                            ),
+                            const SizedBox(width: 6),
+                            _buildPictureGuessMetric(
+                              'Time',
+                              GameCountUpTimer.formatSeconds(_elapsedSeconds),
+                            ),
+                            const SizedBox(width: 6),
+                            _buildPictureGuessMetric('Score', '$liveScore'),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        // 10-step compact progress bar (template.html)
+                        Row(
+                          key: const Key('picture-guess-progress-bar'),
+                          children: List.generate(widget.questions.length, (i) {
+                            final active = i <= _currentQuestionIndex;
+                            return Expanded(
+                              child: Container(
+                                height: 6,
+                                margin: const EdgeInsets.symmetric(horizontal: 2),
+                                decoration: BoxDecoration(
+                                  color: active ? AppColors.primaryLight : Colors.white24,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 2. Main Picture Question Card (template.html + 1 nút loa duy nhất)
+                  Expanded(
+                    flex: 5,
+                    child: Container(
+                      key: const Key('picture-guess-clue-card'),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  key: const Key('picture-guess-clue-tag'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    _showPictureGuessHint
+                                        ? 'TOPIC: $topicLabel'
+                                        : 'VOCABULARY',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.4,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton.filledTonal(
+                                key: const Key('picture-guess-speaker-button'),
+                                tooltip: _roundAudioEnabled
+                                    ? 'Mute audio for this round'
+                                    : 'Audio muted (tap to unmute)',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: _roundAudioEnabled
+                                      ? AppColors.primaryLight
+                                      : const Color(0xFFFEE2E2),
+                                  foregroundColor: _roundAudioEnabled
+                                      ? AppColors.primary
+                                      : const Color(0xFFDC2626),
+                                  side: _roundAudioEnabled
+                                      ? BorderSide.none
+                                      : const BorderSide(
+                                          color: Color(0xFFFCA5A5),
+                                          width: 1.2,
+                                        ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: _togglePictureGuessAudio,
+                                icon: Icon(
+                                  _roundAudioEnabled
+                                      ? Icons.volume_up_rounded
+                                      : Icons.volume_off_rounded,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            currentQuestion.prompt,
+                            key: const Key('picture-guess-prompt-text'),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: Center(
+                              child: LayoutBuilder(
+                                builder: (context, imgConstraints) {
+                                  final double maxSide = min(
+                                    imgConstraints.maxWidth - 16,
+                                    imgConstraints.maxHeight - 4,
+                                  ).clamp(108.0, 192.0);
+                                  if (asset.isEmpty) return const SizedBox.shrink();
+                                  return Container(
+                                    key: const Key('picture-guess-image'),
+                                    width: maxSide,
+                                    height: maxSide,
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(22),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: _buildVisualAsset(
+                                      asset,
+                                      size: maxSide - 12,
+                                      borderRadius: 16.0,
+                                      fallbackEmoji: GameContent.getVocabEmoji(
+                                        currentQuestion.correctAnswer,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 3. Soft Cobalt-Light 2x2 Answer Grid (template.html, ADR-07: không lộ đúng/sai)
+                  Container(
+                    key: const Key('picture-guess-options-grid'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'CHOOSE THE CORRECT WORD',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        for (int row = 0; row < 2; row++) ...[
+                          if (row > 0) const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              for (int col = 0; col < 2; col++) ...[
+                                if (col > 0) const SizedBox(width: 10),
+                                Expanded(
+                                  child: Builder(
+                                    builder: (context) {
+                                      final idx = row * 2 + col;
+                                      if (idx >= currentQuestion.choices.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final label = currentQuestion.choices[idx];
+                                      final isSelected = _selectedChoiceIndex == idx;
+                                      return InkWell(
+                                        key: Key('picture-guess-option-$idx'),
+                                        onTap: () => _selectPictureGuessChoice(idx),
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 140),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? AppColors.background
+                                                : AppColors.surface,
+                                            borderRadius: BorderRadius.circular(16),
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? AppColors.primary
+                                                  : AppColors.border,
+                                              width: isSelected ? 2.0 : 1.5,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 28,
+                                                height: 28,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: isSelected
+                                                      ? AppColors.primary
+                                                      : AppColors.primaryLight,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Text(
+                                                  optionLetters[idx % optionLetters.length],
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: isSelected
+                                                        ? Colors.white
+                                                        : AppColors.primary,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  label,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 4. Bottom 2-Action Dock: Hint + Submit (template.html)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('picture-guess-hint-button'),
+                          onPressed: _togglePictureGuessHint,
+                          icon: const Icon(Icons.lightbulb_rounded, size: 18),
+                          label: const Text(
+                            'Hint',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _showPictureGuessHint
+                                ? AppColors.primaryLight
+                                : AppColors.surface,
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.border),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          key: const Key('picture-guess-submit-button'),
+                          onPressed: canSubmit ? _submitPictureGuessAnswer : null,
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text(
+                            'Submit',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: const Color(0xFF94A3B8),
+                            disabledForegroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPictureGuessMetric(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildVisualAsset(
     String asset, {
     double? size,
@@ -521,6 +1033,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     double? width,
     double fontSize = 54.0,
     double borderRadius = 20.0,
+    String? fallbackEmoji,
   }) {
     final double targetWidth = size ?? width ?? height ?? 136.0;
     final double targetHeight = size ?? height ?? width ?? 136.0;
@@ -571,8 +1084,10 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
               color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(borderRadius),
             ),
-            child: const Center(
-              child: Icon(
+            child: Center(
+              child: fallbackEmoji != null
+                  ? Text(fallbackEmoji, style: TextStyle(fontSize: fontSize))
+                  : const Icon(
                 Icons.broken_image_rounded,
                 color: AppColors.error,
                 size: 40,
@@ -687,6 +1202,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
             asset,
             size: 140.0,
             borderRadius: 20.0,
+            fallbackEmoji: widget.gameName == 'picture_guess'
+                ? GameContent.getVocabEmoji(question.correctAnswer)
+                : null,
           )
         else
           Container(
@@ -1104,10 +1622,11 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     );
   }
 
-  void _showQuitConfirmation() {
-    _timerController.stop();
+  void _showQuitConfirmation() async {
+    _isQuitDialogOpen = true;
+    _gameStopwatch.stop();
     final isEng = _isEnglishGame;
-    showDialog(
+    final shouldQuit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(isEng ? 'Quit Game?' : 'Thoát Trò Chơi?'),
@@ -1116,23 +1635,25 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
             : 'Tiến trình chơi và điểm số của lượt này sẽ không được lưu lại.'),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Đóng dialog
-              _timerController.forward(); // Tiếp tục đếm ngược
-            },
+            onPressed: () => Navigator.pop(context, false),
             child: Text(isEng ? 'Keep Playing' : 'Chơi tiếp'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Đóng dialog
-              Navigator.pop(context); // Thoát game
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: Text(isEng ? 'Quit' : 'Thoát'),
           ),
         ],
       ),
     );
+    _isQuitDialogOpen = false;
+    if (!mounted) return;
+    if (shouldQuit == true) {
+      Navigator.pop(context);
+    } else if (!_isGameOver) {
+      _recordInteraction();
+      _gameStopwatch.start();
+    }
   }
 
   Widget _buildSummaryView() {
@@ -1141,12 +1662,16 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
               // Trophy Icon
               Center(
                 child: Container(
@@ -1170,9 +1695,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     : (isEng ? 'Keep Trying! 💪' : 'Lần Sau Cố Gắng Hơn Nhé!'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1183,10 +1708,32 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     : 'Bạn đã trả lời đúng $_correctAnswersCount/${widget.questions.length} câu đố trong $_elapsedTimeString.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                  color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
               ),
+              if (_autoEndedByIdle) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Text(
+                    isEng
+                        ? 'Round ended automatically after 10 minutes of inactivity.'
+                        : 'Lượt chơi tự động kết thúc sau 10 phút không thao tác.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               // Animated Star Rating
@@ -1218,19 +1765,19 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
                           Text(
                             isEng ? 'Time' : 'Thời gian',
-                            style: GoogleFonts.baloo2(fontSize: 10, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 12, color: AppColors.primary),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             _elapsedTimeString,
-                            style: GoogleFonts.baloo2(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
                           ),
                         ],
                       ),
@@ -1241,19 +1788,19 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8F5),
+                        color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
                           Text(
                             isEng ? 'Score Earned' : 'Điểm cộng',
-                            style: GoogleFonts.baloo2(fontSize: 10, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 12, color: AppColors.success),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '+$_score',
-                            style: GoogleFonts.baloo2(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.success),
                           ),
                         ],
                       ),
@@ -1265,6 +1812,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
               const SizedBox(height: 16),
 
               MiniGameRankBanner(
+                emphasized: true,
                 gameName: widget.gameName,
                 gameTitle: isEng ? GameCodeRegistry.getEnglishDisplayName(widget.gameName) : widget.gameTitle,
                 currentScore: _score,
@@ -1273,24 +1821,37 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
               // Detailed results table
               const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               Text(
                 isEng ? 'Result Details 📊' : 'Chi Tiết Kết Quả 📊',
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 12),
               _buildResultsTable(),
-              const SizedBox(height: 28),
-              
-              // End game action button
+                  ],
+                ),
+              ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Center(
-                child: SizedBox(
-                  width: 220,
-                  height: 48,
-                  child: ElevatedButton(
+                child: ElevatedButton(
                     onPressed: _isSavingScore
                         ? null
                         : () {
@@ -1300,7 +1861,8 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                       ),
@@ -1315,16 +1877,14 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                             isEng ? 'Back to Menu' : 'Quay lại danh mục',
                             style: GoogleFonts.baloo2(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               height: 1.2,
                             ),
                           ),
                   ),
-                ),
               ),
             ],
           ),
-        ),
         ),
       ),
     );

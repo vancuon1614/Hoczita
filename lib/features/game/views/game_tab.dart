@@ -17,8 +17,6 @@ import 'magic_number_path_game_screen.dart';
 import 'sudoku_lobby_screen.dart';
 import 'multiplication_table_game_screen.dart';
 import 'math_bubbles_game_screen.dart';
-import 'english_bubbles_game_screen.dart';
-import '../../../core/constants/app_features.dart';
 import '../../../core/constants/supabase_constants.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
@@ -48,7 +46,6 @@ class _GameTabState extends ConsumerState<GameTab> {
     'sudoku_medium': 0,
     'multiplication_table': 0,
     'math_bubbles': 0,
-    'english_bubbles': 0,
   };
   bool _isLoading = true;
 
@@ -133,16 +130,6 @@ class _GameTabState extends ConsumerState<GameTab> {
           int maxS = 0;
           for (final k in tempStarsMap.keys) {
             if (k.startsWith('math_bubbles')) {
-              final s = tempStarsMap[k] ?? 0;
-              if (s > maxS) maxS = s;
-            }
-          }
-          return maxS;
-        }(),
-        'english_bubbles': () {
-          int maxS = 0;
-          for (final k in tempStarsMap.keys) {
-            if (k.startsWith('english_bubbles')) {
               final s = tempStarsMap[k] ?? 0;
               if (s > maxS) maxS = s;
             }
@@ -278,7 +265,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   _buildGameCard(
                     context: context,
                     title: 'Flashcard Speed Run',
-                    subtitle: 'Choose the correct meaning of the English word within 6 exciting seconds.',
+                    subtitle: 'Choose the correct meaning of the English word as fast and accurately as you can.',
                     icon: Icons.flash_on_rounded,
                     color: Colors.amber,
                     stars: _highestStars['flashcard_speed'] ?? 0,
@@ -311,7 +298,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   _buildGameCard(
                     context: context,
                     title: 'Picture Guess',
-                    subtitle: 'Look at the picture and quickly choose the matching English word in 10 seconds.',
+                    subtitle: 'Look at the picture and choose the matching English word accurately.',
                     icon: Icons.image_search_rounded,
                     color: Colors.teal,
                     stars: _highestStars['picture_guess'] ?? 0,
@@ -345,7 +332,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   _buildGameCard(
                     context: context,
                     title: 'Word Scramble',
-                    subtitle: 'Rearrange scrambled letters to form the correct English word in 10 seconds.',
+                    subtitle: 'Rearrange scrambled letters to form the correct English word.',
                     icon: Icons.shuffle_rounded,
                     color: Colors.deepOrange,
                     stars: _highestStars['word_scramble'] ?? 0,
@@ -369,22 +356,6 @@ class _GameTabState extends ConsumerState<GameTab> {
                       const MagicWordsGameScreen(),
                     ),
                   ),
-                  if (AppFeatures.enableEnglishBubbles) ...[
-                    const SizedBox(height: 16),
-                    _buildGameCard(
-                      context: context,
-                      title: 'Word Bubbles',
-                      subtitle: 'Read Vietnamese meanings and type English words to pop bubbles in 15 seconds.',
-                      icon: Icons.bubble_chart_rounded,
-                      color: const Color(0xFF0047AB),
-                      stars: _highestStars['english_bubbles'] ?? 0,
-                      animationType: GameAnimationType.bounce,
-                      badgeLabel: 'ABC',
-                      onTap: () => _playGame(
-                        const EnglishBubblesGameScreen(),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -415,7 +386,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   _buildGameCard(
                     context: context,
                     title: 'Đếm Số Nhanh',
-                    subtitle: 'Nhìn các vật thể xuất hiện và đếm nhanh số lượng trong vòng 6 giây.',
+                    subtitle: 'Nhìn các vật thể xuất hiện và đếm nhanh số lượng thật chính xác.',
                     icon: Icons.filter_9_plus_rounded,
                     color: Colors.orange,
                     stars: _highestStars['counting'] ?? 0,
@@ -434,7 +405,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                   _buildGameCard(
                     context: context,
                     title: 'Tính Nhanh',
-                    subtitle: 'Điền kết quả đúng cho phép tính cộng trừ trong phạm vi 100 trong vòng 7 giây.',
+                    subtitle: 'Điền kết quả đúng cho phép tính cộng trừ trong phạm vi 100 thật nhanh và chính xác.',
                     icon: Icons.bolt_rounded,
                     color: Colors.blue,
                     stars: _highestStars['math_ops'] ?? 0,

@@ -1,182 +1,181 @@
 import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../../core/widgets/mini_game_timer.dart';
-import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../constants/game_content.dart';
+import '../utils/game_rating_logic.dart';
+import '../utils/word_scramble_clues.dart';
 import 'common/mini_game_rank_banner.dart';
 
 class WordScrambleGameScreen extends ConsumerStatefulWidget {
   const WordScrambleGameScreen({super.key});
 
   @override
-  ConsumerState<WordScrambleGameScreen> createState() => _WordScrambleGameScreenState();
+  ConsumerState<WordScrambleGameScreen> createState() =>
+      _WordScrambleGameScreenState();
 }
 
-class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _timerController;
+class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
+    with WidgetsBindingObserver {
   late Stopwatch _stopwatch;
-  String get _elapsedTimeString => GameCountUpTimer.formatSeconds(_stopwatch.elapsed.inSeconds);
+  Timer? _elapsedTicker;
+  int _elapsedSeconds = 0;
+  int _finalDurationSeconds = 0;
+  DateTime _lastInteractionAt = DateTime.now();
+  String get _elapsedTimeString =>
+      GameCountUpTimer.formatSeconds(_isGameOver ? _finalDurationSeconds : _elapsedSeconds);
 
   final List<bool> _questionResults = [];
   final List<String> _userFormedAnswers = [];
-  
-  final List<Map<String, String>> _allWords = [
-    {'word': 'APPLE', 'hint': 'A sweet, crunchy fruit, usually red or green.'},
-    {'word': 'BANANA', 'hint': 'A long, yellow curved fruit that monkeys love.'},
-    {'word': 'ORANGE', 'hint': 'A round citrus fruit rich in Vitamin C.'},
-    {'word': 'SCHOOL', 'hint': 'A place where students go to learn and make friends.'},
-    {'word': 'TEACHER', 'hint': 'A person who helps students learn new things.'},
-    {'word': 'FRIEND', 'hint': 'A person you know well and like to play with.'},
-    {'word': 'FAMILY', 'hint': 'Parents and children living together in a home.'},
-    {'word': 'FLOWER', 'hint': 'The colorful blossom of a plant with sweet fragrance.'},
-    {'word': 'GARDEN', 'hint': 'An area of ground where plants and flowers grow.'},
-    {'word': 'SUMMER', 'hint': 'The warmest season of the year with sunny days.'},
-  ];
+  WordScrambleClues? _clues;
+  late final List<VocabItem> _allWords;
+  VocabItem get _wordData => _allWords[_currentQuestionIndex];
 
   late String _currentWord;
-  late String _currentHint;
   late List<String> _scrambledLetters;
-  late List<String> _userLetters;
-  
+  final List<int> _selectedTiles = [];
+  Timer? _nextQuestionTimer;
+  bool _showFirstLetter = false;
+  bool get _isAdvancing => _nextQuestionTimer != null;
+  bool get _canEdit => !_isGameOver && !_isAdvancing;
+
   int _score = 0;
+  int _stars = 0;
   int _currentQuestionIndex = 0;
-  int _secondsRemaining = 10;
   bool _isGameOver = false;
   bool _isSavingScore = false;
+  bool _autoEndedByIdle = false;
+  bool _isQuitDialogOpen = false;
   dynamic _gameActiveNotifier;
+
+  static final QuestionGameScoringConfig _scoringConfig =
+      QuestionGameScoringConfig.forGame('word_scramble');
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _allWords = GameContent.getWordScrambleWords();
     _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
-    _stopwatch = Stopwatch()..start();
-    _timerController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 10),
-    );
-
-    _timerController.addListener(() {
-      setState(() {
-        _secondsRemaining = (10 - (_timerController.value * 10)).ceil();
-      });
+    _stopwatch = Stopwatch();
+    _lastInteractionAt = DateTime.now();
+    unawaited(_loadClues());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _gameActiveNotifier.state = true;
     });
+  }
 
-    _timerController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _handleTimeout();
+  void _startElapsedTicker() {
+    _elapsedTicker?.cancel();
+    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _isGameOver || _isQuitDialogOpen) return;
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        unawaited(_endGame(autoEndedByIdle: true));
+        return;
+      }
+      final nextElapsed = _stopwatch.elapsed.inSeconds;
+      if (nextElapsed != _elapsedSeconds) {
+        setState(() => _elapsedSeconds = nextElapsed);
       }
     });
+  }
 
-    _setupGame();
-    
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(isGameActiveProvider.notifier).state = true;
-    });
+  void _recordInteraction() {
+    _lastInteractionAt = DateTime.now();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_isGameOver || _isQuitDialogOpen) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _stopwatch.stop();
+    } else if (state == AppLifecycleState.resumed) {
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        unawaited(_endGame(autoEndedByIdle: true));
+      } else if (_clues != null) {
+        _stopwatch.start();
+      }
+    }
   }
 
   @override
   void dispose() {
-    _gameActiveNotifier?.state = false;
-    _timerController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    final notifier = _gameActiveNotifier;
+    Future.microtask(() {
+      try {
+        notifier?.state = false;
+      } catch (_) {}
+    });
+    _nextQuestionTimer?.cancel();
+    _elapsedTicker?.cancel();
+    _stopwatch.stop();
     TtsService.instance.stopAll();
     super.dispose();
   }
 
+  Future<void> _loadClues() async {
+    var clues = const WordScrambleClues();
+    try {
+      clues = await WordScrambleClues.load(rootBundle);
+    } catch (error) {
+      debugPrint('Could not load Word Scramble examples: $error');
+    }
+    if (!mounted) return;
+    _clues = clues;
+    _lastInteractionAt = DateTime.now();
+    _stopwatch.start();
+    _startElapsedTicker();
+    _setupGame();
+  }
+
   void _setupGame() {
-    final wordData = _allWords[_currentQuestionIndex];
-    _currentWord = wordData['word']!;
-    _currentHint = wordData['hint']!;
-    
-    List<String> letters = _currentWord.split('');
-    do {
-      letters.shuffle();
-    } while (letters.join('') == _currentWord);
-    
+    _currentWord = _wordData.en.trim().toUpperCase();
+    final letters = scrambleLetters(_currentWord);
     setState(() {
       _scrambledLetters = letters;
-      _userLetters = [];
-      _secondsRemaining = 10;
+      _selectedTiles.clear();
+      _showFirstLetter = false;
       _isGameOver = false;
     });
-
-    _timerController.forward(from: 0.0);
     _speakHint();
   }
 
   void _speakHint() {
-    TtsService.instance.speakEnglish(_currentHint);
+    final example = _clues!.example(_currentWord).replaceAll('_____', 'blank');
+    TtsService.instance.speakEnglish('${_clues!.hint(_currentWord)} $example');
   }
 
-  void _onLetterTap(int index, bool fromScrambled) {
-    if (_isGameOver) return;
+  void _completeQuestion() {
+    if (!_canEdit) return;
+    _recordInteraction();
 
-    setState(() {
-      if (fromScrambled) {
-        if (_userLetters.length < _currentWord.length) {
-          _userLetters.add(_scrambledLetters[index]);
-          _scrambledLetters.removeAt(index);
-        }
-      } else {
-        _scrambledLetters.add(_userLetters[index]);
-        _userLetters.removeAt(index);
-      }
-    });
-  }
-
-  void _moveBack(int index) {
-    if (_isGameOver || index >= _userLetters.length) return;
-    setState(() {
-      _scrambledLetters.add(_userLetters[index]);
-      _userLetters.removeAt(index);
-    });
-  }
-
-  void _resetUserLetters() {
-    if (_isGameOver || _userLetters.isEmpty) return;
-    setState(() {
-      _scrambledLetters.addAll(_userLetters);
-      _userLetters.clear();
-    });
-  }
-
-  void _submitAnswer() {
-    if (_isGameOver) return;
-    _timerController.stop();
-
-    final userWord = _userLetters.join('');
+    final userWord = _selectedTiles.map((index) => _scrambledLetters[index]).join();
     final isCorrect = userWord == _currentWord;
-
-    _questionResults.add(isCorrect);
-    _userFormedAnswers.add(userWord);
-
-    if (isCorrect) {
-      _score += 20;
-    }
-
-    Future.delayed(const Duration(milliseconds: 250), _nextWord);
-  }
-
-  void _handleTimeout() {
-    if (_isGameOver) return;
-    _timerController.stop();
-
-    final userWord = _userLetters.join('');
-    final isCorrect = userWord == _currentWord;
-
-    _questionResults.add(isCorrect);
-    _userFormedAnswers.add(userWord);
-
-    if (isCorrect) {
-      _score += 20;
-    }
-
-    Future.delayed(const Duration(milliseconds: 250), _nextWord);
+    setState(() {
+      _questionResults.add(isCorrect);
+      _userFormedAnswers.add(userWord);
+      if (isCorrect) _score += _scoringConfig.pointsPerCorrect;
+      _nextQuestionTimer = Timer(const Duration(milliseconds: 250), () {
+        _nextQuestionTimer = null;
+        if (mounted && !_isGameOver) _nextWord();
+      });
+    });
   }
 
   void _nextWord() {
@@ -188,592 +187,571 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
     }
   }
 
-  void _endGame() async {
-    _timerController.stop();
+  Future<void> _endGame({bool autoEndedByIdle = false}) async {
+    if (_isGameOver) return;
+    _nextQuestionTimer?.cancel();
+    _nextQuestionTimer = null;
+    _elapsedTicker?.cancel();
     _stopwatch.stop();
+
+    if (autoEndedByIdle) {
+      while (_questionResults.length < _allWords.length) {
+        _questionResults.add(false);
+        _userFormedAnswers.add('');
+      }
+    }
+
+    final correctCount = _questionResults.where((correct) => correct).length;
+    final result = calculateQuestionGameResult(
+      config: _scoringConfig,
+      correctCount: correctCount,
+      elapsedSeconds: _stopwatch.elapsed.inSeconds,
+      autoEndedByIdle: autoEndedByIdle,
+    );
+
     setState(() {
+      _autoEndedByIdle = autoEndedByIdle;
+      _score = result.totalScore;
+      _stars = result.stars;
+      _finalDurationSeconds = result.clampedDurationSeconds;
       _isGameOver = true;
       _isSavingScore = true;
     });
-
-    final authState = ref.read(authProvider);
-    final memberName = authState.username ?? 'Student';
-
-    final correctCount = _questionResults.where((r) => r).length;
-    final stars = correctCount >= 8 ? 3 : (correctCount >= 5 ? 2 : (correctCount >= 1 ? 1 : 0));
-
+    final memberName = ref.read(authProvider).username ?? 'Student';
     try {
       await GameScoreSyncService.instance.saveScoreParallel(
         gameCodeOrName: 'E05',
         level: '1',
         score: _score,
-        stars: stars,
+        stars: _stars,
+        durationSeconds: result.clampedDurationSeconds,
         memberName: memberName,
       );
-    } catch (e) {
-      debugPrint('Error saving score: $e');
+    } catch (error) {
+      debugPrint('Error saving score: $error');
     } finally {
       if (mounted) setState(() => _isSavingScore = false);
     }
   }
 
-  void _showQuitConfirmation() {
-    _timerController.stop();
+  Future<void> _showQuitConfirmation() async {
+    _isQuitDialogOpen = true;
     _stopwatch.stop();
-    showDialog(
+    final shouldQuit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Quit Game?'),
         content: const Text('Your current game progress will not be saved.'),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              if (!_isGameOver) {
-                _timerController.forward();
-                _stopwatch.start();
-              }
-            },
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Keep Playing'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Quit'),
           ),
         ],
       ),
     );
+    _isQuitDialogOpen = false;
+    if (!mounted) return;
+    if (shouldQuit == true) {
+      Navigator.pop(context);
+    } else if (_canEdit) {
+      _recordInteraction();
+      _stopwatch.start();
+    }
   }
+
 
   @override
   Widget build(BuildContext context) {
-    if (_isGameOver && !_isSavingScore) return _buildSummaryScreen();
-
-    final remaining = _allWords.length - _currentQuestionIndex;
-    final isNearEnd = remaining <= 3;
-    final isWarning = _secondsRemaining <= 3;
-    final timerColor = isWarning ? const Color(0xFFEF4444) : const Color(0xFF0284C7);
-    final timerBg = isWarning ? const Color(0xFFFEF2F2) : const Color(0xFFF0F9FF);
-    final timerBorder = isWarning ? const Color(0xFFFECACA) : const Color(0xFFBAE6FD);
-
+    if (_isGameOver) return _buildSummaryScreen();
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'Word Scramble 🇬🇧',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: 20,
-          ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: _showQuitConfirmation,
-        ),
-        actions: [
-          GameSoundToggleButton(
-            onToggled: (enabled) {
-              if (enabled) {
-                _speakHint();
-              } else {
-                TtsService.instance.stopAll();
-              }
-            },
-          ),
-          SizedBox(width: 8),
-        ],
-      ),
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Header Progress & Countdown Timer Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isNearEnd ? const Color(0xFFFFFBEB) : const Color(0xFFE0F2FE),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isNearEnd ? const Color(0xFFFDE68A) : const Color(0xFFBAE6FD),
-                      ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (_clues == null) {
+                    return const Center(
+                      child: CircularProgressIndicator(semanticsLabel: 'Loading clues'),
+                    );
+                  }
+                  final isCompactHeight = constraints.maxHeight < 580;
+                  final content = Padding(
+                    padding: EdgeInsets.symmetric(vertical: isCompactHeight ? 8 : 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildGameHeader(),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: (constraints.maxHeight -
+                                  (_currentWord.length > 8 ? 460 : 360))
+                              .clamp(330.0, 600.0),
+                          child: _buildHintCard(constraints.maxWidth - 16),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildLetterBoard(),
+                        const SizedBox(height: 10),
+                        _buildActionButtons(),
+                      ],
                     ),
-                    child: isNearEnd
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 15),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Question ${_currentQuestionIndex + 1}/${_allWords.length} • Final Sprint',
-                                style: GoogleFonts.baloo2(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFFB45309),
-                                ),
-                              ),
-                            ],
-                          )
-                        : Text(
-                            'Question ${_currentQuestionIndex + 1}/${_allWords.length}',
-                            style: GoogleFonts.baloo2(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0284C7),
-                            ),
-                          ),
-                  ),
+                  );
 
-                  // Countdown Timer Pill (Format 00:00, cố định khung không thụt ra/vào)
-                  GameCountUpTimer(
-                    elapsedSeconds: _secondsRemaining,
-                    margin: EdgeInsets.zero,
-                    bgColor: timerBg,
-                    borderColor: timerBorder,
-                    textColor: timerColor,
-                  ),
-                ],
+                  return SingleChildScrollView(child: content);
+                },
               ),
-              const SizedBox(height: 10),
-
-              // 2. Thẻ Bé Ong Hội Thoại (CHỈ XUẤT HIỆN KHI CÒN 3 CÂU CUỐI)
-              if (isNearEnd) ...[
-                _buildMascotCard(remaining),
-                const SizedBox(height: 10),
-              ],
-
-              // 3. Main Game Arena
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // Hint Card (Fixed height 112px)
-                    _buildHintCard(),
-
-                    // User Word Slots Area (Fixed height 52px)
-                    _buildUserArea(),
-
-                    // Scrambled Letter Pool (Fixed height 90px)
-                    _buildLetterPool(),
-
-                    // Action Buttons (Fixed height 44px)
-                    _buildActionButtons(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHintCard() {
+  Widget _buildGameHeader() {
+    final tts = TtsService.instance;
     return Container(
-      width: double.infinity,
-      height: 112,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: AppColors.primaryGradient,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFCCE3F5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00629D).withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton.filledTonal(
+                tooltip: 'Back',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white24,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _canEdit ? _showQuitConfirmation : null,
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              const Expanded(
+                child: Text(
+                  'Word Scramble',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: tts.isEnabledNotifier,
+                builder: (context, enabled, _) {
+                  return IconButton.filledTonal(
+                    tooltip: enabled ? 'Mute narration' : 'Enable narration',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white24,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: Icon(enabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                    onPressed: () async {
+                      await tts.toggleEnabled();
+                      if (mounted && tts.isEnabled) _speakHint();
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _buildMetric('Question', '${_currentQuestionIndex + 1} / ${_allWords.length}'),
+              const SizedBox(width: 4),
+              _buildMetric(
+                'Time',
+                GameCountUpTimer.formatSeconds(_elapsedSeconds),
+              ),
+              const SizedBox(width: 4),
+              _buildMetric('Score', '$_score'),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMetric(String label, String value, {bool warning = false}) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: warning
+                    ? Theme.of(context).colorScheme.onErrorContainer
+                    : AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHintCard(double imageWidth) {
+    final clues = _clues!;
+    return Container(
+      key: const Key('word-scramble-clue'),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'CLUE / HINT',
-                  style: GoogleFonts.baloo2(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF2563EB),
-                    letterSpacing: 0.8,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      _buildClueLabel('CLUE / HINT', AppColors.primaryLight),
+                      _buildClueLabel('${_currentWord.length} letters', AppColors.background),
+                    ],
                   ),
                 ),
-              ),
-              GestureDetector(
-                onTap: _speakHint,
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFDBEAFE),
-                    shape: BoxShape.circle,
+                IconButton.filledTonal(
+                  tooltip: 'Listen to the clue',
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.primaryLight,
+                    foregroundColor: AppColors.primary,
+                    visualDensity: VisualDensity.compact,
                   ),
-                  child: const Icon(Icons.volume_up_rounded, color: Color(0xFF1D4ED8), size: 18),
+                  onPressed: _speakHint,
+                  icon: const Icon(Icons.volume_up_rounded),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: Center(
-              child: Text(
-                _currentHint,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.baloo2(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1E293B),
-                  height: 1.3,
-                ),
-              ),
+              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUserArea() {
-    return SizedBox(
-      height: 52,
-      child: Center(
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: List.generate(_currentWord.length, (index) {
-            final hasLetter = index < _userLetters.length;
-            final letter = hasLetter ? _userLetters[index] : '';
-
-            return GestureDetector(
-              onTap: hasLetter ? () => _moveBack(index) : null,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: hasLetter ? const Color(0xFFE0F2FE) : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: hasLetter ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: hasLetter
-                          ? const Color(0xFF0284C7).withValues(alpha: 0.18)
-                          : Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  letter,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 20,
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  clues.hint(_currentWord),
+                  key: const Key('word-scramble-clue-text'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    height: 1.2,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0369A1),
+                    color: AppColors.textPrimary,
                   ),
                 ),
-              ),
-            );
-          }),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLetterPool() {
-    return SizedBox(
-      height: 90,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'AVAILABLE LETTERS',
-            style: GoogleFonts.baloo2(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF64748B),
-              letterSpacing: 0.8,
+                const SizedBox(height: 3),
+                Text(
+                  clues.category(_wordData),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                if (_showFirstLetter)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Starts with ${_currentWord[0]}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: _scrambledLetters.asMap().entries.map((entry) {
-              return _buildLetterTile(entry.key, entry.value);
-            }).toList(),
+          Expanded(
+            child: Center(child: _buildClueImage(imageWidth)),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('EXAMPLE SENTENCE', style: _sectionLabel),
+                const SizedBox(height: 3),
+                Text(
+                  clues.example(_currentWord),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLetterTile(int index, String letter) {
-    const tileColors = [
-      {'bg': Color(0xFFEFF6FF), 'border': Color(0xFF93C5FD), 'text': Color(0xFF1D4ED8), 'shadow': Color(0xFFBFDBFE)},
-      {'bg': Color(0xFFFEF3C7), 'border': Color(0xFFFCD34D), 'text': Color(0xFFB45309), 'shadow': Color(0xFFFDE68A)},
-      {'bg': Color(0xFFF0FDF4), 'border': Color(0xFF86EFAC), 'text': Color(0xFF15803D), 'shadow': Color(0xFFBBF7D0)},
-      {'bg': Color(0xFFFDF2F8), 'border': Color(0xFFF9A8D4), 'text': Color(0xFFBE185D), 'shadow': Color(0xFFFBCFE8)},
-    ];
-    final color = tileColors[index % tileColors.length];
+  Widget _buildClueLabel(String label, Color background) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(label, style: _sectionLabel),
+      ),
+    );
+  }
 
-    return GestureDetector(
-      onTap: () => _onLetterTap(index, true),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: color['bg'],
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color['border']!, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: color['shadow']!.withValues(alpha: 0.6),
-              blurRadius: 3,
-              offset: const Offset(0, 2),
+  Widget _buildClueImage(double width) {
+    return LayoutBuilder(
+      builder: (context, imgConstraints) {
+        final maxH = imgConstraints.maxHeight.isFinite
+            ? imgConstraints.maxHeight
+            : width * 2 / 3;
+        final boxWidth = width.clamp(120.0, 360.0);
+        final fallback = ColoredBox(
+          color: AppColors.primaryLight,
+          child: Center(
+            child: Text(
+              GameContent.getVocabEmoji(_currentWord),
+              style: TextStyle(fontSize: (maxH * 0.45).clamp(32.0, 72.0)),
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          letter,
-          style: GoogleFonts.baloo2(
-            fontSize: 21,
-            fontWeight: FontWeight.w800,
-            color: color['text'],
           ),
+        );
+        return SizedBox(
+          key: const Key('word-scramble-image'),
+          width: boxWidth,
+          height: maxH,
+          child: Semantics(
+            label: 'Picture clue',
+            image: true,
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: _currentWord == 'RAINBOW'
+                    ? Image.asset(
+                        'ImageFolder/word_scramble_rainbow.jpg',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => fallback,
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: GameContent.getSupabaseImageUrl(_wordData),
+                        fit: BoxFit.contain,
+                        placeholder: (_, _) => fallback,
+                        errorWidget: (_, _, _) => fallback,
+                      ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static const _sectionLabel = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    color: AppColors.primary,
+  );
+
+  Widget _buildLetterBoard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.secondary.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('YOUR ANSWER', style: _sectionLabel),
+          const SizedBox(height: 4),
+          _buildTiles(answer: true),
+          const Divider(height: 18, color: AppColors.border),
+          const Text('AVAILABLE LETTERS', style: _sectionLabel),
+          const SizedBox(height: 4),
+          _buildTiles(answer: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTiles({required bool answer}) {
+    return LayoutBuilder(
+      key: answer ? null : const Key('word-scramble-letters'),
+      builder: (context, constraints) {
+        final width = ((constraints.maxWidth - 4 * (_scrambledLetters.length - 1)) /
+            _scrambledLetters.length).clamp(32.0, 48.0);
+        return Wrap(
+          spacing: 4,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (var index = 0; index < _scrambledLetters.length; index++)
+              SizedBox(width: width, child: _buildTile(index, answer: answer)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTile(int index, {required bool answer}) {
+    final filled = answer && index < _selectedTiles.length;
+    final taken = !answer && _selectedTiles.contains(index);
+    final letter = answer
+        ? (filled ? _scrambledLetters[_selectedTiles[index]] : '')
+        : _scrambledLetters[index];
+    final enabled = _canEdit && (answer ? filled : !taken);
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: enabled
+            ? () {
+                _recordInteraction();
+                setState(() {
+                  if (answer) {
+                    _selectedTiles.removeAt(index);
+                  } else {
+                    _selectedTiles.add(index);
+                  }
+                });
+              }
+            : null,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          disabledForegroundColor: taken ? AppColors.primary.withValues(alpha: 0.32) : AppColors.primary,
+          backgroundColor: filled ? AppColors.primaryLight : AppColors.surface,
+          disabledBackgroundColor: taken ? AppColors.primaryLight : AppColors.surface,
+          padding: EdgeInsets.zero,
+          side: BorderSide(color: filled ? AppColors.primary : AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
+        child: Text(letter, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       ),
     );
   }
 
   Widget _buildActionButtons() {
+    final canSubmit = _canEdit && _selectedTiles.length == _scrambledLetters.length;
+    final actionPadding = const EdgeInsets.symmetric(horizontal: 6, vertical: 12);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        OutlinedButton.icon(
-          onPressed: _userLetters.isEmpty ? null : _resetUserLetters,
-          icon: const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(
-            'Reset',
-            style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF64748B),
-            side: const BorderSide(color: Color(0xFFCBD5E1)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: _canEdit && !_showFirstLetter
+                ? () {
+                    _recordInteraction();
+                    setState(() => _showFirstLetter = true);
+                  }
+                : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryLight,
+              foregroundColor: AppColors.primary,
+              padding: actionPadding,
+            ),
+            icon: const Icon(Icons.lightbulb_outline_rounded, size: 16),
+            label: const Text('Hint'),
           ),
         ),
-        const SizedBox(width: 16),
-        ElevatedButton.icon(
-          onPressed: _userLetters.isNotEmpty ? _submitAnswer : null,
-          icon: const Icon(Icons.check_rounded, size: 18),
-          label: Text(
-            'Submit',
-            style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, fontSize: 14),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _canEdit && _selectedTiles.isNotEmpty
+                ? () {
+                    _recordInteraction();
+                    setState(_selectedTiles.clear);
+                  }
+                : null,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.surface,
+              padding: actionPadding,
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('Reset'),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0284C7),
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: const Color(0xFFE2E8F0),
-            disabledForegroundColor: const Color(0xFF94A3B8),
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: canSubmit ? _completeQuestion : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: actionPadding,
+            ),
+            icon: const Icon(Icons.check_rounded, size: 16),
+            label: const Text('Submit'),
           ),
         ),
       ],
     );
   }
 
-  String _getMascotDialogue(int remaining) {
-    if (remaining == 1) {
-      return 'Only 1 question left! Let\'s bring sweet honey home, little bee! 🐝';
-    } else if (remaining == 2) {
-      return 'Only 2 questions left! Let\'s bring sweet honey home, little bee! 🐝';
-    } else if (remaining == 3) {
-      return 'Only 3 questions left! Let\'s bring sweet honey home, little bee! 🐝';
-    }
-    return 'Unscramble the letters to make the right word! 🐝';
-  }
 
-  Widget _buildMascotCard(int remaining) {
-    final total = _allWords.length;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Avatar Bé Ong với huy hiệu ngôi sao xanh
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                          blurRadius: 5,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text('🐝', style: TextStyle(fontSize: 22)),
-                  ),
-                  Positioned(
-                    top: -1,
-                    right: -1,
-                    child: Container(
-                      width: 15,
-                      height: 15,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF16A34A),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.star_rounded, size: 9, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
-
-              // Tên Mascot + Số câu + Câu thoại
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Smart Bee',
-                          style: GoogleFonts.baloo2(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF1E40AF),
-                          ),
-                        ),
-                        Text(
-                          'Question ${_currentQuestionIndex + 1} / $total',
-                          style: GoogleFonts.baloo2(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      _getMascotDialogue(remaining),
-                      style: GoogleFonts.baloo2(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF334155),
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-
-          // Thanh tiến trình phân đoạn
-          Row(
-            children: List.generate(total, (i) {
-              final isDone = i < _currentQuestionIndex;
-              final isCurrent = i == _currentQuestionIndex;
-              Color segColor = const Color(0xFFDBEAFE);
-              if (isDone) {
-                segColor = const Color(0xFF2563EB); // xanh chủ đạo dịu
-              } else if (isCurrent) {
-                segColor = const Color(0xFF60A5FA); // xanh sáng nổi bật câu hiện tại
-              }
-              return Expanded(
-                child: Container(
-                  height: 5,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: segColor,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildSummaryScreen() {
     final correctCount = _questionResults.where((r) => r).length;
     final totalQuestions = _allWords.length;
-    final stars = correctCount >= 8 ? 3 : (correctCount >= 5 ? 2 : (correctCount >= 1 ? 1 : 0));
+    final stars = _stars;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
               const SizedBox(height: 12),
               Center(
                 child: Container(
@@ -795,9 +773,9 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                 stars > 0 ? 'Awesome! 🎉' : 'Keep Trying! 💪',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 6),
@@ -806,10 +784,30 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                 'You solved $correctCount/$totalQuestions words correctly in $_elapsedTimeString!',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+                  fontSize: 16,
+                  color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
               ),
+              if (_autoEndedByIdle) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: const Text(
+                    'Round ended automatically after 10 minutes of inactivity.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // Animated Star Row
@@ -836,20 +834,20 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Time',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.primary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             _elapsedTimeString,
                             style: GoogleFonts.baloo2(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
                               color: AppColors.primary,
                             ),
@@ -863,20 +861,20 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8F5),
+                        color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Score Earned',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.success),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '+$_score',
                             style: GoogleFonts.baloo2(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
                               color: AppColors.success,
                             ),
@@ -891,6 +889,7 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
               const SizedBox(height: 16),
 
               MiniGameRankBanner(
+                emphasized: true,
                 gameName: 'word_scramble',
                 gameTitle: 'Word Scramble',
                 currentScore: _score,
@@ -898,30 +897,44 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
               ),
 
               const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               Text(
                 'Result Details 📊',
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 12),
               _buildResultsTable(),
-              const SizedBox(height: 28),
-
-              // End game action button
+                  ],
+                ),
+              ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Center(
-                child: SizedBox(
-                  width: 220,
-                  height: 48,
-                  child: ElevatedButton(
+                child: ElevatedButton(
                     onPressed: _isSavingScore ? null : () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                       ),
@@ -936,14 +949,12 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                             'Back to Menu',
                             style: GoogleFonts.baloo2(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               height: 1.2,
                             ),
                           ),
                   ),
-                ),
               ),
-              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -1001,6 +1012,7 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
   void _showQuestionDetailDialog(int index) {
     if (index >= _allWords.length) return;
     final item = _allWords[index];
+    final word = item.en.trim().toUpperCase();
     final isAnswered = index < _questionResults.length;
     final isCorrect = isAnswered && _questionResults[index];
     final userAnswer = index < _userFormedAnswers.length ? _userFormedAnswers[index] : null;
@@ -1048,7 +1060,7 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            item['word'] ?? '',
+                            word,
                             textAlign: TextAlign.center,
                             style: GoogleFonts.baloo2(
                               fontSize: 24,
@@ -1060,13 +1072,13 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
                           const SizedBox(width: 8),
                           IconButton(
                             icon: const Icon(Icons.volume_up_rounded, color: AppColors.primary, size: 22),
-                            onPressed: () => TtsService.instance.speakEnglish(item['word'] ?? ''),
+                            onPressed: () => TtsService.instance.speakEnglish(word),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        item['hint'] ?? '',
+                        _clues!.hint(word),
                         textAlign: TextAlign.center,
                         style: GoogleFonts.baloo2(
                           fontSize: 14,

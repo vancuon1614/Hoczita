@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,6 +11,7 @@ import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../utils/game_rating_logic.dart';
 import '../utils/multiplication_question_generator.dart';
 import 'common/mini_game_rank_banner.dart';
 
@@ -30,7 +30,7 @@ class MultiplicationTableGameScreen extends ConsumerStatefulWidget {
 
 class _MultiplicationTableGameScreenState
     extends ConsumerState<MultiplicationTableGameScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   bool _isPlaying = false;
   int _selectedTable = 2; // 0: tổng hợp, 2..9: bảng tương ứng
   MultiplicationLevel _selectedLevel = MultiplicationLevel.easy;
@@ -38,6 +38,7 @@ class _MultiplicationTableGameScreenState
   List<MultiplicationQuestionModel> _questions = [];
 
   int _score = 0;
+  int _stars = 0;
   int _combo = 1;
   int _maxCombo = 1;
   int _correctAnswers = 0;
@@ -50,8 +51,12 @@ class _MultiplicationTableGameScreenState
 
   Timer? _timer;
   int _secondsElapsed = 0;
+  DateTime _lastInteractionAt = DateTime.now();
   bool _isGameOver = false;
   bool _isSavingScore = false;
+  bool _autoEndedByIdle = false;
+  bool _isQuitDialogOpen = false;
+  bool _isAppBackgrounded = false;
 
   String _mascotMessage = 'Cùng Bé Ong tính thật nhanh để mang mật ngọt về tổ nào!';
 
@@ -59,9 +64,19 @@ class _MultiplicationTableGameScreenState
   late Animation<double> _scaleAnimation;
   dynamic _gameActiveNotifier;
 
+  String get _levelCode => _selectedLevel == MultiplicationLevel.easy
+      ? '1'
+      : _selectedLevel == MultiplicationLevel.medium
+          ? '2'
+          : '3';
+
+  QuestionGameScoringConfig get _scoringConfig =>
+      QuestionGameScoringConfig.forGame('multiplication_table', level: _levelCode);
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     _animController = AnimationController(
       vsync: this,
@@ -77,8 +92,31 @@ class _MultiplicationTableGameScreenState
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_isPlaying || _isGameOver) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _isAppBackgrounded = true;
+    } else if (state == AppLifecycleState.resumed) {
+      _isAppBackgrounded = false;
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        _endGame(autoEndedByIdle: true);
+      }
+    }
+  }
+
+  @override
   void dispose() {
-    _gameActiveNotifier?.state = false;
+    WidgetsBinding.instance.removeObserver(this);
+    final notifier = _gameActiveNotifier;
+    Future.microtask(() {
+      try {
+        notifier?.state = false;
+      } catch (_) {}
+    });
     _timer?.cancel();
     _animController.dispose();
     TtsService.instance.stopAll();
@@ -101,12 +139,15 @@ class _MultiplicationTableGameScreenState
       _isPlaying = true;
       _isGameOver = false;
       _isSavingScore = false;
+      _autoEndedByIdle = false;
       _currentQuestionIndex = 0;
       _score = 0;
+      _stars = 0;
       _combo = 1;
       _maxCombo = 1;
       _correctAnswers = 0;
       _secondsElapsed = 0;
+      _lastInteractionAt = DateTime.now();
       _selectedBubbleIndex = null;
       _isAnswering = false;
       _canAnswer = false;
@@ -136,12 +177,15 @@ class _MultiplicationTableGameScreenState
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (!_isGameOver) {
-        setState(() {
-          _secondsElapsed++;
-        });
+      if (!mounted || _isGameOver || _isQuitDialogOpen || _isAppBackgrounded) return;
+      final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
+      if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
+        _endGame(autoEndedByIdle: true);
+        return;
       }
+      setState(() {
+        _secondsElapsed++;
+      });
     });
   }
 
@@ -153,6 +197,7 @@ class _MultiplicationTableGameScreenState
 
   void _handleBubbleTap(int bubbleIndex) {
     if (!_canAnswer || _isAnswering || _isGameOver || _questions.isEmpty) return;
+    _lastInteractionAt = DateTime.now();
 
     final q = _questions[_currentQuestionIndex];
     final chosenOpt = q.options[bubbleIndex];
@@ -168,8 +213,8 @@ class _MultiplicationTableGameScreenState
     _animController.forward(from: 0.0);
 
     if (isCorrect) {
-      // Chuẩn hóa thang điểm: Mỗi câu đúng 3 điểm + thưởng Combo tối đa 2 điểm -> 3..5 điểm/câu (Tối đa 47 điểm cho 10 câu đúng)
-      final int roundPoints = 3 + min<int>(_combo - 1, 2);
+      // Thang điểm chống lạm phát ADR-08 theo mức độ (Dễ 3 / TB 4 / Khó 5 điểm mỗi câu đúng + Speed Bonus khi kết thúc)
+      final int roundPoints = _scoringConfig.pointsPerCorrect;
       final newCombo = _combo + 1;
 
       setState(() {
@@ -225,41 +270,45 @@ class _MultiplicationTableGameScreenState
     }
   }
 
-  void _endGame() async {
+  void _endGame({bool autoEndedByIdle = false}) async {
+    if (_isGameOver) return;
     _timer?.cancel();
-    setState(() {
-      _isGameOver = true;
-      _isAnswering = false;
-    });
 
-    int stars = 0;
-    if (_correctAnswers >= 9) {
-      stars = 3;
-    } else if (_correctAnswers >= 7) {
-      stars = 2;
-    } else if (_correctAnswers >= 4) {
-      stars = 1;
+    if (autoEndedByIdle) {
+      for (int i = 0; i < _questionResults.length; i++) {
+        _questionResults[i] ??= false;
+      }
     }
 
+    final result = calculateQuestionGameResult(
+      config: _scoringConfig,
+      correctCount: _correctAnswers,
+      elapsedSeconds: _secondsElapsed,
+      autoEndedByIdle: autoEndedByIdle,
+    );
+
     setState(() {
+      _autoEndedByIdle = autoEndedByIdle;
+      _score = result.totalScore;
+      _stars = result.stars;
+      _secondsElapsed = result.clampedDurationSeconds;
+      _isGameOver = true;
+      _isAnswering = false;
       _isSavingScore = true;
     });
 
     // Đồng bộ điểm song song (Local Cache, Supabase, NKS SCRMAI API)
     final authState = ref.read(authProvider);
     final memberName = authState.username ?? 'Học sinh';
-    final levelStr = _selectedLevel == MultiplicationLevel.easy
-        ? '1'
-        : _selectedLevel == MultiplicationLevel.medium
-            ? '2'
-            : '3';
+    final levelStr = _levelCode;
 
     try {
       await GameScoreSyncService.instance.saveScoreParallel(
         gameCodeOrName: 'M02',
         level: levelStr,
         score: _score,
-        stars: stars,
+        stars: _stars,
+        durationSeconds: result.clampedDurationSeconds,
         memberName: memberName,
       );
     } catch (e) {
@@ -273,8 +322,9 @@ class _MultiplicationTableGameScreenState
     }
   }
 
-  void _showQuitConfirmation() {
-    showDialog(
+  void _showQuitConfirmation() async {
+    _isQuitDialogOpen = true;
+    final shouldQuit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -288,21 +338,14 @@ class _MultiplicationTableGameScreenState
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: Text(
               'Chơi tiếp',
               style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
             ),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Đóng dialog
-              setState(() {
-                _isPlaying = false;
-              });
-              _timer?.cancel();
-              TtsService.instance.stopAll();
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: Text(
               'Thoát ra',
@@ -312,6 +355,17 @@ class _MultiplicationTableGameScreenState
         ],
       ),
     );
+    _isQuitDialogOpen = false;
+    if (!mounted) return;
+    if (shouldQuit == true) {
+      setState(() {
+        _isPlaying = false;
+      });
+      _timer?.cancel();
+      TtsService.instance.stopAll();
+    } else {
+      _lastInteractionAt = DateTime.now();
+    }
   }
 
   @override
@@ -515,7 +569,6 @@ class _MultiplicationTableGameScreenState
                   tagText: 'Ứng Dụng Thực Tế',
                   title: 'Toán Đố Thực Tế',
                   subtitle: 'Tình huống đời sống (Mua kẹo, chia quà...)',
-                  emoji: '🏆',
                   primaryColor: const Color(0xFF7C3AED),
                   lightBgColor: const Color(0xFFF5F3FF),
                   borderColor: const Color(0xFFDDD6FE),
@@ -536,7 +589,6 @@ class _MultiplicationTableGameScreenState
                   tagText: 'Tư Duy & Điền Khuyết',
                   title: 'Cấp Độ Vừa',
                   subtitle: 'Điền khuyết ẩn số rèn tư duy toán học (? × 9 = 18)',
-                  emoji: '🧩',
                   primaryColor: const Color(0xFFD97706),
                   lightBgColor: const Color(0xFFFFF7ED),
                   borderColor: const Color(0xFFFED7AA),
@@ -557,7 +609,6 @@ class _MultiplicationTableGameScreenState
                   tagText: 'Bảng Nhân 2 - 9',
                   title: 'Cấp Độ Dễ',
                   subtitle: 'Phép nhân cơ bản rèn phản xạ nhanh (2 × 9 = ?)',
-                  emoji: '🌱',
                   primaryColor: const Color(0xFF059669),
                   lightBgColor: const Color(0xFFF0FDF4),
                   borderColor: const Color(0xFFA7F3D0),
@@ -667,7 +718,6 @@ class _MultiplicationTableGameScreenState
     required String tagText,
     required String title,
     required String subtitle,
-    required String emoji,
     required Color primaryColor,
     required Color lightBgColor,
     required Color borderColor,
@@ -792,8 +842,12 @@ class _MultiplicationTableGameScreenState
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 28),
+                        '0$tierNumber',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: primaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1482,23 +1536,19 @@ class _MultiplicationTableGameScreenState
   }
 
   Widget _buildSummaryScreen() {
-    int stars = 0;
-    if (_correctAnswers >= 9) {
-      stars = 3;
-    } else if (_correctAnswers >= 7) {
-      stars = 2;
-    } else if (_correctAnswers >= 4) {
-      stars = 1;
-    }
-
+    final stars = _stars;
     final elapsedStr = GameCountUpTimer.formatSeconds(_secondsElapsed);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1523,9 +1573,9 @@ class _MultiplicationTableGameScreenState
                   stars > 0 ? 'Tuyệt Vời! 🎉' : 'Lần Sau Cố Gắng Hơn Nhé!',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.baloo2(
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1534,10 +1584,30 @@ class _MultiplicationTableGameScreenState
                   'Bạn đã trả lời đúng $_correctAnswers/10 câu đố trong $elapsedStr.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.baloo2(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                    color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                   ),
                 ),
+                if (_autoEndedByIdle) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: const Text(
+                      'Lượt chơi tự động kết thúc sau 10 phút không thao tác.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
 
                 // Animated Star Rating
@@ -1569,20 +1639,20 @@ class _MultiplicationTableGameScreenState
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
+                          color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
                           children: [
                             Text(
                               'Thời gian',
-                              style: GoogleFonts.baloo2(fontSize: 10, color: AppColors.primary),
+                              style: GoogleFonts.baloo2(fontSize: 12, color: AppColors.primary),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               elapsedStr,
                               style: GoogleFonts.baloo2(
-                                fontSize: 16,
+                                fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primary,
                               ),
@@ -1596,20 +1666,20 @@ class _MultiplicationTableGameScreenState
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F8F5),
+                          color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
                           children: [
                             Text(
                               'Điểm cộng',
-                              style: GoogleFonts.baloo2(fontSize: 10, color: AppColors.success),
+                              style: GoogleFonts.baloo2(fontSize: 12, color: AppColors.success),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '+$_score',
                               style: GoogleFonts.baloo2(
-                                fontSize: 16,
+                                fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.success,
                               ),
@@ -1624,6 +1694,7 @@ class _MultiplicationTableGameScreenState
                 const SizedBox(height: 16),
 
                 MiniGameRankBanner(
+                emphasized: true,
                   gameName: 'multiplication_table',
                   gameTitle: 'Bảng Cửu Chương',
                   currentScore: _score,
@@ -1631,24 +1702,37 @@ class _MultiplicationTableGameScreenState
 
                 // Detailed results table
                 const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                 Text(
                   'Chi Tiết Kết Quả 📊',
                   style: GoogleFonts.baloo2(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                   ),
                 ),
                 const SizedBox(height: 12),
                 _buildResultsTable(),
-                const SizedBox(height: 28),
-
-                // End game action button
-                Center(
-                  child: SizedBox(
-                    width: 220,
-                    height: 48,
-                    child: ElevatedButton(
+                    ],
+                  ),
+                ),
+              ],
+            ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                  child: ElevatedButton(
                       onPressed: _isSavingScore
                           ? null
                           : () {
@@ -1658,7 +1742,8 @@ class _MultiplicationTableGameScreenState
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        padding: EdgeInsets.zero,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(24),
                         ),
@@ -1673,15 +1758,13 @@ class _MultiplicationTableGameScreenState
                               'Quay lại danh mục',
                               style: GoogleFonts.baloo2(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                                fontSize: 16,
                                 height: 1.2,
                               ),
                             ),
                     ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1695,7 +1778,7 @@ class _MultiplicationTableGameScreenState
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 5,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
