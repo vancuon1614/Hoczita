@@ -611,49 +611,37 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   }
 
   Widget _buildTopBar(bool isMultiplayer) {
-    return SizedBox(
-      height: 52,
-      child: Stack(
-        alignment: Alignment.center,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
         children: [
-          // 1. Tiêu đề căn chính giữa màn hình
-          Center(
+          IconButton(
+            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+            onPressed: _showQuitConfirmation,
+          ),
+          Expanded(
             child: Text(
               isMultiplayer ? 'Đấu Trường Sudoku' : 'Sudoku Trí Tuệ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.baloo2(
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
-
-          // 2. Nút quay lại góc trái
-          Positioned(
-            left: 4,
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-              onPressed: _showQuitConfirmation,
+          const SizedBox(width: 4),
+          const GameSoundToggleButton(padding: EdgeInsets.zero, size: 44),
+          if (!isMultiplayer)
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: AppColors.textPrimary, size: 24),
+              tooltip: 'Làm lại',
+              onPressed: _resetGame,
             ),
-          ),
-
-          // 3. Reset ván + Đồng hồ đếm thời gian (góc phải)
-          Positioned(
-            right: 8,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const GameSoundToggleButton(padding: EdgeInsets.zero, size: 34),
-                if (!isMultiplayer)
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded, color: AppColors.textPrimary, size: 24),
-                    tooltip: 'Làm lại',
-                    onPressed: _resetGame,
-                  ),
-                const SizedBox(width: 4),
-                GameCountUpTimer(elapsedSeconds: _secondsElapsed),
-              ],
-            ),
+          GameCountUpTimer(
+            elapsedSeconds: _secondsElapsed,
+            margin: const EdgeInsets.only(right: 6),
           ),
         ],
       ),
@@ -835,35 +823,42 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   /// 3. Thanh điều khiển: Undo, Erase, Notes, Hint
   Widget _buildControlBar() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildActionButton(
-            icon: Icons.undo_rounded,
-            label: 'Hoàn tác',
-            onTap: _undoStack.isNotEmpty ? _undo : null,
+          Expanded(
+            child: _buildActionButton(
+              icon: Icons.undo_rounded,
+              label: 'Hoàn tác',
+              onTap: _undoStack.isNotEmpty ? _undo : null,
+            ),
           ),
-          _buildActionButton(
-            icon: Icons.backspace_outlined,
-            label: 'Xóa',
-            onTap: _eraseSelected,
+          Expanded(
+            child: _buildActionButton(
+              icon: Icons.backspace_outlined,
+              label: 'Xóa',
+              onTap: _eraseSelected,
+            ),
           ),
-          _buildActionButton(
-            icon: Icons.edit_note_rounded,
-            label: 'Ghi chú',
-            isActive: _notesMode,
-            onTap: () {
-              setState(() {
-                _notesMode = !_notesMode;
-              });
-            },
+          Expanded(
+            child: _buildActionButton(
+              icon: Icons.edit_note_rounded,
+              label: 'Ghi chú',
+              isActive: _notesMode,
+              onTap: () {
+                setState(() {
+                  _notesMode = !_notesMode;
+                });
+              },
+            ),
           ),
-          _buildActionButton(
-            icon: Icons.lightbulb_outline_rounded,
-            label: 'Gợi ý',
-            badge: '$_hintsRemaining',
-            onTap: _hintsRemaining > 0 ? _useHint : null,
+          Expanded(
+            child: _buildActionButton(
+              icon: Icons.lightbulb_outline_rounded,
+              label: 'Gợi ý',
+              badge: '$_hintsRemaining',
+              onTap: _hintsRemaining > 0 ? _useHint : null,
+            ),
           ),
         ],
       ),
@@ -886,7 +881,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
+        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -923,6 +918,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.baloo2(
                 fontSize: 12.5,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
