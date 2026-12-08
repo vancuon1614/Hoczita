@@ -50,6 +50,15 @@ void main() {
       expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
       expect(find.byIcon(Icons.volume_off_rounded), findsNothing);
 
+      // Speaker tucked tightly to right edge of clue card, prompt balanced between top row and image
+      final cardRect = tester.getRect(find.byKey(const Key('picture-guess-clue-card')));
+      final speakerRect = tester.getRect(find.byKey(const Key('picture-guess-speaker-button')));
+      final promptRect = tester.getRect(find.byKey(const Key('picture-guess-prompt-text')));
+      final imageRect = tester.getRect(find.byKey(const Key('picture-guess-image')));
+      expect(cardRect.right - speakerRect.right, lessThanOrEqualTo(12));
+      expect((promptRect.top - speakerRect.bottom - (imageRect.top - promptRect.bottom)).abs(), lessThanOrEqualTo(2));
+      expect(promptRect.center.dx, closeTo(cardRect.center.dx, 4));
+
       // Hint toggles topic label
       await tester.tap(find.byKey(const Key('picture-guess-hint-button')));
       await tester.pump();
@@ -78,6 +87,23 @@ void main() {
       expect(find.text('What fruit is this?'), findsOneWidget);
       expect(find.text('VOCABULARY'), findsOneWidget);
       expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
+
+      // Finish Q2 -> opens Summary report; tap question 1 detail -> prompt must be above image
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.byKey(const Key('picture-guess-option-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('picture-guess-submit-button')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      final q1Cell = find.text('1').last;
+      await tester.ensureVisible(q1Cell);
+      await tester.tap(q1Cell);
+      await tester.pump(const Duration(milliseconds: 300));
+      final detailPromptRect = tester.getRect(find.byKey(const Key('report-detail-prompt')));
+      final detailImageRect = tester.getRect(find.byKey(const Key('picture-guess-image')));
+      expect(detailPromptRect.bottom, lessThan(detailImageRect.top));
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Replay (new round) -> speaker resets back to ON by default
       await tester.pumpWidget(

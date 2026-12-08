@@ -315,10 +315,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     final cleanGameCode = GameCodeRegistry.getCodeFromInternalName(widget.gameName);
     final cleanLevel = GameCodeRegistry.resolveLevel(widget.level);
 
-    final authState = ref.read(authProvider);
-    final memberName = authState.username ?? 'Học sinh';
-
     try {
+      final authState = ref.read(authProvider);
+      final memberName = authState.username ?? 'Học sinh';
       await GameScoreSyncService.instance.saveScoreParallel(
         gameCodeOrName: cleanGameCode,
         level: cleanLevel,
@@ -587,412 +586,477 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     const optionLetters = ['A', 'B', 'C', 'D'];
     final canSubmit = _canAnswer && !_hasAnswered && !_isTransitioning && _selectedChoiceIndex != null;
 
+    Widget buildContent(bool isCompactHeight) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          isCompactHeight ? 8 : 10,
+          16,
+          isCompactHeight ? 8 : 12,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Unified Cobalt Header (template.html — KHÔNG đặt nút loa trên header)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      IconButton.filledTonal(
+                        tooltip: 'Back',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white24,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: _showQuitConfirmation,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.gameTitle,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'EN',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF002D77),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildPictureGuessMetric(
+                        'Question',
+                        '${_currentQuestionIndex + 1} / ${widget.questions.length}',
+                      ),
+                      const SizedBox(width: 6),
+                      _buildPictureGuessMetric(
+                        'Time',
+                        GameCountUpTimer.formatSeconds(_elapsedSeconds),
+                      ),
+                      const SizedBox(width: 6),
+                      _buildPictureGuessMetric('Score', '$liveScore'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: isCompactHeight ? 8 : 12),
+
+            // 2. Main Picture Question Card (Word Scramble Expanded+LayoutBuilder+BoxFit.contain)
+            Expanded(
+              child: Container(
+                key: const Key('picture-guess-clue-card'),
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Hàng Tag (trái) + Nút loa sát góc phải
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              key: const Key('picture-guess-clue-tag'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                _showPictureGuessHint
+                                    ? 'TOPIC: $topicLabel'
+                                    : 'VOCABULARY',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.4,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          key: const Key('picture-guess-speaker-button'),
+                          tooltip: _roundAudioEnabled
+                              ? 'Mute audio for this round'
+                              : 'Audio muted (tap to unmute)',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: _roundAudioEnabled
+                                ? AppColors.primaryLight
+                                : const Color(0xFFFEE2E2),
+                            foregroundColor: _roundAudioEnabled
+                                ? AppColors.primary
+                                : const Color(0xFFDC2626),
+                            side: _roundAudioEnabled
+                                ? BorderSide.none
+                                : const BorderSide(
+                                    color: Color(0xFFFCA5A5),
+                                    width: 1.2,
+                                  ),
+                          ),
+                          onPressed: _togglePictureGuessAudio,
+                          icon: Icon(
+                            _roundAudioEnabled
+                                ? Icons.volume_up_rounded
+                                : Icons.volume_off_rounded,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Text câu hỏi căn giữa cân đối dọc giữa hàng Tag và khung ảnh
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 10, 10),
+                      child: Text(
+                        currentQuestion.prompt,
+                        key: const Key('picture-guess-prompt-text'),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          height: 1.25,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    // Khung ảnh tự co giãn vừa khít khoảng trống còn lại (BoxFit.contain giống Word Scramble)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _buildPictureGuessImage(
+                          asset,
+                          currentQuestion.correctAnswer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: isCompactHeight ? 8 : 12),
+
+            // 3. Soft Cobalt-Light 2x2 Answer Grid (template.html, ADR-07: không lộ đúng/sai)
+            Container(
+              key: const Key('picture-guess-options-grid'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'CHOOSE THE CORRECT WORD',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (int row = 0; row < 2; row++) ...[
+                    if (row > 0) const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (int col = 0; col < 2; col++) ...[
+                          if (col > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                final idx = row * 2 + col;
+                                if (idx >= currentQuestion.choices.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                final label = currentQuestion.choices[idx];
+                                final isSelected = _selectedChoiceIndex == idx;
+                                return InkWell(
+                                  key: Key('picture-guess-option-$idx'),
+                                  onTap: () => _selectPictureGuessChoice(idx),
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 140),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColors.background
+                                          : AppColors.surface,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.border,
+                                        width: isSelected ? 2.0 : 1.5,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 28,
+                                          height: 28,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : AppColors.primaryLight,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Text(
+                                            optionLetters[idx % optionLetters.length],
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            label,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 34),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            SizedBox(height: isCompactHeight ? 8 : 12),
+
+            // 4. Bottom 2-Action Dock: Hint + Submit (template.html)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('picture-guess-hint-button'),
+                    onPressed: _togglePictureGuessHint,
+                    icon: const Icon(Icons.lightbulb_rounded, size: 18),
+                    label: const Text(
+                      'Hint',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _showPictureGuessHint
+                          ? AppColors.primaryLight
+                          : AppColors.surface,
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    key: const Key('picture-guess-submit-button'),
+                    onPressed: canSubmit ? _submitPictureGuessAnswer : null,
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text(
+                      'Submit',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFF94A3B8),
+                      disabledForegroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 448),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Unified Cobalt Header (template.html — KHÔNG đặt nút loa trên header)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(22),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompactHeight = constraints.maxHeight < 580;
+                if (isCompactHeight) {
+                  return SingleChildScrollView(
+                    child: SizedBox(
+                      height: 580,
+                      child: buildContent(true),
                     ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            IconButton.filledTonal(
-                              tooltip: 'Back',
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.white24,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: _showQuitConfirmation,
-                              icon: const Icon(Icons.arrow_back_rounded),
-                            ),
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      widget.gameTitle,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primaryLight,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: const Text(
-                                      'EN',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF002D77),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 40),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            _buildPictureGuessMetric(
-                              'Question',
-                              '${_currentQuestionIndex + 1} / ${widget.questions.length}',
-                            ),
-                            const SizedBox(width: 6),
-                            _buildPictureGuessMetric(
-                              'Time',
-                              GameCountUpTimer.formatSeconds(_elapsedSeconds),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildPictureGuessMetric('Score', '$liveScore'),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        // 10-step compact progress bar (template.html)
-                        Row(
-                          key: const Key('picture-guess-progress-bar'),
-                          children: List.generate(widget.questions.length, (i) {
-                            final active = i <= _currentQuestionIndex;
-                            return Expanded(
-                              child: Container(
-                                height: 6,
-                                margin: const EdgeInsets.symmetric(horizontal: 2),
-                                decoration: BoxDecoration(
-                                  color: active ? AppColors.primaryLight : Colors.white24,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 2. Main Picture Question Card (template.html + 1 nút loa duy nhất)
-                  Expanded(
-                    flex: 5,
-                    child: Container(
-                      key: const Key('picture-guess-clue-card'),
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Container(
-                                  key: const Key('picture-guess-clue-tag'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    _showPictureGuessHint
-                                        ? 'TOPIC: $topicLabel'
-                                        : 'VOCABULARY',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.4,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              IconButton.filledTonal(
-                                key: const Key('picture-guess-speaker-button'),
-                                tooltip: _roundAudioEnabled
-                                    ? 'Mute audio for this round'
-                                    : 'Audio muted (tap to unmute)',
-                                style: IconButton.styleFrom(
-                                  backgroundColor: _roundAudioEnabled
-                                      ? AppColors.primaryLight
-                                      : const Color(0xFFFEE2E2),
-                                  foregroundColor: _roundAudioEnabled
-                                      ? AppColors.primary
-                                      : const Color(0xFFDC2626),
-                                  side: _roundAudioEnabled
-                                      ? BorderSide.none
-                                      : const BorderSide(
-                                          color: Color(0xFFFCA5A5),
-                                          width: 1.2,
-                                        ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                                onPressed: _togglePictureGuessAudio,
-                                icon: Icon(
-                                  _roundAudioEnabled
-                                      ? Icons.volume_up_rounded
-                                      : Icons.volume_off_rounded,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            currentQuestion.prompt,
-                            key: const Key('picture-guess-prompt-text'),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              height: 1.2,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Expanded(
-                            child: Center(
-                              child: LayoutBuilder(
-                                builder: (context, imgConstraints) {
-                                  final double maxSide = min(
-                                    imgConstraints.maxWidth - 16,
-                                    imgConstraints.maxHeight - 4,
-                                  ).clamp(108.0, 192.0);
-                                  if (asset.isEmpty) return const SizedBox.shrink();
-                                  return Container(
-                                    key: const Key('picture-guess-image'),
-                                    width: maxSide,
-                                    height: maxSide,
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.background,
-                                      borderRadius: BorderRadius.circular(22),
-                                      border: Border.all(
-                                        color: AppColors.border,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: _buildVisualAsset(
-                                      asset,
-                                      size: maxSide - 12,
-                                      borderRadius: 16.0,
-                                      fallbackEmoji: GameContent.getVocabEmoji(
-                                        currentQuestion.correctAnswer,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 3. Soft Cobalt-Light 2x2 Answer Grid (template.html, ADR-07: không lộ đúng/sai)
-                  Container(
-                    key: const Key('picture-guess-options-grid'),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'CHOOSE THE CORRECT WORD',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.7,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        for (int row = 0; row < 2; row++) ...[
-                          if (row > 0) const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              for (int col = 0; col < 2; col++) ...[
-                                if (col > 0) const SizedBox(width: 10),
-                                Expanded(
-                                  child: Builder(
-                                    builder: (context) {
-                                      final idx = row * 2 + col;
-                                      if (idx >= currentQuestion.choices.length) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      final label = currentQuestion.choices[idx];
-                                      final isSelected = _selectedChoiceIndex == idx;
-                                      return InkWell(
-                                        key: Key('picture-guess-option-$idx'),
-                                        onTap: () => _selectPictureGuessChoice(idx),
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 140),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isSelected
-                                                ? AppColors.background
-                                                : AppColors.surface,
-                                            borderRadius: BorderRadius.circular(16),
-                                            border: Border.all(
-                                              color: isSelected
-                                                  ? AppColors.primary
-                                                  : AppColors.border,
-                                              width: isSelected ? 2.0 : 1.5,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                width: 28,
-                                                height: 28,
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(
-                                                  color: isSelected
-                                                      ? AppColors.primary
-                                                      : AppColors.primaryLight,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Text(
-                                                  optionLetters[idx % optionLetters.length],
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: isSelected
-                                                        ? Colors.white
-                                                        : AppColors.primary,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: Text(
-                                                  label,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppColors.textPrimary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 4. Bottom 2-Action Dock: Hint + Submit (template.html)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const Key('picture-guess-hint-button'),
-                          onPressed: _togglePictureGuessHint,
-                          icon: const Icon(Icons.lightbulb_rounded, size: 18),
-                          label: const Text(
-                            'Hint',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: _showPictureGuessHint
-                                ? AppColors.primaryLight
-                                : AppColors.surface,
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(color: AppColors.border),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton.icon(
-                          key: const Key('picture-guess-submit-button'),
-                          onPressed: canSubmit ? _submitPictureGuessAnswer : null,
-                          icon: const Icon(Icons.check_rounded, size: 18),
-                          label: const Text(
-                            'Submit',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: const Color(0xFF94A3B8),
-                            disabledForegroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  );
+                }
+                return SizedBox(
+                  height: constraints.maxHeight,
+                  child: buildContent(false),
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPictureGuessImage(String asset, String correctAnswer) {
+    if (asset.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, imgConstraints) {
+        final maxH = imgConstraints.maxHeight.isFinite
+            ? imgConstraints.maxHeight
+            : 180.0;
+        final maxW = imgConstraints.maxWidth.isFinite
+            ? imgConstraints.maxWidth
+            : 280.0;
+        final emojiFallback = GameContent.getVocabEmoji(correctAnswer);
+        final fallback = Container(
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            emojiFallback,
+            style: TextStyle(fontSize: (min(maxW, maxH) * 0.48).clamp(36.0, 76.0)),
+          ),
+        );
+
+        Widget content;
+        if (asset.startsWith('http://') || asset.startsWith('https://')) {
+          content = CachedNetworkImage(
+            imageUrl: asset,
+            fit: BoxFit.contain,
+            fadeInDuration: const Duration(milliseconds: 150),
+            fadeOutDuration: const Duration(milliseconds: 150),
+            placeholder: (_, _) => fallback,
+            errorWidget: (_, _, _) => fallback,
+          );
+        } else if (asset.startsWith('assets/') || asset.startsWith('ImageFolder/')) {
+          content = Image.asset(
+            asset,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => fallback,
+          );
+        } else {
+          content = Center(
+            child: Text(
+              asset,
+              style: TextStyle(fontSize: (min(maxW, maxH) * 0.52).clamp(40.0, 84.0)),
+            ),
+          );
+        }
+
+        return SizedBox(
+          key: const Key('picture-guess-image'),
+          width: maxW,
+          height: maxH,
+          child: Semantics(
+            label: 'Picture clue',
+            image: true,
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: content,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1992,11 +2056,37 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                   ),
                   child: Column(
                     children: [
-                      if (question.visualAsset != null) ...[
-                        _buildVisualAsset(question.visualAsset!, height: 80.0, fontSize: 34),
+                      Text(
+                        question.prompt,
+                        key: const Key('report-detail-prompt'),
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.baloo2(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (question.visualAsset != null && question.visualAsset!.isNotEmpty) ...[
                         const SizedBox(height: 12),
+                        if (_isPictureGuess)
+                          SizedBox(
+                            height: 110,
+                            width: double.infinity,
+                            child: _buildPictureGuessImage(
+                              question.visualAsset!,
+                              question.correctAnswer,
+                            ),
+                          )
+                        else
+                          _buildVisualAsset(
+                            question.visualAsset!,
+                            height: 80.0,
+                            fontSize: 34,
+                            fallbackEmoji: GameContent.getVocabEmoji(question.correctAnswer),
+                          ),
                       ],
                       if (question.comparisonLeft != null && question.comparisonRight != null) ...[
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -2026,17 +2116,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
                       ],
-                      Text(
-                        question.prompt,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.baloo2(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
                     ],
                   ),
                 ),
