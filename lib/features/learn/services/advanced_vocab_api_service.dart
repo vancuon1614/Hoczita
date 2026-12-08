@@ -64,7 +64,27 @@ class AdvancedVocabApiService {
   static final AdvancedVocabApiService instance = AdvancedVocabApiService._internal();
   AdvancedVocabApiService._internal();
 
-  static const String _cacheKey = 'advanced_vocab_cache_v1';
+  static const String _cacheKey = 'advanced_vocab_cache_v2';
+
+  /// Suy luận cấp độ CEFR (A1..C1) khi kho từ vựng local chưa gắn nhãn `level`.
+  @visibleForTesting
+  static String inferCefrLevel(String word, String category) {
+    final clean = word.trim().toLowerCase();
+    final cat = category.trim().toLowerCase();
+    final len = clean.replaceAll(RegExp(r'[^a-z]'), '').length;
+    if (cat == 'space' || cat == 'science' || cat == 'technology') {
+      return len >= 9 ? 'C1' : 'B2';
+    }
+    if (cat == 'jobs' || cat == 'nature' || cat == 'transportation') {
+      if (len >= 9) return 'B2';
+      return len >= 7 ? 'B1' : 'A2';
+    }
+    if (len >= 10) return 'C1';
+    if (len >= 8) return 'B2';
+    if (len >= 6) return 'B1';
+    if (len >= 5) return 'A2';
+    return 'A1';
+  }
 
   List<AdvancedVocabItem> _cachedItems = [];
   bool _isLoading = false;
@@ -112,6 +132,10 @@ class AdvancedVocabApiService {
           final String example = (item['example'] ?? '').toString().trim();
           final String category = (item['category'] ?? '').toString().trim();
 
+          final String rawLevel = (item['level'] ?? '').toString().trim().toUpperCase();
+          final String level =
+              rawLevel.isNotEmpty ? rawLevel : inferCefrLevel(word, category);
+
           return AdvancedVocabItem(
             id: idx + 1,
             word: word.isNotEmpty ? word : 'Word',
@@ -120,7 +144,7 @@ class AdvancedVocabApiService {
             example: example,
             description: 'Topic: $category',
             viDescription: 'Chủ đề: $category',
-            level: 'A1',
+            level: level,
           );
         }).where((item) => item.word.isNotEmpty).toList();
 

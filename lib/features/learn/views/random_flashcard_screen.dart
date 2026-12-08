@@ -22,6 +22,32 @@ class RandomFlashcardScreen extends StatefulWidget {
     this.topicTitle,
   });
 
+  /// Rút `count` thẻ từ `pool` theo kiểu xáo bộ bài không lặp trong cùng 1 vòng.
+  @visibleForTesting
+  static void drawNextCards({
+    required List<VocabItem> pool,
+    required List<VocabItem> deckQueue,
+    required List<VocabItem> destination,
+    required int count,
+    required Random random,
+  }) {
+    if (pool.isEmpty) return;
+    for (int i = 0; i < count; i++) {
+      if (deckQueue.isEmpty) {
+        deckQueue
+          ..addAll(pool)
+          ..shuffle(random);
+        if (deckQueue.length > 1 &&
+            destination.isNotEmpty &&
+            deckQueue.first.en == destination.last.en) {
+          final swap = deckQueue.removeAt(0);
+          deckQueue.add(swap);
+        }
+      }
+      destination.add(deckQueue.removeAt(0));
+    }
+  }
+
   @override
   State<RandomFlashcardScreen> createState() => _RandomFlashcardScreenState();
 }
@@ -32,6 +58,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
   final Random _random = Random();
 
   final List<VocabItem> _cards = [];
+  final List<VocabItem> _deckQueue = [];
   late List<VocabItem> _filteredPool;
 
   @override
@@ -58,7 +85,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
       _filteredPool = List.from(GameContent.allVocab);
     }
 
-    _generateMoreCards(10);
+    _generateMoreCards(10, precache: false);
     _recordCurrentWord();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -74,12 +101,16 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
     }
   }
 
-  void _generateMoreCards(int count) {
+  void _generateMoreCards(int count, {bool precache = true}) {
     final startIdx = _cards.length;
-    for (int i = 0; i < count; i++) {
-      _cards.add(_filteredPool[_random.nextInt(_filteredPool.length)]);
-    }
-    if (mounted && startIdx < _cards.length) {
+    RandomFlashcardScreen.drawNextCards(
+      pool: _filteredPool,
+      deckQueue: _deckQueue,
+      destination: _cards,
+      count: count,
+      random: _random,
+    );
+    if (precache && mounted && startIdx < _cards.length) {
       for (int i = startIdx; i < _cards.length; i++) {
         final url = GameContent.getSupabaseImageUrl(_cards[i]);
         precacheImage(CachedNetworkImageProvider(url), context);
@@ -240,7 +271,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
                     _currentIndex = index;
                     // Sinh thêm thẻ liên tục khi gần tới cuối
                     if (_currentIndex >= _cards.length - 3) {
-                      _generateMoreCards(10);
+                      _generateMoreCards(10, precache: false);
                     }
                   });
                   _recordCurrentWord();

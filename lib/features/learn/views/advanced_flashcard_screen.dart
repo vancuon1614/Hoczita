@@ -63,7 +63,6 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
           _isLoading = false;
         });
         _recordCurrentWord();
-        _speakCurrentWord();
       }
     } catch (e) {
       if (mounted) {
@@ -81,10 +80,10 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
     } else {
       _filteredWords = _allWords.where((w) => w.level == _selectedLevel).toList();
     }
-    if (_filteredWords.isEmpty) {
-      _filteredWords = List.from(_allWords);
-    }
     _currentIndex = 0;
+    if (_pageController.hasClients && _filteredWords.isNotEmpty) {
+      _pageController.jumpToPage(0);
+    }
     _speakCurrentWord();
   }
 
@@ -139,7 +138,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
               ),
             ),
             Text(
-              'Flashcard Nâng Cao (API Chuẩn)',
+              'Flashcard Nâng Cao (IPA & Ví dụ)',
               style: GoogleFonts.baloo2(
                 color: const Color(0xFF0284C7),
                 fontWeight: FontWeight.bold,
@@ -262,7 +261,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Text(
-                                'Từ ${_currentIndex + 1} / ${_filteredWords.length}',
+                                'Từ ${_filteredWords.isEmpty ? 0 : _currentIndex + 1} / ${_filteredWords.length}',
                                 style: GoogleFonts.baloo2(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
@@ -290,7 +289,43 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
 
                       // Card Carousel
                       Expanded(
-                        child: PageView.builder(
+                        child: _filteredWords.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.filter_list_off_rounded,
+                                        size: 48,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Chưa có từ vựng ở cấp độ $_selectedLevel',
+                                        style: GoogleFonts.baloo2(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF475569),
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedLevel = 'ALL';
+                                            _applyLevelFilter();
+                                          });
+                                        },
+                                        child: const Text('Xem tất cả cấp độ'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : PageView.builder(
                           controller: _pageController,
                           onPageChanged: (index) {
                             setState(() {
@@ -471,13 +506,13 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.flip_camera_android_rounded, size: 16, color: Color(0xFF94A3B8)),
+                const Icon(Icons.flip_camera_android_rounded, size: 16, color: Color(0xFF64748B)),
                 const SizedBox(width: 6),
                 Text(
                   'Lật mặt sau để xem nghĩa tiếng Việt & ví dụ',
                   style: GoogleFonts.baloo2(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: const Color(0xFF64748B),
                   ),
                 ),
               ],
