@@ -65,6 +65,11 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   dynamic _gameActiveNotifier;
 
   bool get _isPictureGuess => widget.gameName == 'picture_guess';
+  bool get _isFlashcardSpeed => widget.gameName == 'flashcard_speed';
+  bool get _isMathTemplateGame =>
+      widget.gameName == 'counting' || widget.gameName == 'math_ops';
+  bool get _usesUnifiedTemplate =>
+      _isPictureGuess || _isFlashcardSpeed || _isMathTemplateGame;
 
   QuestionGameScoringConfig get _scoringConfig =>
       QuestionGameScoringConfig.forGame(widget.gameName, level: widget.level);
@@ -185,7 +190,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   }
 
   void _speakCurrentQuestion() {
-    if (_isPictureGuess && !_roundAudioEnabled) return;
+    if ((_usesUnifiedTemplate || widget.gameName == 'comparison') && !_roundAudioEnabled) return;
     if (!TtsService.instance.isEnabled) return;
     if (_currentQuestionIndex < 0 || _currentQuestionIndex >= widget.questions.length) return;
     final currentQuestion = widget.questions[_currentQuestionIndex];
@@ -366,8 +371,8 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       );
     }
 
-    // Template Picture Guess (template.html + 1 nút loa duy nhất + count-up timer ADR-08)
-    if (_isPictureGuess) {
+    // Template thống nhất cho Picture Guess, Đếm Số Nhanh (counting) và Tính Nhanh (math_ops)
+    if (_usesUnifiedTemplate) {
       return _buildPictureGuessLayout(currentQuestion);
     }
 
@@ -380,7 +385,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
         title: Text(
           widget.gameTitle,
           style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             color: const Color(0xFF00375A),
             fontSize: 20,
           ),
@@ -581,7 +586,19 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
   Widget _buildPictureGuessLayout(GameQuestion currentQuestion) {
     final asset = currentQuestion.visualAsset ?? '';
-    final topicLabel = _resolvePictureGuessTopic(currentQuestion.correctAnswer);
+    final isMath = _isMathTemplateGame;
+    final quotedWord = _isFlashcardSpeed
+        ? RegExp(r'"([^"]+)"').firstMatch(currentQuestion.prompt)?.group(1)
+        : null;
+    final vocabKey = quotedWord ?? currentQuestion.correctAnswer;
+    final topicLabel = isMath
+        ? (widget.gameName == 'counting'
+            ? 'Đếm từng hình từ trái sang phải'
+            : 'Tính hàng đơn vị trước, hàng chục sau')
+        : _resolvePictureGuessTopic(vocabKey);
+    final defaultTag = isMath
+        ? (widget.gameName == 'counting' ? 'ĐẾM SỐ' : 'TÍNH NHANH')
+        : (_isFlashcardSpeed ? 'FLASHCARD' : 'VOCABULARY');
     final liveScore = _correctAnswersCount * _scoringConfig.pointsPerCorrect;
     const optionLetters = ['A', 'B', 'C', 'D'];
     final canSubmit = _canAnswer && !_hasAnswered && !_isTransitioning && _selectedChoiceIndex != null;
@@ -626,9 +643,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                               child: Text(
                                 widget.gameTitle,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: GoogleFonts.baloo2(
                                   color: Colors.white,
-                                  fontSize: 17,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -643,9 +660,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                                 color: AppColors.primaryLight,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Text(
-                                'EN',
-                                style: TextStyle(
+                              child: Text(
+                                isMath ? 'TOÁN' : 'EN',
+                                style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFF002D77),
@@ -662,16 +679,19 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                   Row(
                     children: [
                       _buildPictureGuessMetric(
-                        'Question',
+                        isMath ? 'Câu' : 'Question',
                         '${_currentQuestionIndex + 1} / ${widget.questions.length}',
                       ),
                       const SizedBox(width: 6),
                       _buildPictureGuessMetric(
-                        'Time',
+                        isMath ? 'Thời gian' : 'Time',
                         GameCountUpTimer.formatSeconds(_elapsedSeconds),
                       ),
                       const SizedBox(width: 6),
-                      _buildPictureGuessMetric('Score', '$liveScore'),
+                      _buildPictureGuessMetric(
+                        isMath ? 'Điểm' : 'Score',
+                        '$liveScore',
+                      ),
                     ],
                   ),
                 ],
@@ -711,8 +731,10 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                               ),
                               child: Text(
                                 _showPictureGuessHint
-                                    ? 'TOPIC: $topicLabel'
-                                    : 'VOCABULARY',
+                                    ? (isMath
+                                        ? 'GỢI Ý: $topicLabel'
+                                        : 'TOPIC: $topicLabel')
+                                    : defaultTag,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 11,
@@ -777,14 +799,13 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                         ),
                       ),
                     ),
-                    // Khung ảnh tự co giãn vừa khít khoảng trống còn lại (BoxFit.contain giống Word Scramble)
+                    // Khung trung tâm: Picture Guess & Flashcard Speed dùng ảnh chủ đề, game Toán dùng visual Toán thuần
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: _buildPictureGuessImage(
-                          asset,
-                          currentQuestion.correctAnswer,
-                        ),
+                        child: isMath
+                            ? _buildMathTemplateVisual(asset)
+                            : _buildPictureGuessImage(asset, vocabKey),
                       ),
                     ),
                   ],
@@ -804,10 +825,14 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'CHOOSE THE CORRECT WORD',
+                  Text(
+                    isMath
+                        ? 'CHỌN ĐÁP ÁN ĐÚNG'
+                        : (_isFlashcardSpeed
+                            ? 'CHOOSE THE CORRECT MEANING'
+                            : 'CHOOSE THE CORRECT WORD'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.7,
@@ -914,9 +939,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     key: const Key('picture-guess-hint-button'),
                     onPressed: _togglePictureGuessHint,
                     icon: const Icon(Icons.lightbulb_rounded, size: 18),
-                    label: const Text(
-                      'Hint',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    label: Text(
+                      isMath ? 'Gợi ý' : 'Hint',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: _showPictureGuessHint
@@ -938,9 +963,9 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                     key: const Key('picture-guess-submit-button'),
                     onPressed: canSubmit ? _submitPictureGuessAnswer : null,
                     icon: const Icon(Icons.check_rounded, size: 18),
-                    label: const Text(
-                      'Submit',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    label: Text(
+                      isMath ? 'Trả lời' : 'Submit',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -987,6 +1012,48 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMathTemplateVisual(String asset) {
+    final isCounting = widget.gameName == 'counting';
+    final items = asset.characters.where((c) => c.trim().isNotEmpty).toList();
+    return Container(
+      key: const Key('math-template-visual'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: isCounting
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  runAlignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: items
+                      .map((e) => Text(e, style: const TextStyle(fontSize: 44)))
+                      .toList(),
+                ),
+              )
+            : Text(
+                asset,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.baloo2(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primary,
+                  letterSpacing: 1.2,
+                ),
+              ),
       ),
     );
   }
@@ -2228,15 +2295,11 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     required Color timerBg,
     required Color timerBorder,
   }) {
-    final leftItems = question.comparisonLeft != null
-        ? question.comparisonLeft!.characters.toList()
-        : <String>[];
-    final rightItems = question.comparisonRight != null
-        ? question.comparisonRight!.characters.toList()
-        : <String>[];
 
-    final int leftCount = leftItems.length;
-    final int rightCount = rightItems.length;
+    final leftItems = question.leftValues.map((v) => '${question.visualAsset} $v').toList();
+    final rightItems = question.rightValues.map((v) => '${question.visualAsset} $v').toList();
+    final leftCount = question.leftValues.fold(0, (a, b) => a + b);
+    final rightCount = question.rightValues.fold(0, (a, b) => a + b);
 
     final isSelectedLeft = _selectedChoiceIndex == 0;
     final isSelectedRight = _selectedChoiceIndex == 1;
@@ -2281,7 +2344,6 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     }
 
     // Thông điệp footer
-    String footerIcon = '👉';
     String footerText = 'Chạm vào đĩa cân bạn chọn';
     Color footerBg = Colors.white;
     Color footerBorder = const Color(0xFFBAE6FD);
@@ -2305,13 +2367,11 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       final formattedReasoning = '${reasoning[0].toUpperCase()}${reasoning.substring(1)}';
 
       if (userWon) {
-        footerIcon = '🎉';
         footerText = 'Chính xác! $formattedReasoning 🎉';
         footerBg = const Color(0xFFECFDF5);
         footerBorder = const Color(0xFF6EE7B7);
         footerTextColor = const Color(0xFF065F46);
       } else {
-        footerIcon = '💡';
         footerText = formattedReasoning;
         footerBg = const Color(0xFFFFF1F2);
         footerBorder = const Color(0xFFFECDD3);
@@ -2319,160 +2379,163 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       }
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          widget.gameTitle,
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            color: const Color(0xFF0C4A6E),
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => _showQuitConfirmation(),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GameSoundToggleButton(
-              padding: EdgeInsets.zero,
-              onToggled: (enabled) {
-                if (enabled) {
-                  _speakCurrentQuestion();
-                } else {
-                  TtsService.instance.stopAll();
-                }
-              },
-            ),
-          ),
-        ],
+
+    Widget metric(String label, String value) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(color: const Color(0xFFE8F0FE), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF002D77))),
+          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002D77))),
+        ]),
       ),
+    );
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F9FC),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Header progress badge & Timer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isNearEnd ? const Color(0xFFFFFBEB) : const Color(0xFFE0F2FE),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isNearEnd ? const Color(0xFFFDE68A) : const Color(0xFFBAE6FD),
-                      ),
-                    ),
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF0047AB), Color(0xFF1E60D0)]),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(children: [
+                Row(children: [
+                  IconButton(
+                    onPressed: _showQuitConfirmation,
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.15)),
+                  ),
+                  Expanded(
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isNearEnd) ...[
-                          const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 15),
-                          const SizedBox(width: 5),
-                        ],
-                        Text(
-                          isNearEnd
-                              ? 'Câu ${_currentQuestionIndex + 1}/${widget.questions.length} • Về đích'
-                              : 'Câu ${_currentQuestionIndex + 1}/${widget.questions.length}',
-                          style: GoogleFonts.baloo2(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: isNearEnd ? const Color(0xFFB45309) : const Color(0xFF0369A1),
+                        Flexible(
+                          child: Text(
+                            widget.gameTitle,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.baloo2(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'TOÁN',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF002D77),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  GameCountUpTimer(
-                    elapsedSeconds: remainingSeconds,
-                    margin: EdgeInsets.zero,
-                    bgColor: timerBg,
-                    borderColor: timerBorder,
-                    textColor: timerColor,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // 2. Thẻ Bé Ong Trợ Lý & Thanh Tiến Trình
-              _buildMascotCard(remaining),
-              const SizedBox(height: 8),
-
-              // 3. Capsule Card Câu hỏi (Phong cách pop-up trợ lý có nút audio tròn 3D)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  const SizedBox(width: 40),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  metric('Câu', '${_currentQuestionIndex + 1} / ${widget.questions.length}'),
+                  const SizedBox(width: 4),
+                  metric('Thời gian', GameCountUpTimer.formatSeconds(_elapsedSeconds)),
+                  const SizedBox(width: 4),
+                  metric('Điểm', '${_correctAnswersCount * _scoringConfig.pointsPerCorrect}'),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              fit: FlexFit.loose,
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: (MediaQuery.sizeOf(context).width * 1.43).clamp(500.0, 680.0),
+                ),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Colors.white, Color(0xFFF0F9FF)],
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFDDE2EB)),
+                ),
+                child: Column(children: [
+                  SizedBox(
+                    height: 80,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Transform.translate(
+                            offset: const Offset(0, 14),
+                            child: Center(child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 28),
+                              child: Text(question.prompt, textAlign: TextAlign.center,
+                                style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.w800, color: const Color(0xFF002D77))),
+                            )),
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: IconButton.filledTonal(
+                            key: const Key('comparison-speaker-button'),
+                            tooltip: _roundAudioEnabled
+                                ? 'Tắt giọng đọc lượt này'
+                                : 'Đang tắt giọng đọc (chạm để bật lại)',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 36,
+                              height: 36,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: _roundAudioEnabled
+                                  ? AppColors.primaryLight
+                                  : const Color(0xFFFEE2E2),
+                              foregroundColor: _roundAudioEnabled
+                                  ? AppColors.primary
+                                  : const Color(0xFFDC2626),
+                              side: _roundAudioEnabled
+                                  ? BorderSide.none
+                                  : const BorderSide(
+                                      color: Color(0xFFFCA5A5),
+                                      width: 1.2,
+                                    ),
+                            ),
+                            onPressed: _togglePictureGuessAudio,
+                            icon: Icon(
+                              _roundAudioEnabled
+                                  ? Icons.volume_up_rounded
+                                  : Icons.volume_off_rounded,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFBAE6FD), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 30, height: 30),
-                    Expanded(
-                      child: Text(
-                        question.prompt,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.baloo2(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0369A1),
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2FE),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFBAE6FD)),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        '?',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF0284C7),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-
               // 4. KHU VỰC CÁN CÂN THĂNG BẰNG CƠ HỌC (Comparison Playground)
               Expanded(
-                child: Center(
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     child: SizedBox(
                       width: double.infinity,
-                      height: 340,
+                      height: 420,
                       child: Stack(
                         clipBehavior: Clip.none,
                         alignment: Alignment.center,
@@ -2509,7 +2572,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                                 // Thân trụ đứng màu đồng
                                 Container(
                                   width: 12,
-                                  height: 120,
+                                  height: 220,
                                   decoration: BoxDecoration(
                                     gradient: const LinearGradient(
                                       colors: [Color(0xFFB45309), Color(0xFFFBBF24), Color(0xFF92400E)],
@@ -2716,49 +2779,26 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                   ),
                 ),
               ),
-
-              const SizedBox(height: 6),
-
-              // 5. Chỉ dẫn chạm thân thiện & Thông điệp kết quả
-              Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: footerBg,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: footerBorder, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(footerIcon, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          footerText,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.baloo2(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: footerTextColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(
+                  color: footerBg,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: footerBorder),
+                ),
+                child: Text(
+                  footerText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: footerTextColor),
                 ),
               ),
-              const SizedBox(height: 4),
-            ],
-          ),
+            ),
+          ]),
         ),
       ),
     );
@@ -2868,39 +2908,37 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                 ),
                 const SizedBox(height: 8),
 
-                // Lưới các ô vật phẩm (Lion-cell style nền trắng viền mềm)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 110, maxHeight: 150),
-                  child: Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: items.map((char) {
-                        return Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFED7AA).withValues(alpha: 0.6), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
+
+                SizedBox(
+                  height: 220,
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    const cardHeight = 34.0;
+                    const step = cardHeight * 0.75;
+                    final groupHeight = cardHeight + (items.length - 1) * step;
+                    return Stack(
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          Positioned(
+                            top: (220 - groupHeight) / 2 + i * step,
+                            left: constraints.maxWidth * (items.length == 1 ? 0.09 : 0.03 + i * 0.04),
+                            width: constraints.maxWidth * 0.82,
+                            height: cardHeight,
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE8F0FE),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFF93B5E6), width: 2),
                               ),
-                            ],
+                              child: Text(items[i], style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold,
+                                color: Color(0xFF002D77),
+                              )),
+                            ),
                           ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            char,
-                            style: const TextStyle(fontSize: 23),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
+                      ],
+                    );
+                  }),
                 ),
 
                 const SizedBox(height: 8),
@@ -2918,7 +2956,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                         border: Border.all(color: borderColor),
                       ),
                       child: Text(
-                        '${items.length}',
+                        '${items.fold(0, (total, item) => total + int.parse(item.split(' ').last))}',
                         style: GoogleFonts.baloo2(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
