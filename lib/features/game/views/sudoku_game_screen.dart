@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/services/supabase_service.dart';
+import '../../../core/constants/game_code_registry.dart';
+import '../../../core/services/game_score_sync_service.dart';
 import '../../../core/providers/chat_context_provider.dart';
+import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/widgets/mini_game_timer.dart';
 import '../../../core/providers/game_interaction_provider.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../utils/sudoku_generator.dart';
 import '../services/sudoku_multiplayer_service.dart';
 import 'common/mini_game_rank_banner.dart';
@@ -356,14 +359,18 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     if (_mistakesCount > 3 || _secondsElapsed > 300) stars = 2;
     if (_mistakesCount > 6 || _secondsElapsed > 600) stars = 1;
 
-    int finalScore = _calculateScore();
+    final finalScore = _calculateScore();
 
     try {
-      await SupabaseService.instance.saveScore(
-        gameName: 'sudoku_${_difficulty.name}',
-        stars: stars,
+      final authState = ref.read(authProvider);
+      final memberName = authState.username ?? 'Học sinh';
+      await GameScoreSyncService.instance.saveScoreParallel(
+        gameCodeOrName: GameCodeRegistry.mathSudoku,
+        level: GameCodeRegistry.resolveLevel(_difficulty.name),
         score: finalScore,
+        stars: stars,
         durationSeconds: _secondsElapsed,
+        memberName: memberName,
       );
     } catch (e) {
       debugPrint('Error saving sudoku score: $e');
@@ -377,16 +384,23 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
       builder: (context) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: const Color(0xFFF4F9FC),
           contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const CircleAvatar(
+                radius: 48,
+                backgroundColor: Color(0xFFFFE9AD),
+                child: Icon(Icons.emoji_events_rounded, size: 48, color: Color(0xFFB77900)),
+              ),
+              const SizedBox(height: 20),
               Text(
                 isWinner ? '🎉 XUẤT SẮC!' : '💪 TIẾC QUÁ!',
                 style: GoogleFonts.baloo2(
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: isWinner ? AppColors.success : AppColors.accent,
+                  color: isWinner ? const Color(0xFF065F46) : const Color(0xFF9A3412),
                 ),
               ),
               const SizedBox(height: 12),
@@ -396,8 +410,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                     : 'Đối thủ đã về đích trước! Đừng nản lòng, hãy thử lại nhé!',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 16,
-                  color: AppColors.textSecondary,
+                  fontSize: 18,
+                  color: const Color(0xFF334155),
                 ),
               ),
               const SizedBox(height: 20),
@@ -411,6 +425,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
               ),
               const SizedBox(height: 16),
               MiniGameRankBanner(
+                emphasized: true,
                 gameName: 'sudoku_${_difficulty.name}',
                 gameTitle: 'Sudoku ${_difficulty.label}',
                 currentScore: _calculateScore(),
@@ -459,9 +474,9 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   Widget _buildStatPill(String title, String val) {
     return Column(
       children: [
-        Text(title, style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.textSecondary)),
+        Text(title, style: GoogleFonts.baloo2(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF334155))),
         const SizedBox(height: 2),
-        Text(val, style: GoogleFonts.baloo2(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        Text(val, style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B))),
       ],
     );
   }
@@ -628,6 +643,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const GameSoundToggleButton(padding: EdgeInsets.zero, size: 34),
                 if (!isMultiplayer)
                   IconButton(
                     icon: const Icon(Icons.refresh_rounded, color: AppColors.textPrimary, size: 24),

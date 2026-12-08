@@ -2,7 +2,54 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/xp_service.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../learn/models/custom_flashcard.dart';
+
+Widget _ocrResultDialog(BuildContext context, String description) {
+  return AlertDialog(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    backgroundColor: AppColors.background,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircleAvatar(
+          radius: 48,
+          backgroundColor: Color(0xFFFFE9AD),
+          child: Icon(Icons.emoji_events_rounded, size: 48, color: Color(0xFFB77900)),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Tuyệt vời!',
+          style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 8),
+        Text(description, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Color(0xFF334155))),
+        const SizedBox(height: 24),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xFFB7EBDD), borderRadius: BorderRadius.circular(20)),
+          child: const Column(children: [
+            Text('XP nhận được', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+            Text('+20 XP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          ),
+          child: const Text('Quay lại menu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
 
 class CustomOcrGameHubScreen extends StatelessWidget {
   final String documentTitle;
@@ -17,11 +64,21 @@ class CustomOcrGameHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Game từ: $documentTitle'),
-        backgroundColor: const Color(0xFF0047AB),
+        title: Text(
+          'Ôn tập: $documentTitle',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: GameSoundToggleButton(padding: EdgeInsets.zero),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -29,22 +86,22 @@ class CustomOcrGameHubScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               'Bộ từ gồm ${cards.length} từ vựng từ tài liệu "$documentTitle". Chọn 1 trò chơi để ôn luyện và nhận +20 XP!',
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF0047AB),
+                color: AppColors.primary,
               ),
             ),
           ),
           const SizedBox(height: 16),
           _GameOptionCard(
             icon: Icons.flash_on_rounded,
-            color: const Color(0xFF2563EB),
-            title: '1. Flashcard Speed Run',
+            color: AppColors.primary,
+            title: '1. Ôn thẻ nhanh (Flashcard)',
             subtitle: 'Lật thẻ nhanh, nghe phát âm và ghi nhớ nghĩa',
             onTap: () => Navigator.push(
               context,
@@ -56,8 +113,8 @@ class CustomOcrGameHubScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _GameOptionCard(
             icon: Icons.grid_view_rounded,
-            color: const Color(0xFF7C3AED),
-            title: '2. Memory Match',
+            color: AppColors.secondary,
+            title: '2. Ghép cặp từ vựng',
             subtitle: 'Ghép cặp từ tiếng Anh với nghĩa tiếng Việt tương ứng',
             onTap: () => Navigator.push(
               context,
@@ -69,8 +126,8 @@ class CustomOcrGameHubScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _GameOptionCard(
             icon: Icons.abc_rounded,
-            color: const Color(0xFFD97706),
-            title: '3. Word Scramble',
+            color: AppColors.info,
+            title: '3. Sắp xếp chữ cái',
             subtitle: 'Sắp xếp các chữ cái bị xáo trộn thành từ đúng',
             onTap: () => Navigator.push(
               context,
@@ -150,16 +207,7 @@ class _OcrFlashcardSpeedRunScreenState
       if (!mounted) return;
       await showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Hoàn thành! 🎉'),
-          content: const Text('Bạn đã ôn xong toàn bộ bộ thẻ và nhận +20 XP!'),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Tuyệt vời'),
-            ),
-          ],
-        ),
+        builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã ôn xong toàn bộ thẻ Flashcard.'),
       );
       if (mounted) Navigator.pop(context);
     }
@@ -169,10 +217,21 @@ class _OcrFlashcardSpeedRunScreenState
   Widget build(BuildContext context) {
     final card = widget.cards[_index];
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Flashcard (${_index + 1}/${widget.cards.length})'),
-        backgroundColor: const Color(0xFF2563EB),
+        title: Text(
+          'Ôn thẻ (${_index + 1}/${widget.cards.length})',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: GameSoundToggleButton(padding: EdgeInsets.zero),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
@@ -188,7 +247,7 @@ class _OcrFlashcardSpeedRunScreenState
                 ),
                 child: Container(
                   width: double.infinity,
-                  height: 260,
+                  constraints: const BoxConstraints(minHeight: 260),
                   padding: const EdgeInsets.all(24),
                   alignment: Alignment.center,
                   child: Column(
@@ -201,14 +260,45 @@ class _OcrFlashcardSpeedRunScreenState
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
                           color: _showMeaning
-                              ? const Color(0xFF0047AB)
-                              : const Color(0xFF1E293B),
+                              ? AppColors.primary
+                              : AppColors.textPrimary,
                         ),
                       ),
+                      if (_showMeaning && card.note.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Ghi chú: ${card.note}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_showMeaning && card.example.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Ví dụ: ${card.example}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontStyle: FontStyle.italic,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Text(
                         _showMeaning ? 'Nhấn để xem từ' : 'Nhấn để xem nghĩa',
-                        style: TextStyle(color: Colors.grey.shade500),
+                        style: const TextStyle(color: AppColors.textSecondary),
                       ),
                     ],
                   ),
@@ -227,6 +317,10 @@ class _OcrFlashcardSpeedRunScreenState
                 const SizedBox(width: 16),
                 ElevatedButton.icon(
                   onPressed: _next,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
                   icon: const Icon(Icons.arrow_forward_rounded),
                   label: Text(_index + 1 < widget.cards.length
                       ? 'Thẻ tiếp'
@@ -272,16 +366,7 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
         if (!mounted) return;
         await showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Xuất sắc! 🎉'),
-            content: const Text('Bạn đã ghép đúng tất cả cặp từ và nhận +20 XP!'),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Xong'),
-              ),
-            ],
-          ),
+          builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã ghép đúng tất cả các cặp từ và nghĩa.'),
         );
         if (mounted) Navigator.pop(context);
       }
@@ -300,10 +385,21 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
   Widget build(BuildContext context) {
     final meanings = List<CustomFlashcard>.from(_roundCards)..shuffle(Random(42));
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Memory Match (${_matchedWords.length}/${_roundCards.length})'),
-        backgroundColor: const Color(0xFF7C3AED),
+        title: Text(
+          'Ghép cặp (${_matchedWords.length}/${_roundCards.length})',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: GameSoundToggleButton(padding: EdgeInsets.zero),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -322,10 +418,10 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
                           : () => setState(() => _selectedWord = c.word),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: selected
-                            ? const Color(0xFF7C3AED)
+                            ? AppColors.primary
                             : Colors.white,
                         foregroundColor:
-                            selected ? Colors.white : Colors.black87,
+                            selected ? Colors.white : AppColors.textPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
                       child: Text(c.word,
@@ -379,6 +475,12 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
     _prepareWord();
   }
 
+  @override
+  void dispose() {
+    _answerCtrl.dispose();
+    super.dispose();
+  }
+
   void _prepareWord() {
     final chars = widget.cards[_index].word.split('')..shuffle();
     _scrambled = chars.join(' ');
@@ -399,16 +501,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
         if (!mounted) return;
         await showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Hoàn thành! 🎉'),
-            content: const Text('Bạn đã giải hết các từ xáo trộn và nhận +20 XP!'),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Xong'),
-              ),
-            ],
-          ),
+          builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã sắp xếp đúng toàn bộ từ vựng.'),
         );
         if (mounted) Navigator.pop(context);
       }
@@ -423,10 +516,21 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
   Widget build(BuildContext context) {
     final card = widget.cards[_index];
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Word Scramble (${_index + 1}/${widget.cards.length})'),
-        backgroundColor: const Color(0xFFD97706),
+        title: Text(
+          'Sắp xếp chữ (${_index + 1}/${widget.cards.length})',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: GameSoundToggleButton(padding: EdgeInsets.zero),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
@@ -434,7 +538,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('Gợi ý nghĩa: ${card.meaning}',
-                style: const TextStyle(fontSize: 16, color: Colors.black54)),
+                style: const TextStyle(fontSize: 16, color: AppColors.textSecondary)),
             const SizedBox(height: 16),
             Text(
               _scrambled.toUpperCase(),
@@ -442,7 +546,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 4,
-                color: Color(0xFFD97706),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 24),
@@ -457,6 +561,10 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _check,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Kiểm tra'),
             ),
           ],
