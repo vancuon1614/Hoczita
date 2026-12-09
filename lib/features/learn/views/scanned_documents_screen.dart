@@ -68,10 +68,11 @@ class _ScannedDocumentsScreenState extends State<ScannedDocumentsScreen> {
       appBar: AppBar(
         title: const Text(
           'Kho Tài Liệu Quét',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFF0047AB),
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
             tooltip: 'Quét tài liệu mới',
@@ -148,7 +149,7 @@ class _ScannedDocumentsScreenState extends State<ScannedDocumentsScreen> {
                         child: ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: _filteredDocs.length,
-                          separatorBuilder: (_, __) =>
+                          separatorBuilder: (_, _) =>
                               const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final doc = _filteredDocs[index];
