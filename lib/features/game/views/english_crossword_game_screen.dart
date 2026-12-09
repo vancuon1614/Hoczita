@@ -15,7 +15,6 @@ import '../../../core/providers/game_interaction_provider.dart';
 import 'common/mini_game_rank_banner.dart';
 import '../models/english_crossword_level.dart';
 import '../utils/english_crossword_generator.dart';
-import 'common/game_video_demo_dialog.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/constants/supabase_constants.dart';
 
@@ -513,15 +512,38 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
             onPressed: _showQuitConfirmation,
           ),
           Expanded(
-            child: Center(
-              child: Text(
-                'English Crossword 🇬🇧',
-                style: GoogleFonts.baloo2(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'English Crossword',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'EN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF002D77),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           GameSoundToggleButton(
@@ -1242,38 +1264,6 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
   Widget _buildDifficultySelection() {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'English Crossword',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: 20,
-          ),
-        ),
-        actions: [
-          const GameSoundToggleButton(isPlayScreen: false),
-          IconButton(
-            tooltip: 'Watch demo video',
-            icon: const Icon(Icons.ondemand_video_rounded, color: AppColors.primary, size: 26),
-            onPressed: () {
-              GameVideoDemoDialog.show(
-                context,
-                assetPath: SupabaseConstants.getGameAssetUrl('demo_crossword.webm'),
-                title: 'How to Play - English Crossword',
-              );
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -1282,7 +1272,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
             children: [
               // Hero Banner
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
@@ -1299,7 +1289,18 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   ],
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Back',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white24,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1378,56 +1379,6 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                       ),
                     ),
                   ],
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Watch Demo Tutorial Button
-              Center(
-                child: InkWell(
-                  onTap: () {
-                    GameVideoDemoDialog.show(
-                      context,
-                      assetPath: SupabaseConstants.getGameAssetUrl('demo_crossword.webm'),
-                      title: 'Demo Tutorial - English Crossword',
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.play_circle_fill_rounded,
-                          color: Color(0xFF0D9488),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Watch demo tutorial',
-                          style: GoogleFonts.baloo2(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
 
