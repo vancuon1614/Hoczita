@@ -941,9 +941,13 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
   Widget _buildSummaryView() {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Column(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+            child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
@@ -965,9 +969,9 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                 'Awesome! 🎉',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 8),
@@ -975,8 +979,8 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                 'Congratulations! You solved all crossword clues in $_elapsedTimeString!',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+                  fontSize: 16,
+                  color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 32),
@@ -986,19 +990,19 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Time',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.primary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             _elapsedTimeString,
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.primary),
                           ),
                         ],
                       ),
@@ -1009,19 +1013,19 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8F5),
+                        color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Score Earned',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.success),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '+$_score',
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.success),
                           ),
                         ],
                       ),
@@ -1031,6 +1035,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
               ),
               const SizedBox(height: 24),
               MiniGameRankBanner(
+                emphasized: true,
                 gameName: 'english_crossword_${_selectedDifficulty?.name ?? 'easy'}',
                 gameTitle: 'English Crossword',
                 currentScore: _score,
@@ -1038,10 +1043,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
               ),
               const SizedBox(height: 32),
               Center(
-                child: SizedBox(
-                  width: 220,
-                  height: 48,
-                  child: ElevatedButton(
+                child: ElevatedButton(
                     onPressed: _isSavingScore
                         ? null
                         : () {
@@ -1051,7 +1053,8 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                       ),
@@ -1066,15 +1069,16 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                             'Back to Menu',
                             style: GoogleFonts.baloo2(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               height: 1.2,
                             ),
                           ),
                   ),
-                ),
               ),
             ],
           ),
+          ),
+        ),
         ),
       ),
     );
@@ -1237,7 +1241,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
 
   Widget _buildDifficultySelection() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -1281,14 +1285,14 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF0D9488), Color(0xFF2563EB)],
+                    colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0D9488).withValues(alpha: 0.25),
+                      color: const Color(0xFF0F766E).withValues(alpha: 0.25),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -1311,7 +1315,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                               style: GoogleFonts.baloo2(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFFCCFBF1),
+                                color: Colors.white,
                                 letterSpacing: 1.0,
                               ),
                             ),
@@ -1331,7 +1335,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                             'Solve English crossword puzzles with picture clues and word hints!',
                             style: GoogleFonts.baloo2(
                               fontSize: 13,
-                              color: const Color(0xFFCCFBF1),
+                              color: Colors.white.withValues(alpha: 0.94),
                             ),
                           ),
                         ],
@@ -1482,7 +1486,6 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   tagText: '9x9 Grid • 14 Words',
                   title: 'Master Linguist',
                   subtitle: 'Conquer large grid challenges with your entire vocabulary',
-                  emoji: '🎓',
                   primaryColor: const Color(0xFF6D28D9),
                   lightBgColor: const Color(0xFFF5F3FF),
                   borderColor: const Color(0xFFDDD6FE),
@@ -1504,7 +1507,6 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   tagText: '7x7 Grid • 9 Words',
                   title: 'Crossword Detective',
                   subtitle: 'Connect intersecting letters to unlock tricky words',
-                  emoji: '🔍',
                   primaryColor: const Color(0xFF2563EB),
                   lightBgColor: const Color(0xFFEFF6FF),
                   borderColor: const Color(0xFFBFDBFE),
@@ -1526,11 +1528,10 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   tagText: '5x5 Grid • 5 Words',
                   title: 'Word Explorer',
                   subtitle: 'Solve easy crosswords with familiar picture clues',
-                  emoji: '🔤',
-                  primaryColor: const Color(0xFF0D9488),
+                  primaryColor: const Color(0xFF0F766E),
                   lightBgColor: const Color(0xFFE6FFFA),
                   borderColor: const Color(0xFF99F6E4),
-                  gradientColors: const [Color(0xFF14B8A6), Color(0xFF0D9488)],
+                  gradientColors: const [Color(0xFF0F766E), Color(0xFF0D9488)],
                   difficultyText: 'Easy',
                   stars: _easyStars,
                   onTap: () => _selectDifficulty(CrosswordDifficulty.easy),
@@ -1567,7 +1568,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -1594,7 +1595,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -1637,7 +1638,6 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
     required String tagText,
     required String title,
     required String subtitle,
-    required String emoji,
     required Color primaryColor,
     required Color lightBgColor,
     required Color borderColor,
@@ -1763,8 +1763,12 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 28),
+                        '0$tierNumber',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: primaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),

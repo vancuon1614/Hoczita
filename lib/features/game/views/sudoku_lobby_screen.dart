@@ -372,7 +372,7 @@ class _SudokuLobbyScreenState extends State<SudokuLobbyScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'Thách đấu người chơi trực tiếp, ghép nhanh ngẫu nhiên hoặc tạo phòng so tài cùng bạn bè!',
-                          style: GoogleFonts.baloo2(fontSize: 13.5, color: Colors.white.withValues(alpha: 0.9)),
+                          style: GoogleFonts.baloo2(fontSize: 13.5, color: Colors.white.withValues(alpha: 0.94)),
                         ),
                       ],
                     ),
@@ -576,7 +576,7 @@ class _SudokuLobbyScreenState extends State<SudokuLobbyScreen> {
 
   Widget _buildDifficultyRow(SudokuDifficulty diff) {
     final color = switch (diff) {
-      SudokuDifficulty.easy => AppColors.success,
+      SudokuDifficulty.easy => const Color(0xFF047857),
       SudokuDifficulty.medium => AppColors.secondary,
       SudokuDifficulty.hard => AppColors.error,
     };

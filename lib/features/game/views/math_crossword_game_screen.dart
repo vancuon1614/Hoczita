@@ -655,7 +655,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
 
   Widget _buildDifficultySelection() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -690,7 +690,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF7C3AED), Color(0xFFA855F7)],
+                    colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -720,7 +720,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                               style: GoogleFonts.baloo2(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFFF3E8FF),
+                                color: Colors.white,
                                 letterSpacing: 1.0,
                               ),
                             ),
@@ -740,7 +740,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                             'Giải ô chữ bằng các con số sao cho các phép tính ngang dọc đều chuẩn xác!',
                             style: GoogleFonts.baloo2(
                               fontSize: 13,
-                              color: const Color(0xFFF3E8FF),
+                              color: Colors.white.withValues(alpha: 0.94),
                             ),
                           ),
                         ],
@@ -841,7 +841,6 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                   tagText: 'Lưới Đa Phép Tính',
                   title: 'Đỉnh Cao Ô Số',
                   subtitle: 'Phối hợp nhịp nhàng cả 4 phép tính tại các giao điểm hóc búa',
-                  emoji: '🏆',
                   primaryColor: const Color(0xFF7C3AED),
                   lightBgColor: const Color(0xFFF5F3FF),
                   borderColor: const Color(0xFFDDD6FE),
@@ -863,11 +862,10 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                   tagText: 'Lưới 6–8 phép tính',
                   title: 'Mê Cung Phép Tính',
                   subtitle: 'Tính toán 2 chiều để số điền khớp hoàn hảo cả hàng và cột',
-                  emoji: '🧩',
-                  primaryColor: const Color(0xFFD97706),
+                  primaryColor: const Color(0xFFB45309),
                   lightBgColor: const Color(0xFFFFF7ED),
                   borderColor: const Color(0xFFFED7AA),
-                  gradientColors: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+                  gradientColors: const [Color(0xFFB45309), Color(0xFFD97706)],
                   difficultyText: 'Trung bình',
                   stars: _mediumStars,
                   onTap: () => _selectDifficulty(10),
@@ -885,11 +883,10 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                   tagText: 'Lưới 3–4 phép tính',
                   title: 'Giao Điểm Đầu Tiên',
                   subtitle: 'Làm quen điền số với các phép cộng, trừ đơn giản trên lưới',
-                  emoji: '🌱',
-                  primaryColor: const Color(0xFF059669),
+                  primaryColor: const Color(0xFF047857),
                   lightBgColor: const Color(0xFFF0FDF4),
                   borderColor: const Color(0xFFA7F3D0),
-                  gradientColors: const [Color(0xFF10B981), Color(0xFF059669)],
+                  gradientColors: const [Color(0xFF047857), Color(0xFF059669)],
                   difficultyText: 'Dễ',
                   stars: _easyStars,
                   onTap: () => _selectDifficulty(5),
@@ -926,7 +923,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -953,7 +950,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -996,7 +993,6 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
     required String tagText,
     required String title,
     required String subtitle,
-    required String emoji,
     required Color primaryColor,
     required Color lightBgColor,
     required Color borderColor,
@@ -1122,8 +1118,12 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 28),
+                        '0$tierNumber',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: primaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1558,9 +1558,9 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                 'Giải Ô Chữ Hoàn Tất! 🎉',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               SizedBox(height: 8),
@@ -1569,8 +1569,8 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                 'Chúc mừng! Bạn đã giải thành công toàn bộ ô chữ toán học trong $_elapsedTimeString.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+                  fontSize: 16,
+                  color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 32),
@@ -1582,19 +1582,19 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Thời gian',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.primary),
                           ),
                           SizedBox(height: 4),
                           Text(
                             _elapsedTimeString,
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.primary),
                           ),
                         ],
                       ),
@@ -1605,19 +1605,19 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8F5),
+                        color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Điểm cộng',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 13, color: AppColors.success),
                           ),
                           SizedBox(height: 4),
                           Text(
                             '+$_score',
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.success),
                           ),
                         ],
                       ),
@@ -1627,6 +1627,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
               ),
               const SizedBox(height: 24),
               MiniGameRankBanner(
+                emphasized: true,
                 gameName: 'math_crossword_${_selectedDifficulty == 5 ? 'easy' : (_selectedDifficulty == 10 ? 'medium' : 'hard')}',
                 gameTitle: 'Ô Chữ Toán Học',
                 currentScore: _score,
@@ -1635,10 +1636,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
               
               // Action Button
               Center(
-                child: SizedBox(
-                  width: 220,
-                  height: 48,
-                  child: ElevatedButton(
+                child: ElevatedButton(
                     onPressed: _isSavingScore
                         ? null
                         : () {
@@ -1648,7 +1646,8 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                       ),
@@ -1663,12 +1662,11 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                             'Quay lại danh mục',
                             style: GoogleFonts.baloo2(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               height: 1.2,
                             ),
                           ),
                   ),
-                ),
               ),
             ],
           ),

@@ -819,14 +819,14 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF0891B2), Color(0xFF4F46E5)],
+                    colors: [Color(0xFF0E7490), Color(0xFF3730A3)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0891B2).withValues(alpha: 0.25),
+                      color: const Color(0xFF0E7490).withValues(alpha: 0.25),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -849,7 +849,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                               style: GoogleFonts.baloo2(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFFCFFAFE),
+                                color: Colors.white,
                                 letterSpacing: 1.0,
                               ),
                             ),
@@ -869,7 +869,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                             'Find and trace hidden words inside the magical letter grid!',
                             style: GoogleFonts.baloo2(
                               fontSize: 13,
-                              color: const Color(0xFFCFFAFE),
+                              color: Colors.white.withValues(alpha: 0.94),
                             ),
                           ),
                         ],
@@ -971,7 +971,6 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                   tagText: '8x8 Grid • 10 Mins',
                   title: 'Eagle Vision',
                   subtitle: 'Uncover words hidden in all directions: horizontal, vertical & diagonal',
-                  emoji: '🦅',
                   primaryColor: const Color(0xFFC026D3),
                   lightBgColor: const Color(0xFFFDF4FF),
                   borderColor: const Color(0xFFF5D0FE),
@@ -993,7 +992,6 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                   tagText: '6x6 Grid • 5 Mins',
                   title: 'Word Hunter',
                   subtitle: 'Trace horizontal and vertical hidden words swiftly',
-                  emoji: '🧭',
                   primaryColor: const Color(0xFF4F46E5),
                   lightBgColor: const Color(0xFFEEF2FF),
                   borderColor: const Color(0xFFC7D2FE),
@@ -1015,11 +1013,10 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                   tagText: '4x4 Grid • Untimed',
                   title: 'Sharp Eye',
                   subtitle: 'Scan and spot hidden words in a cozy starter grid',
-                  emoji: '👁️',
-                  primaryColor: const Color(0xFF0891B2),
+                  primaryColor: const Color(0xFF0E7490),
                   lightBgColor: const Color(0xFFECFEFF),
                   borderColor: const Color(0xFFA5F3FC),
-                  gradientColors: const [Color(0xFF06B6D4), Color(0xFF0891B2)],
+                  gradientColors: const [Color(0xFF0E7490), Color(0xFF0891B2)],
                   difficultyText: 'Easy',
                   stars: _easyStars,
                   onTap: () => _selectDifficulty(MagicWordsDifficulty.easy),
@@ -1056,7 +1053,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -1083,7 +1080,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                             style: GoogleFonts.baloo2(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF94A3B8),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                           Text(
@@ -1126,7 +1123,6 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
     required String tagText,
     required String title,
     required String subtitle,
-    required String emoji,
     required Color primaryColor,
     required Color lightBgColor,
     required Color borderColor,
@@ -1252,8 +1248,12 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 28),
+                        '0$tierNumber',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: primaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),
