@@ -416,14 +416,17 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Văn bản nhận diện được',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                      Expanded(
+                        child: Text(
+                          'Văn bản nhận diện được',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.baloo2(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       if (hasText)
@@ -466,11 +469,13 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                           icon: const Icon(Icons.volume_up_rounded, size: 19),
                           label: Text(
                             'Nghe phát âm',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFF0047AB),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -493,12 +498,14 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                               : const Icon(Icons.auto_awesome_rounded, size: 19),
                           label: Text(
                             _isAnalyzingAi ? 'Đang dịch...' : 'Dịch với AI',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF0047AB),
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
