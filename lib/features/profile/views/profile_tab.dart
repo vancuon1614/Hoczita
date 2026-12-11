@@ -996,9 +996,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                               key: const Key('profile-xp-progress'),
                               value: xpState.progress.clamp(0.0, 1.0),
                               semanticsLabel:
-                                  'Tiến độ kinh nghiệm cấp ${xpState.level}',
-                              semanticsValue:
-                                  '${xpState.xpInCurrentLevel} trên ${xpState.xpForNextLevel} XP',
+                                  'Tiến độ kinh nghiệm cấp ${xpState.level}, ${xpState.xpInCurrentLevel} trên ${xpState.xpForNextLevel} XP',
                               minHeight: 6,
                               backgroundColor: Colors.white.withValues(
                                 alpha: 0.25,

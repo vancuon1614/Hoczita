@@ -33,7 +33,8 @@
 | **T-20** | Căn giữa ô nhập và ô đáp án trong `Word Scramble` | `Medium` | `dev1` | `DONE` | Đã căn giữa cả 2 hàng ô (`YOUR ANSWER` & `AVAILABLE LETTERS`) + thêm widget test trong `word_scramble_design_test.dart`. |
 | **T-21** | Test `Word Scramble` toàn bộ 12 chủ đề / từ dài (kiểm tra đẩy nút, che khuất, overflow) | `Medium` | `uiux` | `DONE (Phát hiện lỗi)` | `0/360` overflow, căn giữa `T-20` đạt 100%; **NHƯNG** 12 từ 9–10 chữ bị wrap 4 hàng và cụm nút `Hint/Reset/Submit` bị đẩy khuất đáy ở `360×640` (`120/120`), `360×740` (`30/120`), `390×844` (`18/120`) do `_buildHintCard` khóa sàn `330dp`. |
 | **T-22** | Thu gọn box từ dài `Word Scramble`, hết khuất nút & trả về thứ tự chuẩn | `Medium` | `dev1` | `DONE` | Đã thu gọn ô từ `>= 9` chữ về 1 hàng, co giãn `_buildHintCard` để `Hint/Reset/Submit` luôn trong viewport (`360×640` → `390×844`), và gỡ cờ thử nghiệm tạm `debugLongestFirstTrial` trả về `GameContent.getWordScrambleWords()`. |
-| **T-23** | Commit cục bộ toàn bộ thay đổi & Deploy Supabase (`db push` + `chat-tutor`) | `Critical` | `dev1` | `IN_PROGRESS` | Tạo commit cục bộ sạch (không `git push`), chạy `supabase db push --yes` (`20261211_chat_quota_limit.sql`) và `supabase functions deploy chat-tutor`, kiểm chứng HTTP `401` khi thiếu JWT. |
+| **T-23** | Commit cục bộ toàn bộ thay đổi & Deploy Supabase (`db push` + `chat-tutor`) | `Critical` | `dev1` | `DONE` | Đã commit `7ac751e` + `e17d621` và push lên `origin/main`; áp dụng `20261211_chat_quota_limit.sql`, deploy `chat-tutor` thành công và kiểm chứng live trả **HTTP `401`** khi thiếu JWT. |
+| **T-24** | Cập nhật giao diện Hồ sơ / Sửa hồ sơ / Đổi mật khẩu theo mẫu HTML (commit `71fc210`) | `Medium` | `dev1` + `uiux` | `DONE` | `uiux` nghiệm thu **100% PASSED**: `flutter analyze` 0 issues, `flutter test` toàn dự án **85/85 PASSED, 0 FAILED**; đã giao `dev1` commit cục bộ bản sửa `profile_tab.dart`. |
 
 ---
 
