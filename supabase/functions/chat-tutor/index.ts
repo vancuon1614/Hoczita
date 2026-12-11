@@ -8,12 +8,12 @@ const corsHeaders = {
 };
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
+const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SYSTEM_PROMPT = `
 Bạn là "HocDi" - trợ lý học tập thông minh và là người bạn đồng hành học tập của học sinh.
@@ -49,7 +49,28 @@ serve(async (req) => {
   }
 
   try {
-    const { userId, message, context, history } = await req.json();
+    // 0. Xác thực JWT từ header Authorization
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const jwt = bearerMatch?.[1]?.trim() ?? "";
+
+    if (!jwt) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: authData, error: authError } = await admin.auth.getUser(jwt);
+    if (authError || !authData?.user?.id) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const verifiedUserId = authData.user.id;
+    const { message, context, history } = await req.json();
 
     if (typeof message !== "string" || message.trim().length === 0) {
       return new Response(JSON.stringify({ error: "empty_message" }), {
@@ -58,26 +79,24 @@ serve(async (req) => {
       });
     }
 
-    if (!GEMINI_API_KEY) {
-      return new Response(JSON.stringify({ error: "gemini_not_configured" }), {
+    if (!GEMINI_API_KEY && !OPENAI_API_KEY) {
+      return new Response(JSON.stringify({ error: "ai_not_configured" }), {
         status: 503,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const isValidUuid = typeof userId === "string" && UUID_REGEX.test(userId);
-
-    // 1. Kiểm tra & trừ quota (chỉ gọi RPC khi userId là UUID hợp lệ)
+    // 1. Kiểm tra quota hằng ngày theo verifiedUserId
     let quotaAllowed = true;
-    if (isValidUuid) {
-      try {
-        const { data: quota } = await admin.rpc("request_chat_quota", { p_user_id: userId });
-        if (quota && quota.allowed === false) {
-          quotaAllowed = false;
-        }
-      } catch (_) {
-        quotaAllowed = true;
+    try {
+      const { data: quota, error: quotaError } = await admin.rpc("request_chat_quota", {
+        p_user_id: verifiedUserId,
+      });
+      if (!quotaError && quota && quota.allowed === false) {
+        quotaAllowed = false;
       }
+    } catch (_) {
+      quotaAllowed = true;
     }
 
     if (!quotaAllowed) {
@@ -126,56 +145,112 @@ serve(async (req) => {
       },
     ];
 
-    // Danh sách model ưu tiên từ nhanh/ổn định nhất đến các model dự phòng
+    // Danh sách model Gemini ưu tiên (low -> medium để tối ưu tốc độ và token)
     const candidateModels = Array.from(
-      new Set([GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash"].filter(Boolean))
+      new Set([GEMINI_MODEL, "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean))
     );
 
-    let res: Response | null = null;
+    let reply: string | undefined;
+    let usedProvider = "";
+    let usedModel = "";
     let lastErrBody = "";
     let lastStatus = 502;
 
-    for (const model of candidateModels) {
-      try {
-        const attempt = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: geminiContents,
-              systemInstruction: {
-                parts: [{ text: SYSTEM_PROMPT }],
-              },
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 350,
-              },
-              safetySettings: [
-                { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
-                { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_LOW_AND_ABOVE" },
-                { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
-                { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_LOW_AND_ABOVE" },
-              ],
-            }),
-          }
-        );
+    // 2a. Thử API chính: Google AI Studio (Gemini)
+    if (GEMINI_API_KEY) {
+      for (const model of candidateModels) {
+        try {
+          const attempt = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: geminiContents,
+                systemInstruction: {
+                  parts: [{ text: SYSTEM_PROMPT }],
+                },
+                generationConfig: {
+                  temperature: 0.7,
+                  maxOutputTokens: 350,
+                },
+                safetySettings: [
+                  { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+                  { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_LOW_AND_ABOVE" },
+                  { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
+                  { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+                ],
+              }),
+            }
+          );
 
-        if (attempt.ok) {
-          res = attempt;
-          break;
-        } else {
-          lastStatus = attempt.status;
-          lastErrBody = await attempt.text();
-          console.warn(`Model ${model} failed (${attempt.status}):`, lastErrBody);
+          if (attempt.ok) {
+            const data = await attempt.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (text) {
+              reply = text;
+              usedProvider = "gemini";
+              usedModel = model;
+              break;
+            }
+            lastErrBody = "Empty or blocked Gemini candidate";
+          } else {
+            lastStatus = attempt.status;
+            lastErrBody = await attempt.text();
+            console.warn(`Gemini model ${model} failed (${attempt.status}):`, lastErrBody);
+          }
+        } catch (err) {
+          lastErrBody = "Gemini fetch error: " + String(err);
         }
-      } catch (err) {
-        lastErrBody = "Fetch error: " + String(err);
       }
     }
 
-    if (!res || !res.ok) {
-      console.error("All Gemini models failed:", lastStatus, lastErrBody);
+    // 2b. Dự phòng: OpenAI (nếu Gemini lỗi hoặc hết quota)
+    if (!reply && OPENAI_API_KEY) {
+      const openAiMessages = [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...historyContents.map((item) => ({
+          role: item.role === "model" ? "assistant" : "user",
+          content: item.parts[0].text,
+        })),
+        { role: "user", content: currentTurnPrompt },
+      ];
+
+      try {
+        const openAiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${OPENAI_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model: OPENAI_MODEL,
+            messages: openAiMessages,
+            temperature: 0.7,
+            max_tokens: 350,
+          }),
+        });
+
+        if (openAiRes.ok) {
+          const data = await openAiRes.json();
+          const text = data?.choices?.[0]?.message?.content?.trim();
+          if (text) {
+            reply = text;
+            usedProvider = "openai";
+            usedModel = OPENAI_MODEL;
+          }
+        } else {
+          lastStatus = openAiRes.status;
+          lastErrBody = await openAiRes.text();
+          console.warn(`OpenAI model ${OPENAI_MODEL} failed (${openAiRes.status}):`, lastErrBody);
+        }
+      } catch (err) {
+        lastErrBody = "OpenAI fetch error: " + String(err);
+      }
+    }
+
+    if (!reply) {
+      console.error("All AI providers failed:", lastStatus, lastErrBody);
       return new Response(
         JSON.stringify({ error: "upstream_unavailable", status: lastStatus }),
         {
@@ -185,43 +260,25 @@ serve(async (req) => {
       );
     }
 
-    const data = await res.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-
-    if (!reply) {
-      return new Response(
-        JSON.stringify({ error: "empty_or_blocked_candidate" }),
-        {
-          status: 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
-      );
-    }
-
-    // 3. Ghi lịch sử hội thoại nếu có UUID
-    if (isValidUuid) {
-      try {
-        await admin.from("chat_history").insert({
-          user_id: userId,
-          role: "user",
-          message: message.trim(),
-          context: context ?? {},
-        });
-        await admin.from("chat_history").insert({
-          user_id: userId,
-          role: "assistant",
-          message: reply,
-          context: {},
-        });
-      } catch (_) {
-        // Ignored
-      }
+    // 3. Ghi lịch sử hội thoại
+    try {
+      await admin.from("chat_history").insert({
+        profile_id: verifiedUserId,
+        user_message: message.trim(),
+        ai_reply: reply,
+        screen_context: context?.screenName ?? null,
+      });
+    } catch (_) {
+      // Ignored
     }
 
     return new Response(
       JSON.stringify({
         reply,
+        provider: usedProvider,
         metadata: {
+          provider: usedProvider,
+          model: usedModel,
           screen: context?.screenName ?? null,
           timestamp: new Date().toISOString(),
         },

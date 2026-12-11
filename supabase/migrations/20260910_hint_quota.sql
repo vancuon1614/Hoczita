@@ -10,6 +10,7 @@ create table if not exists daily_hint_quota (
 alter table daily_hint_quota enable row level security;
 
 -- Policy
+drop policy if exists "Users can view and update their own quota" on daily_hint_quota;
 create policy "Users can view and update their own quota"
   on daily_hint_quota for all
   using (auth.uid() = user_id)
