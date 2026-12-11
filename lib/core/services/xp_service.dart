@@ -25,10 +25,22 @@ class XpService {
 
   static int computeLevel(int xp) => (xp ~/ 100) + 1;
 
+  String _scopedKey(String base) {
+    final supabase = SupabaseService.instance;
+    if (supabase.isOfflineDemoMode) return '${base}_demo';
+    if (supabase.isConfigured) {
+      final uid = supabase.client.auth.currentUser?.id;
+      if (uid != null && uid.isNotEmpty) return '${base}_$uid';
+    }
+    return '${base}_guest';
+  }
+
   Future<XpState> loadXp() async {
     final prefs = await SharedPreferences.getInstance();
-    int localXp = prefs.getInt(_xpKey) ?? 0;
-    int localLevel = prefs.getInt(_levelKey) ?? computeLevel(localXp);
+    final xpKey = _scopedKey(_xpKey);
+    final levelKey = _scopedKey(_levelKey);
+    int localXp = prefs.getInt(xpKey) ?? 0;
+    int localLevel = prefs.getInt(levelKey) ?? computeLevel(localXp);
 
     final supabase = SupabaseService.instance;
     if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
@@ -44,12 +56,10 @@ class XpService {
             final remoteXp = (data['xp'] as num?)?.toInt() ?? 0;
             final remoteLevel =
                 (data['level'] as num?)?.toInt() ?? computeLevel(remoteXp);
-            if (remoteXp >= localXp) {
-              localXp = remoteXp;
-              localLevel = remoteLevel;
-              await prefs.setInt(_xpKey, localXp);
-              await prefs.setInt(_levelKey, localLevel);
-            }
+            localXp = remoteXp;
+            localLevel = remoteLevel;
+            await prefs.setInt(xpKey, localXp);
+            await prefs.setInt(levelKey, localLevel);
           }
         }
       } catch (e) {
@@ -66,12 +76,14 @@ class XpService {
     if (amount <= 0) return notifier.value;
 
     final prefs = await SharedPreferences.getInstance();
-    final currentXp = prefs.getInt(_xpKey) ?? notifier.value.xp;
+    final xpKey = _scopedKey(_xpKey);
+    final levelKey = _scopedKey(_levelKey);
+    final currentXp = prefs.getInt(xpKey) ?? 0;
     int newXp = currentXp + amount;
     int newLevel = computeLevel(newXp);
 
-    await prefs.setInt(_xpKey, newXp);
-    await prefs.setInt(_levelKey, newLevel);
+    await prefs.setInt(xpKey, newXp);
+    await prefs.setInt(levelKey, newLevel);
 
     final supabase = SupabaseService.instance;
     if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
@@ -86,8 +98,8 @@ class XpService {
             final row = res.first as Map<String, dynamic>;
             newXp = (row['xp'] as num?)?.toInt() ?? newXp;
             newLevel = (row['level'] as num?)?.toInt() ?? computeLevel(newXp);
-            await prefs.setInt(_xpKey, newXp);
-            await prefs.setInt(_levelKey, newLevel);
+            await prefs.setInt(xpKey, newXp);
+            await prefs.setInt(levelKey, newLevel);
           }
         }
       } catch (e) {

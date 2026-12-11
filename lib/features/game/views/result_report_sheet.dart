@@ -60,7 +60,7 @@ class ResultReportSheet extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 24),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: const Color(0xFFF4F9FC),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
@@ -75,16 +75,16 @@ class ResultReportSheet extends StatelessWidget {
             children: [
               // Trophy Icon
               Container(
-                width: 80,
-                height: 80,
+                width: 112,
+                height: 112,
                 decoration: BoxDecoration(
-                  color: (accentColor ?? Colors.amber).withValues(alpha: 0.2),
+                  color: Color.lerp(const Color(0xFFFFF9E6), accentColor ?? Colors.amber, 0.3)!,
                   shape: BoxShape.circle,
                 ),
                 child: const Center(
                   child: Text(
                     '🏆',
-                    style: TextStyle(fontSize: 40),
+                    style: TextStyle(fontSize: 42),
                   ),
                 ),
               ),
@@ -94,7 +94,7 @@ class ResultReportSheet extends StatelessWidget {
               Text(
                 resolveReportTitle(starCount),
                 style: GoogleFonts.baloo2(
-                  fontSize: 28,
+                  fontSize: 30,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -106,8 +106,8 @@ class ResultReportSheet extends StatelessWidget {
               Text(
                 resolveReportSubtitle(gameType),
                 style: GoogleFonts.baloo2(
-                  fontSize: 16,
-                  color: AppColors.textSecondary,
+                  fontSize: 18,
+                  color: const Color(0xFF334155),
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -139,9 +139,11 @@ class ResultReportSheet extends StatelessWidget {
 
               if (gameName != null) ...[
                 MiniGameRankBanner(
+                  emphasized: true,
                   gameName: gameName!,
-                  gameTitle: gameTitle ?? (gameType == GameType.zip ? 'Magic Number Path' : 'Magic Words'),
+                  gameTitle: gameTitle ?? (gameType == GameType.zip ? 'Đường Số Diệu Kỳ' : 'Magic Words'),
                   currentScore: score,
+                  isEnglish: gameType == GameType.wend,
                 ),
                 const SizedBox(height: 16),
               ],
@@ -162,7 +164,7 @@ class ResultReportSheet extends StatelessWidget {
                       Text(
                         'Điểm đạt được: +$score Điểm',
                         style: GoogleFonts.baloo2(
-                          fontSize: 15,
+                          fontSize: 17,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF92400E),
                         ),
@@ -177,7 +179,7 @@ class ResultReportSheet extends StatelessWidget {
               Text(
                 "Thời gian hoàn thành: ${_formatDuration(elapsedTime)}",
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: Colors.grey.shade600,
                   fontWeight: FontWeight.w500,
                 ),
@@ -201,7 +203,7 @@ class ResultReportSheet extends StatelessWidget {
                   child: Text(
                     "Chơi Lại",
                     style: GoogleFonts.baloo2(
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -216,7 +218,7 @@ class ResultReportSheet extends StatelessWidget {
                 child: Text(
                   "Về Trang Chủ",
                   style: GoogleFonts.baloo2(
-                    fontSize: 16,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

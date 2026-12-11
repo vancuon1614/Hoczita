@@ -1,5 +1,6 @@
 import 'dart:math';
 import '../models/game_question.dart';
+import '../widgets/floating_shapes_counting_board.dart';
 import '../../../core/services/vocab_sync_service.dart';
 
 class VocabItem {
@@ -23,6 +24,11 @@ class VocabItem {
 
 class GameContent {
   static final Random _random = Random();
+  static final _scrambleBag = _VocabShuffleBag();
+  static final _flashcardBag = _VocabShuffleBag();
+  static final _pictureBag = _VocabShuffleBag();
+  static final _memoryBag = _VocabShuffleBag();
+  static final _scramblePattern = RegExp(r'^[A-Z]{3,10}$');
 
   // The 120 vocabulary items divided into 12 topics (10 items each)
   /// Danh sách từ vựng đồng bộ động từ Cloud (VocabSyncService).
@@ -33,6 +39,29 @@ class GameContent {
       if (list.isNotEmpty) return list;
     } catch (_) {}
     return defaultVocab;
+  }
+
+  static List<VocabItem> getWordScrambleWords() {
+    const roundSize = 10;
+    bool isPlayable(VocabItem item) {
+      final word = _wordKey(item);
+      return _scramblePattern.hasMatch(word) && word.split('').toSet().length > 1;
+    }
+
+    final pool = allVocab.where(isPlayable).toList();
+    if (pool.map(_wordKey).toSet().length < roundSize) {
+      pool.addAll(defaultVocab.where(isPlayable));
+    }
+    return _scrambleBag.draw(pool, roundSize);
+  }
+
+  static List<VocabItem> getMemoryMatchPairs() {
+    const pairCount = 8;
+    final pool = allVocab;
+    return _memoryBag.draw(
+      pool.map(_wordKey).toSet().length < pairCount ? [...pool, ...defaultVocab] : pool,
+      pairCount,
+    );
   }
 
   // The 120 vocabulary items divided into 12 topics (10 items each) as fallback
@@ -182,6 +211,125 @@ class GameContent {
     VocabItem('Juice', 'Nước ép', 'food'),
   ];
 
+  static String getVocabEmoji(String en) {
+    switch (en.toLowerCase().trim()) {
+      case 'dog': return '🐶';
+      case 'cat': return '🐱';
+      case 'lion': return '🦁';
+      case 'elephant': return '🐘';
+      case 'monkey': return '🐵';
+      case 'rabbit': return '🐰';
+      case 'bear': return '🐻';
+      case 'tiger': return '🐯';
+      case 'sheep': return '🐑';
+      case 'pig': return '🐷';
+      case 'apple': return '🍎';
+      case 'banana': return '🍌';
+      case 'orange': return '🍊';
+      case 'watermelon': return '🍉';
+      case 'strawberry': return '🍓';
+      case 'grape': return '🍇';
+      case 'mango': return '🥭';
+      case 'pineapple': return '🍍';
+      case 'peach': return '🍑';
+      case 'cherry': return '🍒';
+      case 'carrot': return '🥕';
+      case 'tomato': return '🍅';
+      case 'potato': return '🥔';
+      case 'corn': return '🌽';
+      case 'broccoli': return '🥦';
+      case 'pumpkin': return '🎃';
+      case 'onion': return '🧅';
+      case 'cucumber': return '🥒';
+      case 'mushroom': return '🍄';
+      case 'pea': return '🫛';
+      case 'car': return '🚗';
+      case 'airplane': return '✈️';
+      case 'train': return '🚆';
+      case 'bicycle': return '🚲';
+      case 'ship': return '🚢';
+      case 'helicopter': return '🚁';
+      case 'bus': return '🚌';
+      case 'motorcycle': return '🏍️';
+      case 'boat': return '🚤';
+      case 'truck': return '🚚';
+      case 'book': return '📖';
+      case 'pen': return '🖊️';
+      case 'pencil': return '✏️';
+      case 'ruler': return '📏';
+      case 'eraser': return '🧼';
+      case 'backpack': return '🎒';
+      case 'desk': return '🪑';
+      case 'chair': return '🪑';
+      case 'computer': return '💻';
+      case 'clock': return '⏰';
+      case 'bed': return '🛏️';
+      case 'table': return '🪵';
+      case 'sofa': return '🛋️';
+      case 'lamp': return '💡';
+      case 'door': return '🚪';
+      case 'window': return '🪟';
+      case 'cup': return '🥤';
+      case 'spoon': return '🥄';
+      case 'fork': return '🍴';
+      case 'plate': return '🍽️';
+      case 'tree': return '🌳';
+      case 'flower': return '🌸';
+      case 'sun': return '☀️';
+      case 'moon': return '🌙';
+      case 'star': return '⭐';
+      case 'cloud': return '☁️';
+      case 'rain': return '🌧️';
+      case 'mountain': return '⛰️';
+      case 'river': return '🌊';
+      case 'rainbow': return '🌈';
+      case 'rocket': return '🚀';
+      case 'planet': return '🪐';
+      case 'astronaut': return '👨‍🚀';
+      case 'comet': return '☄️';
+      case 'telescope': return '🔭';
+      case 'satellite': return '🛰️';
+      case 'fish': return '🐟';
+      case 'shark': return '🦈';
+      case 'whale': return '🐋';
+      case 'dolphin': return '🐬';
+      case 'octopus': return '🐙';
+      case 'crab': return '🦀';
+      case 'turtle': return '🐢';
+      case 'jellyfish': return '🪼';
+      case 'shell': return '🐚';
+      case 'starfish': return '⭐';
+      case 'ball': return '⚽';
+      case 'doll': return '🪆';
+      case 'robot': return '🤖';
+      case 'kite': return '🪁';
+      case 'balloon': return '🎈';
+      case 'puzzle': return '🧩';
+      case 'drum': return '🥁';
+      case 'shirt': return '👕';
+      case 'pants': return '👖';
+      case 'dress': return '👗';
+      case 'hat': return '🧢';
+      case 'shoes': return '👟';
+      case 'socks': return '🧦';
+      case 'jacket': return '🧥';
+      case 'glasses': return '👓';
+      case 'scarf': return '🧣';
+      case 'boots': return '👢';
+      case 'bread': return '🍞';
+      case 'milk': return '🥛';
+      case 'ice cream': return '🍦';
+      case 'lollipop': return '🍭';
+      case 'cake': return '🎂';
+      case 'pizza': return '🍕';
+      case 'egg': return '🥚';
+      case 'cheese': return '🧀';
+      case 'burger': return '🍔';
+      case 'juice': return '🧃';
+      default: return '✨';
+    }
+  }
+
   // Helper function to build Supabase URL mapping based on user's exact folder and filename casing
   static String getSupabaseImageUrl(VocabItem item) {
     if (item.customImageUrl != null && item.customImageUrl!.isNotEmpty) {
@@ -204,16 +352,18 @@ class GameContent {
 
   // 1. Flashcard Speed Run Data Generator (using the new 120 vocabulary pool)
   static List<GameQuestion> getFlashcardQuestions() {
-    final List<VocabItem> shuffled = List<VocabItem>.from(allVocab)..shuffle();
-    final selected = shuffled.take(10).toList();
+    final selected = _flashcardBag.draw(allVocab, 10);
 
     return selected.map((item) {
       final String correct = item.vi;
       final List<String> wrongs = getWrongChoices(item, isEnglish: false);
       final List<String> choices = [correct, ...wrongs]..shuffle();
       
+      final String imageUrl = getSupabaseImageUrl(item);
+
       return GameQuestion(
         prompt: 'What does "${item.en}" mean?',
+        visualAsset: imageUrl,
         choices: choices,
         correctAnswer: correct,
       );
@@ -222,8 +372,7 @@ class GameContent {
 
   // 2. Picture Guess Data Generator (using the new 120 vocabulary pool + Supabase URLs)
   static List<GameQuestion> getPictureGuessQuestions() {
-    final List<VocabItem> shuffled = List<VocabItem>.from(allVocab)..shuffle();
-    final selected = shuffled.take(10).toList();
+    final selected = _pictureBag.draw(allVocab, 10);
 
     return selected.map((item) {
       final String correct = item.en;
@@ -232,7 +381,7 @@ class GameContent {
       final String imageUrl = getSupabaseImageUrl(item);
       
       return GameQuestion(
-        prompt: 'Which English word matches the picture above?',
+        prompt: 'Which English word matches this picture?',
         visualAsset: imageUrl,
         choices: choices,
         correctAnswer: correct,
@@ -240,30 +389,30 @@ class GameContent {
     }).toList();
   }
 
-  // 3. Fast Counting Data Generator
+  // 3. Fast Counting Data Generator (Xen kẽ Mẫu 1: Đếm chọn lọc & Mẫu 2: Đếm chồng lớp)
   static List<GameQuestion> getCountingQuestions() {
-    final List<String> emojis = ['🍎', '⭐️', '🎈', '🍪', '🐝', '🐸', '🦁', '🍓', '🐶'];
     final List<GameQuestion> questions = [];
 
     for (int i = 0; i < 10; i++) {
-      final String emoji = emojis[_random.nextInt(emojis.length)];
-      final int count = _random.nextInt(8) + 3; // 3 to 10
-      
-      final String visualAsset = emoji * count;
+      final scene = CountingSceneData.generate(
+        isOverlap: i.isOdd,
+        random: _random,
+      );
+      final int count = scene.targetCount;
       final String correct = count.toString();
-      
+
       final Set<int> wrongs = {count};
       while (wrongs.length < 4) {
-        int wrong = count + _random.nextInt(5) - 2; // -2 to +2
+        int wrong = count + _random.nextInt(5) - 2;
         if (wrong > 0) wrongs.add(wrong);
       }
-      
-      final List<String> choices = wrongs.map((e) => e.toString()).toList()..shuffle();
+
+      final List<String> choices = wrongs.map((e) => e.toString()).toList()..shuffle(_random);
 
       questions.add(
         GameQuestion(
-          prompt: 'Đếm nhanh xem có bao nhiêu vật thể?',
-          visualAsset: visualAsset,
+          prompt: scene.prompt,
+          visualAsset: scene.encode(),
           choices: choices,
           correctAnswer: correct,
         ),
@@ -325,54 +474,84 @@ class GameContent {
 
   // 5. Left-Right Comparison Data Generator (Chiếc Cân Toán Học)
   static List<GameQuestion> getComparisonQuestions() {
-    final List<String> emojis = ['🍎', '⭐️', '🎈', '🍪', '🐝', '🐸', '🦁'];
-    final List<GameQuestion> questions = [];
 
-    for (int i = 0; i < 10; i++) {
-      final String emoji = emojis[_random.nextInt(emojis.length)];
-      final int leftCount = _random.nextInt(7) + 2; // 2 to 8
-      
-      // ~20% tỉ lệ xuất hiện câu hỏi 2 bên bằng nhau để nút "Bằng nhau" có ý nghĩa
-      final bool isEqual = _random.nextInt(5) == 0;
-      int rightCount;
-      if (isEqual) {
-        rightCount = leftCount;
-      } else {
-        rightCount = _random.nextInt(7) + 2;
-        while (rightCount == leftCount) {
-          rightCount = _random.nextInt(7) + 2;
+    const emojis = ['🍎', '📚', '⭐'];
+    List<int> makeCards() {
+      final count = 1 + _random.nextInt(4);
+      final values = List.generate(count, (_) => 1 + _random.nextInt(299));
+      if (count >= 3) {
+        for (var i = 0; i < count; i++) {
+          values[i] = i < (count == 4 ? 2 : 1)
+              ? 101 + _random.nextInt(99)
+              : 1 + _random.nextInt(99);
         }
       }
-
-      final String leftAsset = emoji * leftCount;
-      final String rightAsset = emoji * rightCount;
-
-      // Đan xen 2 dạng câu hỏi: "lớn hơn" và "bé hơn"
-      final bool askGreater = _random.nextBool();
-      final String prompt = askGreater ? 'Số nào lớn hơn?' : 'Số nào bé hơn?';
-
-      final String correct;
-      if (leftCount == rightCount) {
-        correct = 'Bằng nhau';
-      } else if (askGreater) {
-        correct = leftCount > rightCount ? 'Bên trái' : 'Bên phải';
-      } else {
-        correct = leftCount < rightCount ? 'Bên trái' : 'Bên phải';
+      if (count == 4) {
+        // Hai thẻ nhỏ có tổng là bội số của 10.
+        final first = values[2];
+        final candidates = List.generate(99, (i) => i + 1)
+            .where((v) => (v + first) % 10 == 0).toList();
+        values[3] = candidates[_random.nextInt(candidates.length)];
       }
+      values.sort();
+      return _random.nextBool() ? values : values.reversed.toList();
+    }
 
-      final List<String> choices = ['Bên trái', 'Bên phải', 'Bằng nhau'];
-
-      questions.add(
-        GameQuestion(
-          prompt: prompt,
-          comparisonLeft: leftAsset,
-          comparisonRight: rightAsset,
-          choices: choices,
-          correctAnswer: correct,
-        ),
-      );
+    final questions = <GameQuestion>[];
+    for (var i = 0; i < 10; i++) {
+      final left = makeCards();
+      final right = makeCards();
+      final leftTotal = left.fold(0, (a, b) => a + b);
+      final rightTotal = right.fold(0, (a, b) => a + b);
+      final greater = _random.nextBool();
+      final icon = emojis[_random.nextInt(emojis.length)];
+      questions.add(GameQuestion(
+        prompt: greater ? 'Bên nào có tổng lớn hơn?' : 'Bên nào có tổng bé hơn?',
+        visualAsset: icon,
+        leftValues: left,
+        rightValues: right,
+        comparisonLeft: left.map((v) => '$icon $v').join(' + '),
+        comparisonRight: right.map((v) => '$icon $v').join(' + '),
+        choices: const ['Bên trái', 'Bên phải', 'Bằng nhau'],
+        correctAnswer: leftTotal == rightTotal ? 'Bằng nhau'
+            : ((leftTotal > rightTotal) == greater ? 'Bên trái' : 'Bên phải'),
+      ));
     }
 
     return questions;
+  }
+}
+
+String _wordKey(VocabItem item) => item.en.trim().toUpperCase();
+
+class _VocabShuffleBag {
+  final Set<String> _used = {};
+  Set<String> _previousDraw = {};
+
+  List<VocabItem> draw(Iterable<VocabItem> pool, int count) {
+    final words = <String, VocabItem>{};
+    for (final item in pool) {
+      words.putIfAbsent(_wordKey(item), () => item);
+    }
+    _used.removeWhere((word) => !words.containsKey(word));
+
+    final shuffled = words.keys.toList()..shuffle();
+    final drawn = shuffled.where((word) => !_used.contains(word)).take(count).toSet();
+    _used.addAll(drawn);
+
+    if (drawn.length < count && shuffled.length > drawn.length) {
+      final refill = shuffled.where((word) => !drawn.contains(word)).toList();
+      final extra = [
+        ...refill.where((word) => !_previousDraw.contains(word)),
+        ...refill.where(_previousDraw.contains),
+      ].take(count - drawn.length);
+      _used
+        ..clear()
+        ..addAll(extra);
+      drawn.addAll(extra);
+    }
+
+    if (drawn.isNotEmpty) _previousDraw = drawn;
+    return drawn.map((word) => words[word]!).toList();
   }
 }

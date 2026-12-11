@@ -9,6 +9,7 @@ class MiniGameRankBanner extends StatefulWidget {
   final String gameTitle;
   final int? currentScore;
   final bool? isEnglish;
+  final bool emphasized;
 
   const MiniGameRankBanner({
     super.key,
@@ -16,6 +17,7 @@ class MiniGameRankBanner extends StatefulWidget {
     required this.gameTitle,
     this.currentScore,
     this.isEnglish,
+    this.emphasized = false,
   });
 
   @override
@@ -59,6 +61,10 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
 
   @override
   Widget build(BuildContext context) {
+    Color tone(Color color) => widget.emphasized
+        ? Color.lerp(color, Colors.black, 0.3)!
+        : color;
+
     return FutureBuilder<Map<String, dynamic>>(
       future: _rankInfoFuture,
       builder: (context, snapshot) {
@@ -82,7 +88,7 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
             style: GoogleFonts.baloo2(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF92400E),
+              color: tone(const Color(0xFF92400E)),
             ),
           );
         }
@@ -91,7 +97,7 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
 
         final rankTitle = isLoading
             ? (english ? 'Calculating rank...' : 'Đang tính thứ hạng...')
-            : (english ? '${widget.gameTitle} Rank: #$rank 🏆' : 'BXH ${widget.gameTitle}: Hạng #$rank 🏆');
+            : (english ? 'Rank: #$rank 🏆' : 'Hạng: #$rank 🏆');
 
         final rankSubtitle = isLoading
             ? (english ? 'Syncing your score...' : 'Đang đồng bộ điểm số của bạn...')
@@ -105,11 +111,11 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
             onTap: isLoading ? null : () => _openLeaderboard(leaderboard, english),
             borderRadius: BorderRadius.circular(20),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 30),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: widget.emphasized ? const Color(0xFFFFF7E8) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+                border: Border.all(color: tone(const Color(0xFFFDE68A)), width: 1.2),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(0xFFD97706).withValues(alpha: 0.08),
@@ -155,24 +161,34 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          rankTitle,
+                          widget.gameTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.baloo2(
-                            fontSize: 14,
+                            fontSize: widget.emphasized ? 16 : 14,
+                            fontWeight: FontWeight.w800,
+                            color: tone(const Color(0xFF92400E)),
+                          ),
+                        ),
+                        Text(
+                          rankTitle,
+                          maxLines: widget.emphasized ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.baloo2(
+                            fontSize: widget.emphasized ? 16 : 14,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF92400E),
+                            color: tone(const Color(0xFF92400E)),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           rankSubtitle,
-                          maxLines: 1,
+                          maxLines: widget.emphasized ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.baloo2(
-                            fontSize: 12,
+                            fontSize: widget.emphasized ? 14 : 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFFB45309),
+                            color: tone(const Color(0xFFB45309)),
                           ),
                         ),
                       ],
@@ -181,7 +197,7 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
                   const SizedBox(width: 8),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
+                      color: tone(const Color(0xFFF59E0B)),
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
@@ -207,7 +223,7 @@ class _MiniGameRankBannerState extends State<MiniGameRankBanner> {
                               Text(
                                 english ? 'LEADERBOARD' : 'XEM BXH',
                                 style: GoogleFonts.baloo2(
-                                  fontSize: 12,
+                                  fontSize: widget.emphasized ? 14 : 12,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
                                 ),

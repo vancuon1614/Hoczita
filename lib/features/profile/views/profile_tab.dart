@@ -5,9 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/supabase_service.dart';
-import '../../../core/services/api_service.dart';
+import '../../../core/services/xp_service.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../learn/views/advising_booking_screen.dart';
 import 'profile_detail_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -42,6 +41,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
 
   void _refreshData() {
     _loadCachedUserData();
+    XpService.instance.loadXp();
     setState(() {
       _leaderboardFuture = _db.getFilteredLeaderboard(
         gameName: _selectedGameFilter,
@@ -62,7 +62,6 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
       });
     });
     _loadAvatarPath();
-    _fetchLatestUserDataFromServer();
   }
 
   void _updateLeaderboard() {
@@ -87,59 +86,6 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
       }
     } catch (e) {
       debugPrint('Error loading cached user data: $e');
-    }
-  }
-
-  Future<void> _fetchLatestUserDataFromServer() async {
-    try {
-      final apiService = ApiService.instance;
-      if (apiService.hasToken) {
-        final response = await apiService.getUserInfo();
-        final bool isSuccess =
-            response['success'] ?? (response['error'] == null);
-        if (isSuccess && response['data'] != null) {
-          final data = response['data'];
-          final email = data['email'] ?? '';
-          final name = data['name'] ?? data['username'] ?? email.split('@')[0];
-          final avatar = (data['avatar'] ?? '').toString().trim();
-          final point = data['point'] ?? 0;
-
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('cached_user_name_$email', name);
-          await prefs.setString('cached_user_avatar_$email', avatar);
-          await prefs.setInt('cached_user_point_$email', point);
-
-          // Tự động đồng bộ link ảnh đại diện từ NKS API lên Supabase profiles
-          if (avatar.isNotEmpty && _db.hasSession) {
-            final userId = _db.client.auth.currentUser?.id;
-            if (userId != null) {
-              try {
-                await _db.client
-                    .from('profiles')
-                    .update({
-                      'avatar_url': avatar,
-                      'username': name,
-                      'updated_at': DateTime.now().toIso8601String(),
-                    })
-                    .eq('id', userId);
-                debugPrint('ProfileTab: Đã tự động đồng bộ avatar từ NKS API lên Supabase: $avatar');
-              } catch (e) {
-                debugPrint('ProfileTab: Lỗi đồng bộ avatar lên Supabase: $e');
-              }
-            }
-          }
-
-          if (mounted) {
-            setState(() {
-              _cachedName = name;
-              _cachedAvatar = avatar;
-              _cachedPoint = point;
-            });
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error fetching latest user data from server: $e');
     }
   }
 
@@ -231,73 +177,6 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
             children: [
               // User info card
               _buildUserCard(username, email),
-              SizedBox(height: 24),
-
-              // 1:1 Advising Booking Banner
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.15),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AdvisingBookingScreen(),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(24),
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Tư Vấn 1:1 Với Giáo Viên 🧑‍🏫',
-                                  style: GoogleFonts.baloo2(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Đặt lịch hẹn trực tiếp để nhận lộ trình học tập tối ưu riêng biệt cho bạn.',
-                                  style: GoogleFonts.baloo2(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: 16),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               SizedBox(height: 24),
 
               // Filter Dropdowns Row
@@ -1160,6 +1039,72 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                   ),
                   SizedBox(height: 12),
                   // Score info
+                  ValueListenableBuilder<XpState>(
+                    valueListenable: XpService.instance.notifier,
+                    builder: (context, xpState, _) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  key: const Key('profile-level-badge'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFDE047),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Lv.${xpState.level}',
+                                    style: GoogleFonts.baloo2(
+                                      color: const Color(0xFF002D77),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${xpState.xpInCurrentLevel}/${xpState.xpForNextLevel} XP',
+                                    key: const Key('profile-xp-label'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.baloo2(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                key: const Key('profile-xp-progress'),
+                                value: xpState.progress.clamp(0.0, 1.0),
+                                semanticsLabel: 'Tiến độ kinh nghiệm cấp ${xpState.level}',
+                                semanticsValue: '${xpState.xpInCurrentLevel} trên ${xpState.xpForNextLevel} XP',
+                                minHeight: 6,
+                                backgroundColor:
+                                    Colors.white.withValues(alpha: 0.25),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFFDE047),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   FutureBuilder<int>(
                     future: _totalScoreFuture,
                     builder: (context, snapshot) {

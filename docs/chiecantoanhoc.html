@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chiếc Cân Toán Học — Style 1</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'star-active': '#F59E0B',
+        'star-inactive': '#CBD5E1',
+        'tile-cream': '#FEF7E0',
+        'tile-lavender': '#F3E8FF',
+        'tile-mint': '#E0F7F4',
+        'tile-rose': '#FCE7F3',
+        'tile-peach': '#FFEDD5',
+        'tile-indigo': '#E0E7FF',
+        'cobalt-primary': '#0047AB',
+        'cobalt-secondary': '#1E60D0',
+        'cobalt-light': '#E8F0FE',
+        'ice-bg': '#F4F9FC',
+        'mode-chip-bg': '#E0E7FF',
+        'mode-chip-text': '#1E3A8A',
+        'quick-chip-bg': '#E0F2FE',
+        'quick-chip-text': '#0369A1',
+        'light-primary': '#002D77',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0047AB',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#1E60D0',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8F0FE',
+        'light-on-secondary-container': '#001848',
+        'light-tertiary': '#5F1C00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#380D00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4F9FC',
+        'light-on-background': '#1A1B22',
+        'light-surface': '#F4F9FC',
+        'light-surface-dim': '#D9D9E2',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3FC',
+        'light-surface-container': '#EDEDF6',
+        'light-surface-container-high': '#E8E7F0',
+        'light-surface-container-highest': '#E2E2EB',
+        'light-on-surface': '#1A1B22',
+        'light-surface-variant': '#DFE2F1',
+        'light-on-surface-variant': '#434653',
+        'light-outline': '#737784',
+        'light-outline-variant': '#C3C6D5',
+        'dark-primary': '#B2C5FF',
+        'dark-on-primary': '#002B73',
+        'dark-primary-container': '#0042A6',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#B7C5F3',
+        'dark-on-secondary': '#212F54',
+        'dark-secondary-container': '#3A486E',
+        'dark-on-secondary-container': '#DAE2FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-tertiary-container': '#852A00',
+        'dark-on-tertiary-container': '#FFDBCF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111319',
+        'dark-on-background': '#E2E2EB',
+        'dark-surface': '#111319',
+        'dark-surface-dim': '#111319',
+        'dark-surface-bright': '#373940',
+        'dark-surface-container-lowest': '#0C0E14',
+        'dark-surface-container-low': '#1A1B22',
+        'dark-surface-container': '#1E1F26',
+        'dark-surface-container-high': '#282A30',
+        'dark-surface-container-highest': '#33343B',
+        'dark-on-surface': '#E2E2EB',
+        'dark-surface-variant': '#434653',
+        'dark-on-surface-variant': '#C3C6D5',
+        'dark-outline': '#8D909E',
+        'dark-outline-variant': '#434653',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Rubik"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;family=Rubik:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-ice-bg text-light-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto flex flex-col justify-between gap-gutter-md px-page-margin py-gutter-lg bg-ice-bg" data-stitch-vh="min-h-screen===min-h-screen">
+
+    <!-- Unified Cobalt Header Card (Image 5 Template) -->
+    <header class="w-full rounded-xl p-gutter-md bg-gradient-to-r from-cobalt-primary to-cobalt-secondary text-light-on-primary shadow-sm flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <button data-component-id="button-icon-back" data-component-type="button" data-component-variant="icon" type="button" aria-label="Quay lại" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-light-on-primary/15 text-light-on-primary">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs">
+          <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-primary">Chiếc Cân Toán Học</h1>
+          <span data-design-text-token="label-sm" class="px-gutter-sm py-0.5 rounded-full bg-cobalt-light text-light-primary font-label text-label-sm">TOÁN</span>
+        </div>
+        <button id="soundToggleBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Âm thanh" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-light-on-primary/15 text-light-on-primary">
+          <span id="soundIcon" class="material-symbols-outlined text-title-lg" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">volume_up</span>
+        </button>
+      </div>
+
+      <!-- 3-Metric Status Strip Inside Cobalt Header -->
+      <div class="w-full grid grid-cols-3 gap-gutter-xs">
+        <div class="rounded-lg p-gutter-sm bg-cobalt-light text-center flex flex-col gap-0.5">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Câu</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">1 / 10</span>
+        </div>
+        <div class="rounded-lg p-gutter-sm bg-cobalt-light text-center flex flex-col gap-0.5">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Thời gian</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">01:51</span>
+        </div>
+        <div class="rounded-lg p-gutter-sm bg-cobalt-light text-center flex flex-col gap-0.5">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Điểm</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Card Sized to Red-Line Bounds: Frameless Question Text Centered Above Balance Scale -->
+    <main class="w-full my-auto bg-light-surface-container-lowest rounded-xl p-gutter-lg border border-light-outline-variant/60 shadow-sm flex flex-col gap-gutter-lg">
+      <!-- Upper Zone: From Top Edge of Card to Balance Beam -->
+      <div class="w-full relative flex items-center justify-center pt-gutter-lg pb-gutter-xl">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary text-center">Số nào bé hơn?</h2>
+        <button type="button" aria-label="Hướng dẫn" class="absolute top-0 right-0 w-8 h-8 rounded-full bg-cobalt-light text-cobalt-primary inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">help</span>
+        </button>
+      </div>
+
+      <!-- Balance Scale Container Inside the Card -->
+      <div class="w-full flex flex-col items-center pb-gutter-sm">
+        <!-- Top Balance Beam SVG -->
+        <svg viewBox="0 0 320 28" class="w-full h-7 overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#D97706"></stop>
+              <stop offset="50%" stop-color="#FBBF24"></stop>
+              <stop offset="100%" stop-color="#D97706"></stop>
+            </linearGradient>
+          </defs>
+          <!-- Horizontal Beam -->
+          <rect x="14" y="10" width="292" height="8" rx="4" fill="url(#beamGrad)"></rect>
+          <circle cx="16" cy="14" r="5" fill="#B45309"></circle>
+          <circle cx="304" cy="14" r="5" fill="#B45309"></circle>
+          <!-- Left Blue Hanger Straps -->
+          <rect x="24" y="10" width="5" height="18" rx="2.5" fill="#1E60D0"></rect>
+          <rect x="116" y="10" width="5" height="18" rx="2.5" fill="#1E60D0"></rect>
+          <!-- Center Pivot Pin -->
+          <rect x="157" y="10" width="6" height="16" rx="3" fill="#DC2626"></rect>
+          <!-- Right Amber Hanger Straps -->
+          <rect x="199" y="10" width="5" height="18" rx="2.5" fill="#D97706"></rect>
+          <rect x="291" y="10" width="5" height="18" rx="2.5" fill="#D97706"></rect>
+        </svg>
+
+        <!-- Pans + Center Equal Pillar -->
+        <div class="w-full flex items-stretch gap-gutter-xs">
+          <!-- Left Scale Pan (5 Apples) -->
+          <button type="button" data-pan="left" class="scale-pan flex-1 rounded-xl bg-ice-bg border-2 border-cobalt-secondary p-gutter-md flex flex-col items-center justify-between gap-gutter-md shadow-sm min-h-64 transition-colors duration-state-change">
+            <span data-design-text-token="label-md" class="px-gutter-md py-1 rounded-full bg-light-surface-container-lowest border border-cobalt-secondary/40 text-light-primary font-label text-label-md">Bên trái</span>
+
+            <!-- 5 Apples (3 top + 2 bottom) -->
+            <div class="flex flex-col items-center gap-gutter-xs my-auto">
+              <div class="flex items-center justify-center gap-gutter-xs">
+                <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+                </span>
+                <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+                </span>
+                <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+                </span>
+              </div>
+              <div class="flex items-center justify-center gap-gutter-xs">
+                <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+                </span>
+                <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+                </span>
+              </div>
+            </div>
+
+            <span class="w-8 h-1 rounded-full bg-cobalt-secondary/50" aria-hidden="true"></span>
+          </button>
+
+          <!-- Center Stand + Equal Option -->
+          <div class="shrink-0 flex flex-col items-center justify-center relative">
+            <div class="w-2 h-full bg-star-active/60 rounded-full" aria-hidden="true"></div>
+            <button type="button" data-pan="equal" class="scale-pan relative -my-8 z-10 px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-sm flex flex-col items-center justify-center text-center transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface leading-none">=</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Bằng nhau</span>
+            </button>
+            <div class="w-2 h-full bg-star-active/60 rounded-full" aria-hidden="true"></div>
+          </div>
+
+          <!-- Right Scale Pan (2 Apples) -->
+          <button type="button" data-pan="right" class="scale-pan flex-1 rounded-xl bg-tile-cream border-2 border-star-active/70 p-gutter-md flex flex-col items-center justify-between gap-gutter-md shadow-sm min-h-64 transition-colors duration-state-change">
+            <span data-design-text-token="label-md" class="px-gutter-md py-1 rounded-full bg-light-surface-container-lowest border border-star-active/50 text-light-tertiary font-label text-label-md">Bên phải</span>
+
+            <!-- 2 Apples -->
+            <div class="flex items-center justify-center gap-gutter-xs my-auto">
+              <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+              </span>
+              <span class="w-8 h-8 rounded-md bg-light-surface-container-lowest border border-tile-peach flex items-center justify-center shadow-sm">
+                <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true"><path d="M12 6c-1-2-3-2.5-4.5-1.5C9 5.5 10 6.5 12 6z" fill="#16A34A"></path><path d="M12 6.5c-2.8-1-5.5 1.2-5.5 5 0 4.5 2.5 8 4.8 8 .7 0 1-.4.7-.4s0 .4.7.4c2.3 0 4.8-3.5 4.8-8 0-3.8-2.7-6-5.5-5z" fill="#EF4444"></path><path d="M9.5 9.5c-.6.8-.9 1.9-.9 3" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round" fill="none"></path></svg>
+              </span>
+            </div>
+
+            <span class="w-8 h-1 rounded-full bg-star-active/60" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Scale Base Stand -->
+        <div class="w-24 h-2.5 rounded-full bg-star-active/80 shadow-sm" aria-hidden="true"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Instruction Pill -->
+    <footer class="w-full flex justify-center">
+      <div class="inline-flex items-center justify-center gap-gutter-xs px-gutter-xl py-gutter-sm rounded-full bg-light-surface-container-lowest border border-cobalt-secondary/30 shadow-sm text-light-primary">
+        <span class="material-symbols-outlined text-title-md text-cobalt-primary" aria-hidden="true">touch_app</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary">Chạm vào đĩa cân bạn chọn</span>
+      </div>
+    </footer>
+  </div>
+
+<script>
+(function () {
+  function randomCards() {
+    const count = 1 + Math.floor(Math.random() * 4);
+    return Array.from({length: count}, () => 1 + Math.floor(Math.random() * 299));
+  }
+  function createRounds() {
+    const icons = ['🍎', '📚', '⭐'];
+    return Array.from({length: 10}, () => ({
+      left: randomCards(),
+      right: randomCards(),
+      icon: icons[Math.floor(Math.random() * icons.length)],
+      smaller: Math.random() < 0.5
+    }));
+  }
+  let rounds = createRounds();
+  const sum = values => values.reduce((a,b) => a+b,0);
+  function answer(q) {
+    const a=sum(q.left), b=sum(q.right);
+    return a===b?'equal':((a<b)===q.smaller?'left':'right');
+  }
+  let index=0, score=0, locked=false, started=Date.now();
+  const pans=[...document.querySelectorAll('.scale-pan')];
+  const counters=[...document.querySelectorAll('header .tabular-nums')];
+  const heading=document.querySelector('h2');
+  const footer=document.querySelector('footer > div');
+  const feedback=document.createElement('p');
+  feedback.setAttribute('role','status');
+  feedback.style.cssText='min-height:48px;text-align:center;font-weight:600;font-size:14px;color:#002D77';
+  const next=document.createElement('button');
+  next.type='button'; next.textContent='Câu tiếp theo';
+  next.style.cssText='display:none;margin:0 auto;padding:12px 22px;border-radius:24px;background:#0047AB;color:white;font-weight:700';
+  document.querySelector('main').append(feedback,next);
+  function render() {
+    locked=false; feedback.textContent=''; next.style.display='none';
+    const q=rounds[index];
+    heading.textContent=q.smaller?'Bên nào có tổng bé hơn?':'Bên nào có tổng lớn hơn?';
+    counters[0].textContent=(index+1)+' / '+rounds.length;
+    counters[2].textContent=score;
+    pans.forEach(p=>{
+      p.disabled=false;p.style.outline='';p.setAttribute('aria-pressed','false');
+      if(p.dataset.pan==='equal') return;
+      const values=q[p.dataset.pan];
+      const area=p.children[1];
+      area.replaceChildren();
+      area.style.cssText='position:relative;width:100%;height:142px;margin:auto;flex-shrink:0';
+      values.forEach((value,i)=>{
+        const tile=document.createElement('span');
+        tile.textContent=q.icon+' '+value;
+        tile.style.cssText='position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;width:82%;height:34px;border:2px solid #93B5E6;border-radius:14px;background:#E8F0FE;color:#002D77;font-size:16px;font-weight:700;box-shadow:0 4px 0 #CBDCF5;left:'+(values.length===1?9:3+i*4)+'%;top:'+((142-(34+(values.length-1)*(34*0.75)))/2+i*(34*0.75))+'px';
+        area.append(tile);
+      });
+      p.style.minWidth='0';p.style.overflow='hidden';
+      p.setAttribute('aria-label',(p.dataset.pan==='left'?'Bên trái':'Bên phải')+': '+values.join(' cộng '));
+    });
+    footer.textContent='Mỗi thẻ ghi giá trị. Cộng các thẻ rồi chọn bên phù hợp.';
+    footer.style.textAlign='center';
+  }
+  pans.forEach(p=>p.addEventListener('click',()=>{
+    if(locked)return;
+    locked=true;
+    const q=rounds[index], correct=answer(q), won=p.dataset.pan===correct;
+    if(won)score+=10;
+    counters[2].textContent=score;
+    pans.forEach(item=>{item.disabled=true;if(item.dataset.pan===correct)item.style.outline='3px solid #059669';});
+    p.setAttribute('aria-pressed','true');
+    feedback.textContent=(won?'Chính xác! ':'Chưa đúng. ')+'Trái: '+q.left.join(' + ')+' = '+sum(q.left)+'. Phải: '+q.right.join(' + ')+' = '+sum(q.right)+'.';
+    next.textContent=index===rounds.length-1?'Xem kết quả':'Câu tiếp theo';
+    next.style.display='block';
+  }));
+  next.addEventListener('click',()=>{
+    if(index===rounds.length-1){
+      heading.textContent='Hoàn thành!';feedback.textContent='Bạn đạt '+score+' / 100 điểm.';
+      next.textContent='Chơi lại';index=-1;score=0;
+    }else{index++;if(index===0){started=Date.now();rounds=createRounds();}render();}
+  });
+  setInterval(()=>{
+    const seconds=Math.floor((Date.now()-started)/1000);
+    counters[1].textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  },1000);
+  render();
+})();
+</script>
+
+
+</body></html>
+
+
+
+
+

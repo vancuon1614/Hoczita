@@ -24,6 +24,7 @@ class TtsService {
   final AudioPlayer _audioPlayer = AudioPlayer();
   final List<_SpeechRequest> _queue = [];
   bool _initialized = false;
+  Future<void>? _initFuture;
 
   Map<String, String>? _vietnameseVoice;
   Map<String, String>? _englishVoice;
@@ -75,8 +76,15 @@ class TtsService {
     await setEnabled(!isEnabled);
   }
 
-  Future<void> _ensureInit() async {
-    if (_initialized) return;
+  /// Khởi tạo TTS engine và quét giọng nói hệ thống (an toàn khi gọi lặp/song song).
+  Future<void> ensureInitialized() => _ensureInit();
+
+  Future<void> _ensureInit() {
+    if (_initialized) return Future.value();
+    return _initFuture ??= _doInit().whenComplete(() => _initFuture = null);
+  }
+
+  Future<void> _doInit() async {
     await initPreferences();
     try {
       // 1. Ưu tiên chọn Google TTS engine trên Android (hỗ trợ tiếng Việt tốt nhất)
@@ -177,6 +185,12 @@ class TtsService {
                     break;
                   }
                 }
+              }
+            }
+            if (!_isVietnameseVoiceSupported) {
+              final dynamic gInstalled = await _tts.isLanguageInstalled('vi-VN');
+              if (gInstalled == true || gInstalled == 1) {
+                _isVietnameseVoiceSupported = true;
               }
             }
           }

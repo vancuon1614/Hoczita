@@ -1,5 +1,7 @@
 # Kế hoạch hoàn thiện HocZiTa đến 31/12/2026
 
+> Lịch này đã được thay thế ngày 06/12/2026 bởi [kế hoạch nộp trước 20/12 và bảo vệ 30/12](KE_HOACH_BAO_CAO_TOT_NGHIEP.md). Nội dung dưới đây chỉ để tra cứu lịch cũ; không dùng mốc 18–31/12 làm hạn hoàn thiện cuốn báo cáo.
+
 Đề tài: **Xây dựng ứng dụng quản lý học tập tích hợp công nghệ OCR và trò chơi hóa**.
 
 ## Phạm vi chốt

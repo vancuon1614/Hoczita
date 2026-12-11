@@ -95,10 +95,6 @@
   - [x] Viết logic tách chuỗi thông tin mã hóa (Số CCCD, Họ tên, Ngày sinh, Giới tính, Địa chỉ thường trú, Ngày cấp).
   - [x] Gọi NKS Geography API để tự động đối chiếu và điền Quận/Huyện, Tỉnh/Thành, Phường/Xã từ địa chỉ thường trú.
 
-- [x] **5.2. Đặt lịch tư vấn 1:1 & Gửi Email tự động**
-  - [x] Tạo bảng `bookings` lưu trữ lịch tư vấn (khóa học, thời gian, tên, SĐT, email, ghi chú).
-  - [x] Tích hợp Edge Function gửi email tự động khi có lịch hẹn mới đến Admin (`vanncuong1614@gmail.com`) và email Khách hàng.
-
 - [x] **5.3. Trò chơi Ô Chữ Toán Học (Math Crossword)**
   - [x] Thiết kế giao diện và logic game Ô chữ Toán học sinh động.
   - [x] Cấu hình 3 mức độ (Dễ - 5 phép tính, Trung bình - 10 phép tính, Khó - 20 phép tính).
@@ -111,5 +107,5 @@
   - [ ] Tính điểm, xếp sao và lưu kết quả lên Supabase.
 
 - [/] **5.5. Đóng gói & Kiểm thử cuối tuần**
-  - [ ] Kiểm thử luồng quét CCCD và gửi email đặt lịch trên cả Android/iOS thật.
+  - [ ] Kiểm thử luồng quét CCCD trên cả Android/iOS thật.
   - [ ] Đóng gói phiên bản ứng dụng Android (APK) và iOS tối ưu.

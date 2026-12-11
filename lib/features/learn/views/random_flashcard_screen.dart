@@ -181,7 +181,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
               title,
               style: GoogleFonts.baloo2(
                 color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
                 fontSize: 22,
               ),
             ),
@@ -201,7 +201,7 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 12),
             child: GameSoundToggleButton(
               padding: EdgeInsets.zero,
               onToggled: (enabled) {
@@ -212,11 +212,6 @@ class _RandomFlashcardScreenState extends State<RandomFlashcardScreen> {
                 }
               },
             ),
-          ),
-          IconButton(
-            tooltip: 'Đổi chủ đề',
-            icon: const Icon(Icons.category_rounded, color: AppColors.primary),
-            onPressed: () => TopicSelectionSheet.show(context),
           ),
         ],
       ),

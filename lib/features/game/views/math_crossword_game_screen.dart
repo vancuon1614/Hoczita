@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/constants/supabase_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/game_score_sync_service.dart';
@@ -433,9 +431,33 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Ô Chữ Toán Học 🔢',
-          style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'Ô Chữ Toán Học',
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.baloo2(fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Text(
+                'TOÁN',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF002D77),
+                ),
+              ),
+            ),
+          ],
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
@@ -656,29 +678,6 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
   Widget _buildDifficultySelection() {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'Ô Chữ Toán Học',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: 20,
-          ),
-        ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: GameSoundToggleButton(isPlayScreen: false),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -687,7 +686,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
             children: [
               // Hero Banner
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
@@ -704,7 +703,18 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                   ],
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Quay lại',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white24,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -763,23 +773,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: CachedNetworkImage(
-                          imageUrl: SupabaseConstants.getGameAssetUrl('crossword.gif'),
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                          errorWidget: (context, error, stackTrace) => const Center(
-                            child: Text(
-                              '➕',
-                              style: TextStyle(fontSize: 34),
-                            ),
-                          ),
-                        ),
+                        child: Image.asset('ImageFolder/game_icon_crossword.webp', fit: BoxFit.contain),
                       ),
                     ),
                   ],

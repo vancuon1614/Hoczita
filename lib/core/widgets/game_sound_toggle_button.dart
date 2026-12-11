@@ -4,9 +4,9 @@ import '../theme/app_theme.dart';
 import '../services/tts_service.dart';
 
 /// Nút công tắc bật / tắt giọng đọc phát âm (TTS) dùng chung cho tất cả mini-game & màn hình học tập.
-/// Đồng bộ 1 kiểu thiết kế duy nhất cho toàn bộ app: 3D Gel Candy squircle badge.
-/// - Màu XANH là BẬT (Icons.volume_up_rounded)
-/// - Màu XÁM là TẮT (Icons.volume_off_rounded)
+/// Đồng bộ 1 kiểu thiết kế nút tròn tonal giống Word Scramble / Picture Guess / Đếm Số Nhanh:
+/// - BẬT: nền xanh nhạt (AppColors.primaryLight), icon xanh Cobalt (Icons.volume_up_rounded)
+/// - TẮT: nền đỏ nhạt (0xFFFEE2E2), icon đỏ (Icons.volume_off_rounded)
 class GameSoundToggleButton extends StatelessWidget {
   final Color? color;
   final double size;
@@ -99,42 +99,20 @@ class GameSoundToggleButton extends StatelessWidget {
     );
   }
 
-  /// Nút 3D Gel Candy squircle đồng bộ cho toàn bộ màn hình:
-  /// - BẬT: Xanh đại dương tươi sáng [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1)]
-  /// - TẮT: Xám chuyển sắc [Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF475569)]
+  /// Nút tròn tonal đồng bộ với các nút loa đã triển khai trong các mini-game mới.
   Widget _buildCandyButton(BuildContext context, bool isEnabled) {
-    final gradientColors = isEnabled
-        ? const [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1)]
-        : const [Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF475569)];
-    final shadowColor = isEnabled ? const Color(0xFF0284C7) : const Color(0xFF64748B);
-
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.32),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradientColors,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor.withValues(alpha: 0.25),
-            offset: const Offset(0, 3),
-            blurRadius: 8,
-          ),
-        ],
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
+        shape: BoxShape.circle,
+        color: isEnabled ? AppColors.primaryLight : const Color(0xFFFEE2E2),
       ),
       alignment: Alignment.center,
       child: Icon(
         isEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-        color: Colors.white,
-        size: size * 0.58,
+        color: isEnabled ? AppColors.primary : const Color(0xFFDC2626),
+        size: size * 0.54,
       ),
     );
   }

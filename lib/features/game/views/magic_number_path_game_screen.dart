@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hoczita_app/features/game/views/result_report_sheet.dart';
 import 'package:hoczita_app/features/game/utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/constants/supabase_constants.dart';
 import 'dart:async';
 import 'dart:math';
 import '../../../core/theme/app_theme.dart';
@@ -640,15 +638,38 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
             onPressed: () => Navigator.pop(context),
           ),
           Expanded(
-            child: Center(
-              child: Text(
-                'Đường Số Diệu Kỳ',
-                style: GoogleFonts.baloo2(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Đường Số Diệu Kỳ',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'TOÁN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF002D77),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const GameSoundToggleButton(),
@@ -879,22 +900,7 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
           initiallyExpanded: _showHowToPlay,
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: CachedNetworkImage(
-              imageUrl: SupabaseConstants.getGameAssetUrl('number.webp'),
-              width: 32,
-              height: 32,
-              fit: BoxFit.cover,
-              placeholder: (context, url) => const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              errorWidget: (context, error, stackTrace) => const Icon(
-                Icons.timeline_rounded,
-                color: Colors.green,
-                size: 28,
-              ),
-            ),
+            child: Image.asset('ImageFolder/game_icon_number.webp', fit: BoxFit.contain, width: 32, height: 32),
           ),
           onExpansionChanged: (val) {
             setState(() {

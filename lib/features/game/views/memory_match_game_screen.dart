@@ -58,125 +58,6 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
   bool _isGameOver = false;
   bool _isSavingScore = false;
 
-  static String _getVocabEmoji(String en) {
-    switch (en.toLowerCase().trim()) {
-      case 'dog': return '🐶';
-      case 'cat': return '🐱';
-      case 'lion': return '🦁';
-      case 'elephant': return '🐘';
-      case 'monkey': return '🐵';
-      case 'rabbit': return '🐰';
-      case 'bear': return '🐻';
-      case 'tiger': return '🐯';
-      case 'sheep': return '🐑';
-      case 'pig': return '🐷';
-      case 'apple': return '🍎';
-      case 'banana': return '🍌';
-      case 'orange': return '🍊';
-      case 'watermelon': return '🍉';
-      case 'strawberry': return '🍓';
-      case 'grape': return '🍇';
-      case 'mango': return '🥭';
-      case 'pineapple': return '🍍';
-      case 'peach': return '🍑';
-      case 'cherry': return '🍒';
-      case 'carrot': return '🥕';
-      case 'tomato': return '🍅';
-      case 'potato': return '🥔';
-      case 'corn': return '🌽';
-      case 'broccoli': return '🥦';
-      case 'pumpkin': return '🎃';
-      case 'onion': return '🧅';
-      case 'cucumber': return '🥒';
-      case 'mushroom': return '🍄';
-      case 'pea': return '🫛';
-      case 'car': return '🚗';
-      case 'airplane': return '✈️';
-      case 'train': return '🚆';
-      case 'bicycle': return '🚲';
-      case 'ship': return '🚢';
-      case 'helicopter': return '🚁';
-      case 'bus': return '🚌';
-      case 'motorcycle': return '🏍️';
-      case 'boat': return '🚤';
-      case 'truck': return '🚚';
-      case 'book': return '📖';
-      case 'pen': return '🖊️';
-      case 'pencil': return '✏️';
-      case 'ruler': return '📏';
-      case 'eraser': return '🧼';
-      case 'backpack': return '🎒';
-      case 'desk': return '🪑';
-      case 'chair': return '🪑';
-      case 'computer': return '💻';
-      case 'clock': return '⏰';
-      case 'bed': return '🛏️';
-      case 'table': return '🪵';
-      case 'sofa': return '🛋️';
-      case 'lamp': return '💡';
-      case 'door': return '🚪';
-      case 'window': return '🪟';
-      case 'cup': return '🥤';
-      case 'spoon': return '🥄';
-      case 'fork': return '🍴';
-      case 'plate': return '🍽️';
-      case 'tree': return '🌳';
-      case 'flower': return '🌸';
-      case 'sun': return '☀️';
-      case 'moon': return '🌙';
-      case 'star': return '⭐';
-      case 'cloud': return '☁️';
-      case 'rain': return '🌧️';
-      case 'mountain': return '⛰️';
-      case 'river': return '🌊';
-      case 'rainbow': return '🌈';
-      case 'rocket': return '🚀';
-      case 'planet': return '🪐';
-      case 'astronaut': return '👨‍🚀';
-      case 'comet': return '☄️';
-      case 'telescope': return '🔭';
-      case 'satellite': return '🛰️';
-      case 'fish': return '🐟';
-      case 'shark': return '🦈';
-      case 'whale': return '🐋';
-      case 'dolphin': return '🐬';
-      case 'octopus': return '🐙';
-      case 'crab': return '🦀';
-      case 'turtle': return '🐢';
-      case 'jellyfish': return '🪼';
-      case 'shell': return '🐚';
-      case 'starfish': return '⭐';
-      case 'ball': return '⚽';
-      case 'doll': return '🪆';
-      case 'robot': return '🤖';
-      case 'kite': return '🪁';
-      case 'balloon': return '🎈';
-      case 'puzzle': return '🧩';
-      case 'drum': return '🥁';
-      case 'shirt': return '👕';
-      case 'pants': return '👖';
-      case 'dress': return '👗';
-      case 'hat': return '🧢';
-      case 'shoes': return '👟';
-      case 'socks': return '🧦';
-      case 'jacket': return '🧥';
-      case 'glasses': return '👓';
-      case 'scarf': return '🧣';
-      case 'boots': return '👢';
-      case 'bread': return '🍞';
-      case 'milk': return '🥛';
-      case 'ice cream': return '🍦';
-      case 'lollipop': return '🍭';
-      case 'cake': return '🎂';
-      case 'pizza': return '🍕';
-      case 'egg': return '🥚';
-      case 'cheese': return '🧀';
-      case 'burger': return '🍔';
-      case 'juice': return '🧃';
-      default: return '✨';
-    }
-  }
-
   static String _getVietnameseEmoji(String en, String defaultEmoji) {
     switch (en.toLowerCase().trim()) {
       case 'cat': return '🐾';
@@ -218,14 +99,12 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
     _isGameOver = false;
     _isSavingScore = false;
     
-    // Pick 8 random pairs from the global 120 vocabulary pool
-    final vocabPool = List<VocabItem>.from(GameContent.allVocab)..shuffle();
-    final selectedPairs = vocabPool.take(8).toList();
+    final selectedPairs = GameContent.getMemoryMatchPairs();
 
     final List<MemoryCard> cardList = [];
     for (int i = 0; i < selectedPairs.length; i++) {
       final pair = selectedPairs[i];
-      final emoji = _getVocabEmoji(pair.en);
+      final emoji = GameContent.getVocabEmoji(pair.en);
       final viEmoji = _getVietnameseEmoji(pair.en, emoji);
 
       // English card
@@ -397,13 +276,38 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(
-          'Memory Match 🇬🇧',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: 20,
-          ),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'Memory Match',
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.baloo2(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  fontSize: 20,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Text(
+                'EN',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF002D77),
+                ),
+              ),
+            ),
+          ],
         ),
         centerTitle: true,
         leading: IconButton(
@@ -637,7 +541,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
 
     final String subtitle = isMatched
         ? (isEnglish ? 'EN' : 'VN')
-        : (isEnglish ? 'ENGLISH' : 'TIẾNG VIỆT');
+        : (isEnglish ? 'ENGLISH' : 'VIETNAMESE');
 
     return Container(
       decoration: BoxDecoration(
@@ -770,13 +674,18 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
   Widget _buildSummaryView() {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 12),
+              Expanded(
+                child: Center(
+                  child: Transform.translate(
+                    offset: const Offset(0, -2),
+                    child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
               // Trophy Icon
               Center(
                 child: Container(
@@ -798,9 +707,9 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                 'Awesome! 🎉',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: Color.lerp(AppColors.textPrimary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 8),
@@ -809,8 +718,8 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                 'You matched all 8 pairs in $_elapsedTimeString!',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+                  fontSize: 16,
+                  color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
               ),
               const SizedBox(height: 24),
@@ -822,19 +731,19 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: Color.lerp(AppColors.primaryLight, AppColors.primary, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Time',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF123B78)),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             _elapsedTimeString,
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF123B78)),
                           ),
                         ],
                       ),
@@ -845,19 +754,19 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8F5),
+                        color: Color.lerp(const Color(0xFFE8F8F5), AppColors.success, 0.3)!,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'Score Earned',
-                            style: GoogleFonts.baloo2(fontSize: 11, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF065F46)),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '+$_score',
-                            style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.success),
+                            style: GoogleFonts.baloo2(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF065F46)),
                           ),
                         ],
                       ),
@@ -870,19 +779,21 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
 
               MiniGameRankBanner(
                 gameName: 'memory_match',
+                emphasized: true,
                 gameTitle: 'Memory Match',
                 currentScore: _score,
                 isEnglish: true,
               ),
 
-              const SizedBox(height: 28),
-              
-              // End game action button
+                      ],
+                    ),
+                  ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Center(
-                child: SizedBox(
-                  width: 220,
-                  height: 48,
-                  child: ElevatedButton(
+                child: ElevatedButton(
                     onPressed: _isSavingScore
                         ? null
                         : () {
@@ -892,7 +803,8 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                       ),
@@ -907,14 +819,12 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                             'Back to Menu',
                             style: GoogleFonts.baloo2(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               height: 1.2,
                             ),
                           ),
                   ),
-                ),
               ),
-              const SizedBox(height: 16),
             ],
           ),
         ),

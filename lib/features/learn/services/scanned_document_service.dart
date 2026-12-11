@@ -12,6 +12,21 @@ class ScannedDocumentService {
 
   static const _cacheKey = 'hoczita_scanned_documents_cache';
   static const _bucketName = 'scanned-docs';
+  static final _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool isValidUuid(String id) => _uuidRegex.hasMatch(id);
+
+  String _scopedCacheKey() {
+    final supabase = SupabaseService.instance;
+    if (supabase.isOfflineDemoMode) return '${_cacheKey}_demo';
+    if (supabase.isConfigured) {
+      final uid = supabase.client.auth.currentUser?.id;
+      if (uid != null && uid.isNotEmpty) return '${_cacheKey}_$uid';
+    }
+    return '${_cacheKey}_guest';
+  }
 
   Future<List<ScannedDocument>> getDocuments() async {
     final supabase = SupabaseService.instance;
@@ -126,11 +141,13 @@ class ScannedDocumentService {
                 .from(_bucketName)
                 .remove([doc.imagePath!]);
           }
-          await supabase.client
-              .from('scanned_documents')
-              .delete()
-              .eq('id', doc.id)
-              .eq('user_id', uid);
+          if (isValidUuid(doc.id)) {
+            await supabase.client
+                .from('scanned_documents')
+                .delete()
+                .eq('id', doc.id)
+                .eq('user_id', uid);
+          }
         }
       } catch (e) {
         debugPrint('ScannedDocumentService.deleteDocument error: $e');
@@ -154,7 +171,7 @@ class ScannedDocumentService {
 
   Future<List<ScannedDocument>> _loadCache() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_cacheKey);
+    final raw = prefs.getString(_scopedCacheKey());
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -171,7 +188,7 @@ class ScannedDocumentService {
   Future<void> _saveCache(List<ScannedDocument> docs) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-      _cacheKey,
+      _scopedCacheKey(),
       jsonEncode(docs.map((e) => e.toJson()).toList()),
     );
   }

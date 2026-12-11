@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../chat/views/chat_panel.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import 'ocr_study_scanner_screen.dart';
+import 'learning_dashboard_screen.dart';
 
 class LearnTab extends ConsumerWidget {
   const LearnTab({super.key});
@@ -190,51 +191,44 @@ class LearnTab extends ConsumerWidget {
             ],
           ),
         ),
-        if (isLoggedIn)
-          FutureBuilder<int>(
-            future: SupabaseService.instance.getTotalScore(),
-            builder: (context, snapshot) {
-              final points = snapshot.data ?? 0;
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              button: true,
+              label: 'Mở Dashboard tiến độ học tập',
+              child: Tooltip(
+                message: 'Tiến độ học tập',
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(9999),
-                  border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFD97706).withValues(alpha: 0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.stars_rounded,
-                      color: Color(0xFFF59E0B),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$points Điểm',
-                      style: GoogleFonts.baloo2(
-                        color: const Color(0xFFB45309),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(9999),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const LearningDashboardScreen(),
                       ),
                     ),
-                  ],
+                    child: const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(
+                        Icons.bar_chart_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+            if (isLoggedIn) ...[
+              const SizedBox(width: 8),
+              const _HeaderScoreBadge(),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -494,19 +488,25 @@ class LearnTab extends ConsumerWidget {
     return InkWell(
       onTap: () => ChatPanel.show(context, ref, initialPrompt: initialPrompt),
       borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEFF6FF),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFBFDBFE)),
-        ),
-        child: Text(
-          text,
-          style: GoogleFonts.baloo2(
-            fontSize: 12.5,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF0047AB),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
+            ),
+            child: Text(
+              text,
+              style: GoogleFonts.baloo2(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF0047AB),
+              ),
+            ),
           ),
         ),
       ),
@@ -621,7 +621,7 @@ class LearnTab extends ConsumerWidget {
                       style: GoogleFonts.baloo2(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF94A3B8),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -648,62 +648,65 @@ class LearnTab extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // Dynamic Progress Bar from LearningProgressService
-          FutureBuilder<Map<String, dynamic>>(
-            future: LearningProgressService.instance.getMathTodayProgress(),
-            builder: (context, snapshot) {
-              final count = snapshot.data?['count'] ?? 0;
-              final target = snapshot.data?['target'] ?? 20;
-              final ratio = (snapshot.data?['ratio'] as double?) ?? 0.0;
-              final percent = snapshot.data?['percent'] ?? 0;
+          ValueListenableBuilder<int>(
+            valueListenable: LearningProgressService.instance.progressVersion,
+            builder: (context, _, _) => FutureBuilder<Map<String, dynamic>>(
+              future: LearningProgressService.instance.getMathTodayProgress(),
+              builder: (context, snapshot) {
+                final count = snapshot.data?['count'] ?? 0;
+                final target = snapshot.data?['target'] ?? 20;
+                final ratio = (snapshot.data?['ratio'] as double?) ?? 0.0;
+                final percent = snapshot.data?['percent'] ?? 0;
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Tiến độ rèn luyện hôm nay',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Tiến độ rèn luyện hôm nay',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
-                      ),
-                      Text(
-                        '$count/$target câu ($percent%)',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF2563EB),
+                        Text(
+                          '$count/$target câu ($percent%)',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF2563EB),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: 10,
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(9999),
+                      ],
                     ),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: ratio > 0.04 ? ratio : 0.04,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(9999),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF3B82F6), Color(0xFF4F46E5)],
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 10,
+                      padding: const EdgeInsets.all(1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(9999),
+                      ),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: ratio > 0.04 ? ratio : 0.04,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(9999),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF3B82F6), Color(0xFF4F46E5)],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
           const SizedBox(height: 16),
 
@@ -712,7 +715,7 @@ class LearnTab extends ConsumerWidget {
             children: [
               Expanded(
                 child: AnimatedSubjectButton(
-                  title: 'Đếm Số',
+                  title: 'Tập Đếm Số',
                   mainColor: const Color(0xFF1E60D0),
                   lightColor: const Color(0xFFF1F6FE),
                   onTap: () => Navigator.push(
@@ -852,7 +855,7 @@ class LearnTab extends ConsumerWidget {
                       style: GoogleFonts.baloo2(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF94A3B8),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -879,62 +882,65 @@ class LearnTab extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // Dynamic English Progress Bar from LearningProgressService
-          FutureBuilder<Map<String, dynamic>>(
-            future: LearningProgressService.instance.getEnglishBasicProgress(),
-            builder: (context, snapshot) {
-              final count = snapshot.data?['count'] ?? 0;
-              final total = snapshot.data?['total'] ?? 120;
-              final ratio = (snapshot.data?['ratio'] as double?) ?? 0.0;
-              final percent = snapshot.data?['percent'] ?? 0;
+          ValueListenableBuilder<int>(
+            valueListenable: LearningProgressService.instance.progressVersion,
+            builder: (context, _, _) => FutureBuilder<Map<String, dynamic>>(
+              future: LearningProgressService.instance.getEnglishBasicProgress(),
+              builder: (context, snapshot) {
+                final count = snapshot.data?['count'] ?? 0;
+                final total = snapshot.data?['total'] ?? 120;
+                final ratio = (snapshot.data?['ratio'] as double?) ?? 0.0;
+                final percent = snapshot.data?['percent'] ?? 0;
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Vốn từ đã khám phá',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Vốn từ đã khám phá',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
-                      ),
-                      Text(
-                        '$count/$total từ ($percent%)',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF059669),
+                        Text(
+                          '$count/$total từ ($percent%)',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF059669),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: 10,
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(9999),
+                      ],
                     ),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: ratio > 0.04 ? ratio : 0.04,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(9999),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF34D399), Color(0xFF14B8A6)],
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 10,
+                      padding: const EdgeInsets.all(1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(9999),
+                      ),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: ratio > 0.04 ? ratio : 0.04,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(9999),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF34D399), Color(0xFF14B8A6)],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
           const SizedBox(height: 16),
 
@@ -1003,7 +1009,8 @@ class _AnimatedSubjectButtonState extends State<AnimatedSubjectButton> {
     
     // 2. Logic thời gian chờ hợp lý (350ms) để user nhận diện lựa chọn
     await Future.delayed(const Duration(milliseconds: 350));
-    
+    if (!mounted) return;
+
     // 3. Thực thi hành động
     final result = widget.onTap();
     if (result is Future) {
@@ -1021,7 +1028,7 @@ class _AnimatedSubjectButtonState extends State<AnimatedSubjectButton> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         color: _isSelected ? widget.mainColor : widget.lightColor,
@@ -1046,20 +1053,106 @@ class _AnimatedSubjectButtonState extends State<AnimatedSubjectButton> {
           onTap: _handleTap,
           splashColor: widget.mainColor.withValues(alpha: 0.1),
           highlightColor: widget.mainColor.withValues(alpha: 0.1),
-          child: Center(
-            child: Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.baloo2(
-                fontSize: 14.5,
-                fontWeight: FontWeight.bold,
-                color: _isSelected ? Colors.white : widget.mainColor,
-                letterSpacing: 0.2,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Center(
+              child: Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.baloo2(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: _isSelected ? Colors.white : widget.mainColor,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _HeaderScoreBadge extends StatefulWidget {
+  const _HeaderScoreBadge();
+
+  @override
+  State<_HeaderScoreBadge> createState() => _HeaderScoreBadgeState();
+}
+
+class _HeaderScoreBadgeState extends State<_HeaderScoreBadge> {
+  late Future<int> _scoreFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _scoreFuture = SupabaseService.instance.getTotalScore();
+    LearningProgressService.instance.progressVersion.addListener(_refreshScore);
+  }
+
+  void _refreshScore() {
+    if (!mounted) return;
+    setState(() {
+      _scoreFuture = SupabaseService.instance.getTotalScore();
+    });
+  }
+
+  @override
+  void dispose() {
+    LearningProgressService.instance.progressVersion.removeListener(
+      _refreshScore,
+    );
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<int>(
+      future: _scoreFuture,
+      builder: (context, snapshot) {
+        final points = snapshot.data ?? 0;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(9999),
+            border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.stars_rounded,
+                color: Color(0xFFF59E0B),
+                size: 20,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$points Điểm',
+                style: GoogleFonts.baloo2(
+                  color: const Color(0xFFB45309),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

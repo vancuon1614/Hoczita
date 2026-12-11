@@ -2,12 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/constants/supabase_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/mini_game_timer.dart';
-import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -45,7 +42,6 @@ class _MultiplicationTableGameScreenState
   final List<bool?> _questionResults = List.filled(10, null);
   final List<int?> _userSelectedAnswers = List.filled(10, null);
 
-  int? _selectedBubbleIndex;
   int? _pendingChoiceIndex;
   bool _showHint = false;
   bool _roundAudioEnabled = true;
@@ -61,10 +57,8 @@ class _MultiplicationTableGameScreenState
   bool _isQuitDialogOpen = false;
   bool _isAppBackgrounded = false;
 
-  String _mascotMessage = 'Cùng Bé Ong tính thật nhanh để mang mật ngọt về tổ nào!';
 
   late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
   dynamic _gameActiveNotifier;
 
   String get _levelCode => _selectedLevel == MultiplicationLevel.easy
@@ -84,9 +78,6 @@ class _MultiplicationTableGameScreenState
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
     );
 
     if (widget.initialTable != null) {
@@ -130,12 +121,6 @@ class _MultiplicationTableGameScreenState
     _timer?.cancel();
     _animController.reset();
 
-    final levelName = level == MultiplicationLevel.easy
-        ? 'Dễ'
-        : level == MultiplicationLevel.medium
-            ? 'Trung bình'
-            : 'Toán đố Thực tế';
-
     setState(() {
       _selectedLevel = level;
       _selectedTable = 0; // Luôn dùng toàn bộ bảng cửu chương 2 đến 9
@@ -151,7 +136,6 @@ class _MultiplicationTableGameScreenState
       _correctAnswers = 0;
       _secondsElapsed = 0;
       _lastInteractionAt = DateTime.now();
-      _selectedBubbleIndex = null;
       _pendingChoiceIndex = null;
       _showHint = false;
       _roundAudioEnabled = true;
@@ -165,7 +149,6 @@ class _MultiplicationTableGameScreenState
         tableNumber: 0,
         level: level,
       );
-      _mascotMessage = 'Cấp độ $levelName. Chúc bạn làm thật tốt nhé!';
     });
 
     ref.read(isGameActiveProvider.notifier).state = true;
@@ -213,7 +196,6 @@ class _MultiplicationTableGameScreenState
     setState(() {
       _canAnswer = false;
       _isAnswering = true;
-      _selectedBubbleIndex = bubbleIndex;
       _userSelectedAnswers[_currentQuestionIndex] = chosenOpt.value;
     });
 
@@ -231,13 +213,6 @@ class _MultiplicationTableGameScreenState
         if (_combo > _maxCombo) _maxCombo = _combo;
         _questionResults[_currentQuestionIndex] = true;
 
-        if (_combo >= 4) {
-          _mascotMessage = 'Đúng liên tiếp ${_combo - 1} câu rồi! Bạn đỉnh quá!';
-        } else if (_combo >= 2) {
-          _mascotMessage = 'Chính xác! Chuỗi combo x$_combo!';
-        } else {
-          _mascotMessage = 'Đúng rồi, bạn giỏi lắm! Tiếp tục nào!';
-        }
       });
 
       // Giảm thời gian chờ chuyển câu: 380ms cho câu đúng, 550ms cho câu sai
@@ -246,7 +221,6 @@ class _MultiplicationTableGameScreenState
       setState(() {
         _combo = 1;
         _questionResults[_currentQuestionIndex] = false;
-        _mascotMessage = 'Chưa đúng rồi! Cố gắng ở câu tiếp theo nhé!';
       });
 
       Timer(const Duration(milliseconds: 550), _nextQuestion);
@@ -259,8 +233,7 @@ class _MultiplicationTableGameScreenState
     if (_currentQuestionIndex + 1 < _questions.length) {
       setState(() {
         _currentQuestionIndex++;
-        _selectedBubbleIndex = null;
-        _pendingChoiceIndex = null;
+          _pendingChoiceIndex = null;
         _showHint = false;
         _isAnswering = false;
         _canAnswer = false;
@@ -393,29 +366,6 @@ class _MultiplicationTableGameScreenState
   Widget _buildTableSelectionLobby() {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'Bảng Cửu Chương',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: 20,
-          ),
-        ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: GameSoundToggleButton(isPlayScreen: false),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -424,7 +374,7 @@ class _MultiplicationTableGameScreenState
             children: [
               // Hero Banner
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF0047AB), Color(0xFF0284C7)],
@@ -441,7 +391,18 @@ class _MultiplicationTableGameScreenState
                   ],
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Quay lại',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white24,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,23 +461,7 @@ class _MultiplicationTableGameScreenState
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: CachedNetworkImage(
-                          imageUrl: SupabaseConstants.getGameAssetUrl('Multiplication.webp'),
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                          errorWidget: (context, error, stackTrace) => const Center(
-                            child: Text(
-                              '✖️',
-                              style: TextStyle(fontSize: 34),
-                            ),
-                          ),
-                        ),
+                        child: Image.asset('ImageFolder/game_icon_Multiplication.webp', fit: BoxFit.contain),
                       ),
                     ),
                   ],

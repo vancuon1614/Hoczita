@@ -620,15 +620,38 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
             onPressed: _showQuitConfirmation,
           ),
           Expanded(
-            child: Text(
-              isMultiplayer ? 'Đấu Trường Sudoku' : 'Sudoku Trí Tuệ',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.baloo2(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    isMultiplayer ? 'Đấu Trường Sudoku' : 'Sudoku Trí Tuệ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'TOÁN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF002D77),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 4),

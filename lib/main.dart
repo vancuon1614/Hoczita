@@ -5,17 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/supabase_constants.dart';
 import 'core/services/supabase_service.dart';
-import 'core/services/api_service.dart';
 import 'core/services/vocab_sync_service.dart';
 import 'core/services/tts_service.dart';
 import 'features/onboarding/views/splash_screen.dart';
 import 'core/widgets/auth_sync_listener.dart';
 import 'core/widgets/global_chat_overlay.dart';
+import 'core/widgets/app_inactivity_guard.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  await ApiService.instance.init();
   await VocabSyncService.instance.init();
   await TtsService.instance.initPreferences();
 
@@ -60,8 +59,10 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         builder: (context, child) {
-          return GlobalChatOverlay(
-            child: child ?? const SizedBox.shrink(),
+          return AppInactivityGuard(
+            child: GlobalChatOverlay(
+              child: child ?? const SizedBox.shrink(),
+            ),
           );
         },
         home: const SplashScreen(),

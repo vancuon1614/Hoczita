@@ -70,8 +70,14 @@ Sau khi đăng nhập thành công, người dùng được đưa tới màn hì
   ◦  **Bài học Đếm số (Counting Lesson):** Màn hình xuất hiện các đồ vật thân thuộc (quả táo, chú gấu, ngôi sao, ô tô). Bé đếm số lượng và chạm vào đáp án đúng bên dưới kèm âm thanh reo mừng và hiệu ứng bung sao vàng.  
   ◦  **Bài học Thêm bớt (Math Ops Lesson):** Cung cấp phép tính cộng trừ từ phạm vi 10, 20 đến 100 với hình ảnh minh họa số lượng tăng/giảm trực quan giúp hình thành tư duy toán logic.  
 •  **Hình 2.4 – Khóa học Tiếng Anh (Cơ bản & Nâng cao):** Được thiết kế 2 tầng học tập:  
-  ◦  **Cơ bản (12 Chủ đề Từ vựng):** Động vật (Animals), Màu sắc (Colors), Hoa quả (Fruits), Gia đình (Family), Số đếm (Numbers), Trường học (School)... kèm hình ảnh 3D Clay rực rỡ.  
-  ◦  **Nâng cao (Flashcard 3D IPA & TTS):** Chạm vào thẻ bài học để lật mặt sau (3D Flip Card), xem phiên âm chuẩn quốc tế IPA, giải nghĩa và câu ví dụ; chạm Loa để nghe giọng đọc TTS chuẩn bản ngữ.
+  ◦  **Cơ bản (12 Chủ đề Từ vựng):** Động vật (Animals), Màu sắc (Colors), Hoa quả (Fruits), Gia đình (Family), Số đếm (Numbers), Trường học (School)... kèm hình ảnh 3D Clay rực rỡ và cơ chế không lặp thẻ trong một chu kỳ.  
+  ◦  **Nâng cao (Flashcard 3D IPA & TTS):** Lọc theo phân tầng trình độ CEFR (A1–B2), chạm vào thẻ để lật mặt sau (3D Flip Card), xem phiên âm chuẩn quốc tế IPA, giải nghĩa và câu ví dụ; chạm Loa để nghe giọng đọc TTS.
+
+### 2.3. Quét Tài Liệu OCR, Tạo Flashcard Cá Nhân & Thống Kê Tiến Độ Học Tập
+
+•  **Quét Tài Liệu Học Tập (OCR):** Từ tab Học tập, mở màn hình Quét tài liệu để chụp ảnh từ camera hoặc chọn từ thư viện. Ứng dụng tự động tiền xử lý ảnh (`OcrPreprocessor`: chuyển xám, tăng tương phản, xoay chỉnh hướng) rồi nhận dạng văn bản hệ chữ Latin trực tiếp trên thiết bị (Google ML Kit). Người học có thể hiệu đính lại chữ, nghe phát âm (TTS), hỏi trợ lý AI hoặc lưu vào **Kho tài liệu cá nhân** (nhận `+15 XP`).  
+•  **Tạo Flashcard & Ôn Tập Từ Tài Liệu:** Mở tài liệu đã lưu → chọn **Tạo Flashcard** để trích xuất danh sách từ gợi ý, nhập nghĩa tiếng Việt (hỗ trợ sửa/xoá/ghi chú thẻ, nhận `+10 XP`) và chuyển ngay sang 3 chế độ ôn tập (Lật thẻ, Ghép cặp từ–nghĩa, Sắp xếp chữ cái; hoàn thành nhận `+20 XP`).  
+•  **Bảng Thống Kê Tiến Độ (`LearningDashboardScreen`):** Chạm biểu tượng Thống kê ngay trên thanh tiêu đề tab Học tập để xem tổng XP, cấp độ, số tài liệu OCR, số flashcard, số sao trung bình, chuỗi ngày điểm danh liên tiếp và biểu đồ hoạt động 7 ngày gần nhất. Toàn bộ dữ liệu đệm trên thiết bị được cô lập riêng theo từng tài khoản.
 
 ---
 
@@ -86,7 +92,7 @@ HocDi AI là trợ lý học tập sư phạm ảo hoạt động 24/7, luôn đ
 •  **Hình 3.1 – Màn hình Trợ lý ảo HocDi AI (Tab Học tập hoặc Biểu tượng nổi):** Bao gồm các tiện ích tương tác nổi bật:  
   ◦  **Biểu tượng robot nổi toàn cục:** Nút robot HocDi luôn sẵn sàng hỗ trợ tại mọi màn hình học tập chính mà không làm gián đoạn bài học.  
   ◦  **Gợi ý câu hỏi nhanh (Quick Chips):** Cung cấp 3 nút bấm tiện lợi: 📖 Hỏi từ vựng (giải nghĩa từ kèm ví dụ), 🧮 Gợi ý giải toán (hướng dẫn tư duy đếm số mà không giải bài hộ), ✨ Lời động viên (tiếp thêm năng lượng học tập tích cực).  
-  ◦  **Tương tác hội thoại sư phạm thích ứng:** Khung nhập nội dung thân thiện, AI phản hồi tức thì với giọng văn dễ thương, bảo vệ an toàn nội dung giáo dục trẻ em.
+  ◦  **Tương tác hội thoại sư phạm & Hạn mức sử dụng:** Khung nhập nội dung thân thiện, AI phản hồi tức thì với giọng văn phù hợp học sinh. Yêu cầu gửi lên máy chủ được xác thực bằng phiên đăng nhập (JWT) và áp dụng hạn mức **tối đa 30 tin nhắn/ngày/người dùng** để bảo đảm ổn định dịch vụ; khi mất mạng vẫn hỗ trợ tra cứu từ vựng và tính toán cơ bản cục bộ.
 
 ---
 
@@ -105,11 +111,11 @@ Hệ thống Mini-games phong phú với 15 trò chơi rèn luyện phản xạ 
 | **Hình 4.4: Game Word Scramble** | **Hình 4.5: Game Magic Words** |
 
 •  **Hình 4.1 – Memory Match (Lật thẻ ghép cặp):** Trò chơi lật tìm các cặp thẻ tương ứng giữa từ tiếng Anh và hình ảnh 3D Clay, giúp củng cố trí nhớ không gian và từ vựng.  
-•  **Hình 4.2 – Picture Guess (Đoán tranh 4 lựa chọn):** Quan sát tranh ảnh gợi ý và chọn từ vựng đúng trong 4 phương án dưới áp lực đồng hồ đếm ngược.  
+•  **Hình 4.2 – Picture Guess (Đoán tranh 4 lựa chọn):** Quan sát tranh ảnh gợi ý (tự động hiển thị biểu tượng dự phòng khi mất mạng) và chọn từ vựng đúng trong 4 phương án.  
 •  **Hình 4.3 – English Crossword (Giải ô chữ tiếng Anh):** Trò chơi giải ô chữ theo hàng ngang và dọc dựa trên hình ảnh tranh vẽ trực quan.  
-•  **Hình 4.4 – Word Scramble (Ghép chữ cái xáo trộn):** Kéo ghép các chữ cái bị đảo lộn vị trí để tạo thành từ vựng tiếng Anh chính xác.  
-•  **Hình 4.5 – Magic Words (Ma trận tìm từ vựng):** Truy tìm các từ vựng ẩn giấu trong bảng ma trận chữ cái theo 3 cấp độ: Dễ, Vừa, Khó.  
-•  **Trò chơi bổ trợ khác:** Bao gồm Flashcard Speed Run (lật thẻ tốc độ 10 giây/câu) và Word Bubbles (chạm nổ bong bóng từ vựng).
+•  **Hình 4.4 – Word Scramble (Ghép chữ cái xáo trộn):** Chạm/ghép các chữ cái bị đảo lộn vị trí để tạo thành từ vựng tiếng Anh chính xác (hỗ trợ từ dài 3–10 chữ cái, không lộ đúng/sai giữa ván mà tổng kết chi tiết ở cuối ván).  
+•  **Hình 4.5 – Magic Words (Ma trận tìm từ vựng):** Truy tìm các từ vựng ẩn giấu trong bảng ma trận chữ cái theo 3 cấp độ hiển thị bằng nhãn văn bản chuẩn (đạt tương phản WCAG 2.1 AA).  
+•  **Trò chơi bổ trợ khác:** Bao gồm Flashcard Speed Run (lật thẻ tốc độ 10 câu).
 
 ### 4.2. Nhóm Trò chơi Toán học & Đấu trường Sudoku Trí tuệ Đa người chơi
 
@@ -117,27 +123,28 @@ Hệ thống Mini-games phong phú với 15 trò chơi rèn luyện phản xạ 
 | :---: | :---: | :---: |
 | **Hình 4.6: Game So Sánh Trái Phải** | **Hình 4.7: Bảng Cửu Chương Âm Thanh** | **Hình 4.8: Đấu trường Sudoku Online** |
 
-•  **Hình 4.6 – So Sánh Trái Phải & Tính Nhanh:** So sánh số lượng đồ vật hai bên để điền dấu `>`, `<`, `=` hoặc giải nhanh phép tính cộng trừ trong 7 giây.  
+•  **Hình 4.6 – So Sánh Trái Phải & Tính Nhanh:** So sánh số lượng đồ vật hai bên để điền dấu `>`, `<`, `=` hoặc giải nhanh 10 phép tính cộng trừ theo đồng hồ đếm xuôi tổng thời gian (`MM:SS`).  
 •  **Hình 4.7 – Bảng Cửu Chương Âm Thanh & Bong Bóng Toán Học:** Luyện tập bảng nhân từ 2 đến 9 kèm giọng đọc phát âm từng phép tính sống động và trò chơi chạm nổ bong bóng kết quả đúng.  
-•  **Hình 4.8 – Đấu trường Sudoku Trí Tuệ Đa người chơi (Sudoku Online & Room):** Cung cấp 2 chế độ thi đấu:  
-  ◦  **Chế độ Luyện tập Đơn:** Gồm 6 cấp độ từ Siêu Dễ (4x4) đến Chuyên Nghiệp (9x9) rèn luyện trí tuệ logic.  
-  ◦  **Chế độ Đấu trường Nhiều người (Multiplayer Room):** Người chơi nhấn "Tạo phòng mới" nhận mã phòng chia sẻ cho bạn bè, hoặc nhập mã phòng để cùng thi đấu giải Sudoku tính thời gian thực. Báo lỗi rõ ràng nếu sai mã phòng.  
-•  **Cơ chế tính điểm Sao & Hàng đợi lưu điểm ngoại tuyến:** Kết thúc mỗi ván chơi, hệ thống tự động đánh giá: 3 Sao (90-100%), 2 Sao (70-89%), 1 Sao (50-69%). Khi mất mạng, dịch vụ `GameScoreSyncService` lưu ngay điểm vào bộ nhớ máy và tự động đồng bộ lên Supabase khi có kết nối trở lại.
+•  **Hình 4.8 – Sudoku Trí Tuệ:** Rèn luyện tư duy logic theo các cấp độ từ Dễ đến Khó (giao diện chọn chế độ đạt chuẩn tương phản WCAG 2.1 AA), tích hợp nút bật/tắt âm thanh (`GameSoundToggleButton`) và đồng bộ điểm tự động qua `GameScoreSyncService` cả khi online lẫn offline.  
+•  **Cơ chế tính thời gian, chấm điểm chống lạm phát & Tự kết thúc ván (`ADR-07`, `ADR-08`):**  
+  ◦  Các mini-game dạng 10 câu hỏi sử dụng **đồng hồ đếm xuôi tổng thời gian (`MM:SS`)**, không tiết lộ đúng/sai giữa chừng mà báo cáo đối chiếu toàn bộ 10 câu ở màn hình **Tổng kết cuối ván**.  
+  ◦  **Thang điểm vừa phải chống lạm phát (`35–60 điểm/ván`):** `3–5 điểm/câu` tùy mức độ khó, cộng thêm điểm thưởng tốc độ (`+5` đến `+10 điểm`) chỉ khi làm đúng từ `6/10` câu trở lên trong thời gian chuẩn (`parTime`).  
+  ◦  **Chấm sao (`0–3 sao`):** `3 sao` (`>= 9` câu đúng trong `<= 1.2 × parTime`), `2 sao` (`>= 7` câu đúng hoặc `>= 9` câu quá giờ), `1 sao` (`>= 4` câu đúng), `0 sao` (`< 4` câu đúng).  
+  ◦  **Tự kết thúc khi treo `>= 10 phút` & Quy đổi XP (`ADR-06`, `ADR-08`):** Nếu người chơi không tương tác liên tục từ 10 phút trở lên, ván chơi tự động kết thúc an toàn, lưu các câu đã hoàn thành (`speedBonus = 0`) và thông báo lý do. Hoàn thành mini-game qua `GameScoreSyncService` đồng thời cộng XP tích luỹ theo số sao (`1 sao = +10 XP`, `2 sao = +15 XP`, `3 sao = +25 XP`, bài học Toán `+10 XP`); khi mất mạng, dữ liệu được lưu đệm cục bộ và tự động đồng bộ lên Supabase khi có kết nối trở lại.
 
 ---
 
-## CHƯƠNG 5: HỒ SƠ HỌC SINH, AVATAR 3D CLAY, TƯ VẤN 1:1 & BẢNG XẾP HẠNG PODIUM (TAB TÀI KHOẢN)
+## CHƯƠNG 5: HỒ SƠ HỌC SINH, AVATAR 3D CLAY & BẢNG XẾP HẠNG PODIUM (TAB TÀI KHOẢN)
 
-Chương này hướng dẫn quản lý thông tin học sinh, chọn Avatar 3D Clay ngộ nghĩnh, đặt lịch tư vấn trực tuyến với giáo viên chuyên môn và tra cứu bảng xếp hạng vinh danh Top học sinh xuất sắc.
+Chương này hướng dẫn quản lý thông tin học sinh, chọn Avatar 3D Clay ngộ nghĩnh và tra cứu bảng xếp hạng vinh danh Top học sinh xuất sắc.
 
-### 5.1. Hồ sơ cá nhân, Studio Avatar 3D Clay & Đặt lịch tư vấn 1:1 với Giáo viên
+### 5.1. Hồ sơ cá nhân & Studio Avatar 3D Clay
 
-| <img src="../ImageFolder/Designer.png" width="220"/> | <img src="../ImageFolder/hzt.png" width="220"/> |
-| :---: | :---: |
-| **Hình 5.1: Màn hình Hồ sơ & Avatar Studio 3D Clay** | **Hình 5.2: Đặt lịch Tư vấn 1:1 với Giáo viên** |
+| <img src="../ImageFolder/Designer.png" width="220"/> |
+| :---: |
+| **Hình 5.1: Màn hình Hồ sơ & Avatar Studio 3D Clay** |
 
-•  **Hình 5.1 – Màn hình Hồ Sơ Cá Nhân & Studio Avatar 3D Clay:** Theo dõi Họ tên, Email, Tổng điểm tích lũy và Thứ hạng hiện tại. Nhấn "Chỉnh sửa hồ sơ" để cập nhật tên mới hoặc chọn Avatar 3D Clay phong cách hoạt hình trong bộ sưu tập hoặc tải ảnh đại diện từ máy.  
-•  **Hình 5.2 – Đặt Lịch Tư Vấn 1:1 với Giáo Viên Chuyên Môn (Advising Booking):** Phụ huynh nhấn vào banner "Tư Vấn 1:1 Với Giáo Viên 🧑‍🏫", lựa chọn giáo viên chuyên môn (Toán học hoặc Tiếng Anh), chọn khung giờ phù hợp và nhập nội dung cần trao đổi rồi bấm Xác nhận đặt lịch.
+•  **Hình 5.1 – Màn hình Hồ Sơ Cá Nhân & Studio Avatar 3D Clay:** Theo dõi Họ tên, Email, Cấp độ (`Lv.X`) kèm thanh tiến độ XP hợp nhất (`ADR-06`), Tổng điểm tích lũy và Thứ hạng hiện tại. Nhấn "Chỉnh sửa hồ sơ" để cập nhật tên mới hoặc chọn Avatar 3D Clay trong bộ sưu tập hay tải ảnh đại diện từ máy.
 
 ### 5.2. Bảng xếp hạng Bục vinh danh 3D Podium & Đổi mật khẩu tài khoản
 
@@ -146,7 +153,7 @@ Chương này hướng dẫn quản lý thông tin học sinh, chọn Avatar 3D 
 | **Hình 5.3: Bục vinh danh Top 3 Podium & BXH** | **Hình 5.4: Màn hình Đổi mật khẩu đồng bộ NKS API** |
 
 •  **Hình 5.3 – Bảng Xếp Hạng Thành Viên & Bục Vinh Danh 3D Podium:** Vinh danh 3 học sinh có điểm số rèn luyện cao nhất hệ thống với vương miện Quán quân (Gold), Á quân (Silver), Quý quân (Bronze). Bộ lọc linh hoạt theo Tất cả thời gian, Tháng này, Năm nay và lọc theo từng mini-game yêu thích.  
-•  **Hình 5.4 – Màn hình Đổi Mật Khẩu & Đồng bộ NKS Central API:** Vào Chi tiết hồ sơ -> Đổi mật khẩu. Nhập mật khẩu hiện tại, nhập mật khẩu mới (có thể nhấn "Tạo mật khẩu ngẫu nhiên an toàn"). Hệ thống cập nhật Supabase Auth đồng thời đồng bộ sang NKS Central API của công ty.
+•  **Hình 5.4 – Màn hình Đổi Mật Khẩu:** Vào Chi tiết hồ sơ -> Đổi mật khẩu. Nhập mật khẩu hiện tại, nhập mật khẩu mới (tối thiểu 6 ký tự, không chứa khoảng trắng đầu/cuối). Hệ thống cập nhật trực tiếp qua Supabase Auth.
 
 ---
 
@@ -171,7 +178,7 @@ Bảng tổng hợp xử lý các tình huống lỗi thường gặp, yêu cầ
 
 | Thành phần | Cấu hình tối thiểu | Cấu hình đề nghị |
 | :--- | :--- | :--- |
-| **Hệ điều hành** | Android 8.0 (Oreo - API 26) trở lên | Android 11.0 / 12.0 / 13.0 / 14.0+ |
+| **Hệ điều hành (Android-only)** | Android 8.0 (Oreo - API 26) trở lên | Android 11.0 / 12.0 / 13.0 / 14.0+ *(không hỗ trợ iOS theo ADR-10; tự động thoát an toàn khi không tương tác `>= 15 phút` theo ADR-09)* |
 | **Bộ xử lý (CPU)** | Quad-core 1.5 GHz | Octa-core 2.0 GHz trở lên |
 | **Bộ nhớ RAM** | 2.0 GB RAM | 3.0 GB – 4.0 GB RAM trở lên |
 | **Dung lượng trống** | 150 MB bộ nhớ khả dụng | 300 MB bộ nhớ khả dụng |

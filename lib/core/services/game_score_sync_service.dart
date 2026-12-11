@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/game_code_registry.dart';
 import 'supabase_service.dart';
-import 'api_service.dart';
+import 'xp_service.dart';
 
 /// Service điều phối lưu và đồng bộ điểm số tự chủ giữa Local Cache và Supabase
 /// Tuân thủ nguyên tắc Offline-First, tự động lưu trữ 2 lớp và hiển thị Bảng xếp hạng tức thì
@@ -12,14 +12,26 @@ class GameScoreSyncService {
 
   static const String _pendingQueueKey = 'hoczita_pending_sync_scores_v1';
 
+  DateTime? _lastXpGrantAt;
+  String? _lastXpGrantSignature;
+
+  /// Quy đổi số sao mini-game sang EXP theo ADR-06: 1⭐=10, 2⭐=15, 3⭐=25 XP.
+  static int xpRewardForStars(int stars) {
+    if (stars >= 3) return 25;
+    if (stars == 2) return 15;
+    if (stars == 1) return 10;
+    return 0;
+  }
+
+  @visibleForTesting
+  void resetXpDedupeForTest() {
+    _lastXpGrantAt = null;
+    _lastXpGrantSignature = null;
+  }
+
   String _resolveMemberName(String? memberName) {
     if (memberName != null && memberName.trim().isNotEmpty) {
       return memberName.trim();
-    }
-    final nksName = ApiService.instance.cachedUserInfo?['name'] ??
-        ApiService.instance.cachedUserInfo?['username'];
-    if (nksName != null && nksName.toString().trim().isNotEmpty) {
-      return nksName.toString().trim();
     }
     final supaName = SupabaseService.instance.currentUsername;
     if (supaName != null && supaName.trim().isNotEmpty) {
@@ -43,6 +55,8 @@ class GameScoreSyncService {
     List<Map<String, dynamic>>? completionLog,
   }) async {
     final cleanCode = GameCodeRegistry.getCodeFromInternalName(gameCodeOrName);
+
+    bool savedSuccessfully = false;
 
     // 1. Tầng Local Cache (Ghi tức thì vào máy để Offline-First luôn mượt mà)
     try {
@@ -74,6 +88,7 @@ class GameScoreSyncService {
           await prefs.setInt(keyGameStars, stars);
         }
       }
+      savedSuccessfully = true;
     } catch (e) {
       debugPrint('[GameScoreSync] Lưu local cache error: $e');
     }
@@ -87,11 +102,35 @@ class GameScoreSyncService {
         durationSeconds: durationSeconds,
         completionLog: completionLog,
       );
+      savedSuccessfully = true;
     } catch (e) {
       debugPrint('[GameScoreSync] Lưu Supabase error: $e');
     }
 
-    // 3. Độc lập hoàn toàn: Điểm số đã lưu trữ bền vững qua Local Cache và Supabase Database
+    // 3. Hợp nhất Gamification Phương án A (ADR-06): Cộng EXP theo số sao sau khi lưu điểm thành công
+    if (savedSuccessfully) {
+      final xpReward = xpRewardForStars(stars);
+      if (xpReward > 0) {
+        final signature = '$cleanCode|$level|$score|$stars';
+        final now = DateTime.now();
+        final isDuplicate = _lastXpGrantSignature == signature &&
+            _lastXpGrantAt != null &&
+            now.difference(_lastXpGrantAt!) < const Duration(seconds: 2);
+        if (!isDuplicate) {
+          _lastXpGrantSignature = signature;
+          _lastXpGrantAt = now;
+          try {
+            await XpService.instance.addXp(
+              xpReward,
+              reason: 'game_$cleanCode',
+            );
+          } catch (e) {
+            debugPrint('[GameScoreSync] Cộng EXP error: $e');
+          }
+        }
+      }
+    }
+
     debugPrint('[GameScoreSync] Lưu điểm hoàn tất: $cleanCode -> $score điểm');
   }
 

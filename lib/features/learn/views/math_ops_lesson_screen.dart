@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/pastel_toy_card.dart';
-import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/services/xp_service.dart';
 import '../services/learning_progress_service.dart';
 
 class MathOpQuestion {
@@ -41,15 +40,15 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
   late MathOpQuestion _currentQuestionData;
   int _currentQuestion = 1;
   int _correctAnswers = 0;
-  bool get _isSoundEnabled => TtsService.instance.isEnabled;
 
-  int? _selectedChoiceIndex;
+  int? _pendingChoiceIndex;
+  bool _showHint = false;
+  bool _roundAudioEnabled = true;
   bool _isAnswering = false;
   bool _canAnswer = false; // Khóa chặn spam đáp án
   bool _isGameOver = false;
 
   late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
 
   @override
   void initState() {
@@ -57,9 +56,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.04).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
     );
     _generateNewQuestion();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -115,7 +111,8 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
         choices: choices,
         ttsPrompt: prompt,
       );
-      _selectedChoiceIndex = null;
+      _pendingChoiceIndex = null;
+      _showHint = false;
       _isAnswering = false;
       _canAnswer = false; // Tạm khóa để tránh spam tap từ câu trước
     });
@@ -131,7 +128,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
   }
 
   void _speakCurrentQuestion({bool forced = false}) {
-    if (!_isSoundEnabled && !forced) return;
+    if (!_roundAudioEnabled && !forced) return;
     TtsService.instance.stopAll(); // Dọn dẹp hàng đợi trước khi đọc câu mới
     TtsService.instance.speakVietnamese(_currentQuestionData.ttsPrompt, forced: forced);
   }
@@ -146,7 +143,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
     setState(() {
       _canAnswer = false;
       _isAnswering = true;
-      _selectedChoiceIndex = index;
     });
 
     _animController.forward(from: 0.0);
@@ -162,12 +158,14 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       if (_currentQuestion < _totalQuestions) {
         setState(() {
           _currentQuestion++;
-          _selectedChoiceIndex = null;
+          _pendingChoiceIndex = null;
+      _showHint = false;
           _isAnswering = false;
           _generateNewQuestion();
         });
         _speakCurrentQuestion();
       } else {
+        XpService.instance.addXp(10, reason: 'lesson_math_ops');
         setState(() {
           _isGameOver = true;
         });
@@ -179,7 +177,8 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
     setState(() {
       _currentQuestion = 1;
       _correctAnswers = 0;
-      _selectedChoiceIndex = null;
+      _pendingChoiceIndex = null;
+      _showHint = false;
       _isAnswering = false;
       _canAnswer = false;
       _isGameOver = false;
@@ -232,224 +231,198 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
     }
 
     final q = _currentQuestionData;
+    const optionLetters = ['A', 'B', 'C', 'D'];
+    final canSubmit = _canAnswer && !_isAnswering && _pendingChoiceIndex != null;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'Thêm Bớt Vui Nhộn',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF00375A),
-            fontSize: 20,
-          ),
+    Widget buildContent(bool isCompactHeight) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          isCompactHeight ? 8 : 10,
+          16,
+          isCompactHeight ? 8 : 12,
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: _showQuitConfirmation,
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GameSoundToggleButton(
-              padding: EdgeInsets.zero,
-              onToggled: (enabled) {
-                if (enabled) {
-                  _speakCurrentQuestion();
-                } else {
-                  TtsService.instance.stopAll();
-                }
-              },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Unified Cobalt Header
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      IconButton.filledTonal(
+                        tooltip: 'Quay lại',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white24,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: _showQuitConfirmation,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Thêm Bớt Vui Nhộn',
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.baloo2(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'TOÁN',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF002D77),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildHeaderMetric('Câu', '$_currentQuestion / $_totalQuestions'),
+                      const SizedBox(width: 8),
+                      _buildHeaderMetric('Đúng', '$_correctAnswers'),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isShortScreen = constraints.maxHeight < 560;
+            SizedBox(height: isCompactHeight ? 8 : 12),
 
-            final subHeader = Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('🎯', style: TextStyle(fontSize: 13)),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Câu hỏi $_currentQuestion/$_totalQuestions',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0284C7),
-                        ),
-                      ),
-                    ],
-                  ),
+            // 2. Main White Question Card
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.border),
                 ),
-
-                // Số câu trả lời đúng đã tích lũy
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFBBF7D0)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF16A34A)),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Đã đúng: $_correctAnswers/$_totalQuestions',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF16A34A),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-
-            if (isShortScreen) {
-              return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    subHeader,
-                    const SizedBox(height: 12),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 180, maxHeight: 260),
-                      child: _buildProblemArena(q),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                _showHint ? 'GỢI Ý: Tính hàng đơn vị trước, hàng chục sau' : 'THÊM BỚT',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.4,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: _roundAudioEnabled ? 'Tắt giọng đọc' : 'Bật giọng đọc',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: _roundAudioEnabled
+                                ? AppColors.primaryLight
+                                : const Color(0xFFFEE2E2),
+                            foregroundColor: _roundAudioEnabled
+                                ? AppColors.primary
+                                : const Color(0xFFDC2626),
+                          ),
+                          onPressed: () {
+                            setState(() => _roundAudioEnabled = !_roundAudioEnabled);
+                            if (_roundAudioEnabled) {
+                              _speakCurrentQuestion(forced: true);
+                            } else {
+                              TtsService.instance.stopAll();
+                            }
+                          },
+                          icon: Icon(
+                            _roundAudioEnabled
+                                ? Icons.volume_up_rounded
+                                : Icons.volume_off_rounded,
+                            size: 20,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 180, maxHeight: 240),
-                      child: _buildBubbleGrid(q),
-                    ),
-                    const SizedBox(height: 14),
-                    _buildBottomProgressDots(),
-                  ],
-                ),
-              );
-            }
-
-            final arenaFlex = constraints.maxHeight < 680 ? 1 : 4;
-            final gridFlex = constraints.maxHeight < 680 ? 1 : 3;
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  subHeader,
-                  const SizedBox(height: 16),
-                  Expanded(
-                    flex: arenaFlex,
-                    child: _buildProblemArena(q),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    flex: gridFlex,
-                    child: _buildBubbleGrid(q),
-                  ),
-                  const SizedBox(height: 14),
-                  _buildBottomProgressDots(),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProblemArena(MathOpQuestion q) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFCCE3F5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00629D).withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // Glossy pill reflection
-          Positioned(
-            top: 0,
-            left: 0,
-            child: Transform.rotate(
-              angle: -0.26,
-              child: Container(
-                width: 24,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF00629D).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ),
-
-          // Question content
-          Center(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Hãy tính nhanh kết quả của phép tính:',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.baloo2(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF00375A),
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(4, 10, 10, 10),
                       child: Text(
-                        '${q.num1} ${q.operator} ${q.num2} = ?',
+                        'Hãy tính nhanh kết quả của phép tính:',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.baloo2(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF00375A),
-                          letterSpacing: 1.5,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 17,
                           height: 1.25,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${q.num1} ${q.operator} ${q.num2} = ?',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.baloo2(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.primary,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -457,126 +430,199 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+            SizedBox(height: isCompactHeight ? 8 : 12),
 
-  Widget _buildBubbleGrid(MathOpQuestion q) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final availableHeight = constraints.maxHeight;
-        const crossAxisSpacing = 14.0;
-        const mainAxisSpacing = 14.0;
+            // 3. Soft Blue 2x2 Answer Grid
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'CHỌN ĐÁP ÁN ĐÚNG',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (int row = 0; row < 2; row++) ...[
+                    if (row > 0) const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (int col = 0; col < 2; col++) ...[
+                          if (col > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                final idx = row * 2 + col;
+                                if (idx >= q.choices.length) return const SizedBox.shrink();
+                                final label = '${q.choices[idx]}';
+                                final isSelected = _pendingChoiceIndex == idx;
+                                return InkWell(
+                                  onTap: (!_canAnswer || _isAnswering)
+                                      ? null
+                                      : () => setState(() => _pendingChoiceIndex = idx),
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 140),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? AppColors.background : AppColors.surface,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: isSelected ? AppColors.primary : AppColors.border,
+                                        width: isSelected ? 2.0 : 1.5,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 28,
+                                          height: 28,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? AppColors.primary : AppColors.primaryLight,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Text(
+                                            optionLetters[idx % optionLetters.length],
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: isSelected ? Colors.white : AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            label,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 34),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            SizedBox(height: isCompactHeight ? 8 : 12),
 
-        double aspectRatio = 1.35;
-        if (availableHeight.isFinite && availableHeight > 0) {
-          final itemWidth = (availableWidth - crossAxisSpacing) / 2;
-          final itemHeight = (availableHeight - mainAxisSpacing) / 2;
-          if (itemHeight > 0 && itemWidth > 0) {
-            aspectRatio = (itemWidth / itemHeight).clamp(1.05, 2.8);
-          }
-        }
-
-        return GridView.builder(
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 4,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: crossAxisSpacing,
-            mainAxisSpacing: mainAxisSpacing,
-            childAspectRatio: aspectRatio,
-          ),
-          itemBuilder: (context, index) {
-            return _buildBubbleItem(index, q);
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildBubbleItem(int index, MathOpQuestion q) {
-    final choiceValue = q.choices[index];
-    final isSelected = (_selectedChoiceIndex == index);
-    final labels = ['(A)', '(B)', '(C)', '(D)'];
-    final colors = PastelToyCardColor.standardFour;
-
-    Widget card = PastelToyCard(
-      label: labels[index % 4],
-      title: '$choiceValue',
-      colorConfig: colors[index % 4],
-      isSelected: isSelected,
-      isCorrect: null, // Tắt tự động chọn/tiết lộ đáp án khi chơi, xem ở report cuối cùng
-      height: null,
-      onTap: (!_canAnswer || _isAnswering) ? null : () => _handleChoiceTap(index),
-    );
-
-    if (isSelected) {
-      card = ScaleTransition(
-        scale: _scaleAnimation,
-        child: card,
+            // 4. Bottom Dock: Gợi ý + Trả lời
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _showHint = !_showHint),
+                    icon: const Icon(Icons.lightbulb_rounded, size: 18),
+                    label: const Text('Gợi ý', style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _showHint ? AppColors.primaryLight : AppColors.surface,
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: canSubmit ? () => _handleChoiceTap(_pendingChoiceIndex!) : null,
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Trả lời', style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppColors.textSecondary.withValues(alpha: 0.45),
+                      disabledForegroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
     }
 
-    return card;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompactHeight = constraints.maxHeight < 600;
+                if (isCompactHeight) {
+                  return SingleChildScrollView(
+                    child: SizedBox(height: 600, child: buildContent(true)),
+                  );
+                }
+                return SizedBox(height: constraints.maxHeight, child: buildContent(false));
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _buildBottomProgressDots() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFEF9C3),
-              shape: BoxShape.circle,
+  Widget _buildHeaderMetric(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
-            alignment: Alignment.center,
-            child: const Text('🐝', style: TextStyle(fontSize: 18)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Row(
-              children: List.generate(
-                _totalQuestions,
-                (i) {
-                  final bool isDone = i < _currentQuestion - 1;
-                  final bool isCurrent = i == _currentQuestion - 1;
-                  return Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 1.0),
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: isCurrent
-                            ? const Color(0xFFF59E0B)
-                            : (isDone
-                                ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
-                                : const Color(0xFFE2E8F0)),
-                        borderRadius: BorderRadius.circular(2.5),
-                      ),
-                    ),
-                  );
-                },
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -654,10 +700,10 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                           icon: Icons.check_circle_rounded,
                         ),
                         _buildStatBox(
-                          title: 'Điểm',
-                          value: '+${_correctAnswers * 10}',
+                          title: 'Tỉ lệ đúng',
+                          value: '${((_correctAnswers / _totalQuestions) * 100).round()}%',
                           color: AppColors.primary,
-                          icon: Icons.stars_rounded,
+                          icon: Icons.percent_rounded,
                         ),
                       ],
                     ),

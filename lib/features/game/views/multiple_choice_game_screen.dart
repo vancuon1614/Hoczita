@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
@@ -13,9 +12,11 @@ import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/game_question.dart';
 import '../constants/game_content.dart';
+import '../widgets/floating_shapes_counting_board.dart';
 import '../utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'common/mini_game_rank_banner.dart';
+import 'common/mini_game_image.dart';
 
 class MultipleChoiceGameScreen extends ConsumerStatefulWidget {
   final String gameName;
@@ -53,6 +54,8 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   int? _selectedChoiceIndex;
   bool _hasAnswered = false;
   bool _canAnswer = false; // Khóa chặn spam đáp án
+  bool _questionImageReady = true;
+  bool _answerDelayElapsed = false;
   bool _isTransitioning = false; // Đang trong quá trình chuyển câu hỏi
   bool _isGameOver = false;
   bool _isSavingScore = false;
@@ -98,7 +101,6 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
       _gameActiveNotifier?.state = true;
-      _precacheImages();
     });
   }
 
@@ -134,24 +136,25 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       final idleSeconds = DateTime.now().difference(_lastInteractionAt).inSeconds;
       if (idleSeconds >= kMiniGameIdleTimeoutSeconds) {
         _endGameAndSaveScore(autoEndedByIdle: true);
-      } else {
+      } else if (_questionImageReady) {
         _gameStopwatch.start();
       }
     }
   }
 
   void _precacheImages() {
-    for (final q in widget.questions) {
-      final asset = q.visualAsset;
-      if (asset != null && mounted) {
-        if (asset.startsWith('http://') || asset.startsWith('https://')) {
-          precacheImage(CachedNetworkImageProvider(asset), context, onError: (_, _) {});
-        } else if (asset.startsWith('assets/') || asset.startsWith('ImageFolder/')) {
-          precacheImage(AssetImage(asset), context, onError: (_, _) {});
-        }
-      }
-    }
+    unawaited(GameImageSource.prefetch(
+      context,
+      widget.questions.skip(_currentQuestionIndex + 1).take(2)
+          .map((question) => question.visualAsset)
+          .whereType<String>()
+          .where(_isImageSource),
+    ));
   }
+
+  bool _isImageSource(String source) =>
+      source.startsWith('http://') || source.startsWith('https://') ||
+      source.startsWith('assets/') || source.startsWith('ImageFolder/');
 
   @override
   void dispose() {
@@ -169,6 +172,14 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   }
 
   void _startQuestion() {
+    final source = widget.questions[_currentQuestionIndex].visualAsset ?? '';
+    _questionImageReady = !(_isPictureGuess || _isFlashcardSpeed) || !_isImageSource(source);
+    _answerDelayElapsed = false;
+    if (_questionImageReady) {
+      _gameStopwatch.start();
+    } else {
+      _gameStopwatch.stop();
+    }
     setState(() {
       _selectedChoiceIndex = null;
       _hasAnswered = false;
@@ -178,15 +189,37 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     });
 
     _speakCurrentQuestion();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isGameOver) _precacheImages();
+    });
 
     // Buffer 300ms chống spam: loại bỏ triệt để các cú chạm liên tục sót lại
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted && !_hasAnswered && !_isTransitioning && !_isGameOver) {
         setState(() {
-          _canAnswer = true;
+          _answerDelayElapsed = true;
+          _canAnswer = _questionImageReady;
         });
       }
     });
+  }
+
+  void _onQuestionImageReady(String source, bool ready) {
+    if (!mounted || _isGameOver || _isTransitioning ||
+        widget.questions[_currentQuestionIndex].visualAsset != source) {
+      return;
+    }
+    setState(() {
+      _questionImageReady = ready;
+      _canAnswer = ready && _answerDelayElapsed && !_hasAnswered;
+    });
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (ready && !_isQuitDialogOpen &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed)) {
+      _gameStopwatch.start();
+    } else {
+      _gameStopwatch.stop();
+    }
   }
 
   void _speakCurrentQuestion() {
@@ -586,19 +619,24 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
 
   Widget _buildPictureGuessLayout(GameQuestion currentQuestion) {
     final asset = currentQuestion.visualAsset ?? '';
+    final countingScene = CountingSceneData.tryParse(asset);
     final isMath = _isMathTemplateGame;
     final quotedWord = _isFlashcardSpeed
         ? RegExp(r'"([^"]+)"').firstMatch(currentQuestion.prompt)?.group(1)
         : null;
     final vocabKey = quotedWord ?? currentQuestion.correctAnswer;
-    final topicLabel = isMath
-        ? (widget.gameName == 'counting'
-            ? 'Đếm từng hình từ trái sang phải'
-            : 'Tính hàng đơn vị trước, hàng chục sau')
-        : _resolvePictureGuessTopic(vocabKey);
-    final defaultTag = isMath
-        ? (widget.gameName == 'counting' ? 'ĐẾM SỐ' : 'TÍNH NHANH')
-        : (_isFlashcardSpeed ? 'FLASHCARD' : 'VOCABULARY');
+    final topicLabel = countingScene != null
+        ? countingScene.hintText
+        : isMath
+            ? (widget.gameName == 'counting'
+                ? 'Đếm từng hình từ trái sang phải'
+                : 'Tính hàng đơn vị trước, hàng chục sau')
+            : _resolvePictureGuessTopic(vocabKey);
+    final defaultTag = countingScene != null
+        ? countingScene.tagLabel
+        : isMath
+            ? (widget.gameName == 'counting' ? 'ĐẾM SỐ' : 'TÍNH NHANH')
+            : (_isFlashcardSpeed ? 'FLASHCARD' : 'VOCABULARY');
     final liveScore = _correctAnswersCount * _scoringConfig.pointsPerCorrect;
     const optionLetters = ['A', 'B', 'C', 'D'];
     final canSubmit = _canAnswer && !_hasAnswered && !_isTransitioning && _selectedChoiceIndex != null;
@@ -1017,6 +1055,10 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   }
 
   Widget _buildMathTemplateVisual(String asset) {
+    final countingScene = CountingSceneData.tryParse(asset);
+    if (countingScene != null) {
+      return FloatingShapesCountingBoard(scene: countingScene);
+    }
     final isCounting = widget.gameName == 'counting';
     final items = asset.characters.where((c) => c.trim().isNotEmpty).toList();
     return Container(
@@ -1068,44 +1110,19 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
         final maxW = imgConstraints.maxWidth.isFinite
             ? imgConstraints.maxWidth
             : 280.0;
-        final emojiFallback = GameContent.getVocabEmoji(correctAnswer);
-        final fallback = Container(
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            emojiFallback,
-            style: TextStyle(fontSize: (min(maxW, maxH) * 0.48).clamp(36.0, 76.0)),
-          ),
-        );
-
-        Widget content;
-        if (asset.startsWith('http://') || asset.startsWith('https://')) {
-          content = CachedNetworkImage(
-            imageUrl: asset,
-            fit: BoxFit.contain,
-            fadeInDuration: const Duration(milliseconds: 150),
-            fadeOutDuration: const Duration(milliseconds: 150),
-            placeholder: (_, _) => fallback,
-            errorWidget: (_, _, _) => fallback,
-          );
-        } else if (asset.startsWith('assets/') || asset.startsWith('ImageFolder/')) {
-          content = Image.asset(
-            asset,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => fallback,
-          );
-        } else {
-          content = Center(
-            child: Text(
-              asset,
-              style: TextStyle(fontSize: (min(maxW, maxH) * 0.52).clamp(40.0, 84.0)),
-            ),
-          );
-        }
-
+        final isImage = _isImageSource(asset);
+        final Widget content = isImage
+            ? MiniGameImage(
+                key: ValueKey((asset, _currentQuestionIndex)),
+                source: asset,
+                onReadyChanged: (ready) => _onQuestionImageReady(asset, ready),
+              )
+            : Center(
+                child: Text(
+                  asset,
+                  style: TextStyle(fontSize: (min(maxW, maxH) * 0.52).clamp(40.0, 84.0)),
+                ),
+              );
         return SizedBox(
           key: const Key('picture-guess-image'),
           width: maxW,
@@ -1164,97 +1181,17 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
     double? width,
     double fontSize = 54.0,
     double borderRadius = 20.0,
-    String? fallbackEmoji,
   }) {
     final double targetWidth = size ?? width ?? height ?? 136.0;
     final double targetHeight = size ?? height ?? width ?? 136.0;
 
-    if (asset.startsWith('http://') || asset.startsWith('https://')) {
-      return Container(
+    if (_isImageSource(asset)) {
+      return SizedBox(
         width: targetWidth,
         height: targetHeight,
-        decoration: BoxDecoration(
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: CachedNetworkImage(
-          imageUrl: asset,
-          width: targetWidth,
-          height: targetHeight,
-          fit: BoxFit.cover,
-          fadeInDuration: const Duration(milliseconds: 150),
-          fadeOutDuration: const Duration(milliseconds: 150),
-          memCacheWidth: 400,
-          memCacheHeight: 400,
-          imageBuilder: (context, imageProvider) => Container(
-            width: targetWidth,
-            height: targetHeight,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(borderRadius),
-              image: DecorationImage(
-                image: imageProvider,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          placeholder: (context, url) => Container(
-            width: targetWidth,
-            height: targetHeight,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(borderRadius),
-            ),
-            child: const Center(
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
-          ),
-          errorWidget: (context, url, error) => Container(
-            width: targetWidth,
-            height: targetHeight,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(borderRadius),
-            ),
-            child: Center(
-              child: fallbackEmoji != null
-                  ? Text(fallbackEmoji, style: TextStyle(fontSize: fontSize))
-                  : const Icon(
-                Icons.broken_image_rounded,
-                color: AppColors.error,
-                size: 40,
-              ),
-            ),
-          ),
-        ),
-      );
-    } else if (asset.startsWith('assets/') || asset.startsWith('ImageFolder/')) {
-      return Container(
-        width: targetWidth,
-        height: targetHeight,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Image.asset(
-          asset,
-          width: targetWidth,
-          height: targetHeight,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Container(
-            width: targetWidth,
-            height: targetHeight,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(borderRadius),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.broken_image_rounded,
-                color: AppColors.error,
-                size: 40,
-              ),
-            ),
-          ),
+          child: MiniGameImage(source: asset),
         ),
       );
     } else {
@@ -1333,9 +1270,6 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
             asset,
             size: 140.0,
             borderRadius: 20.0,
-            fallbackEmoji: widget.gameName == 'picture_guess'
-                ? GameContent.getVocabEmoji(question.correctAnswer)
-                : null,
           )
         else
           Container(
@@ -1783,7 +1717,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       Navigator.pop(context);
     } else if (!_isGameOver) {
       _recordInteraction();
-      _gameStopwatch.start();
+      if (_questionImageReady) _gameStopwatch.start();
     }
   }
 
@@ -2149,7 +2083,6 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
                             question.visualAsset!,
                             height: 80.0,
                             fontSize: 34,
-                            fallbackEmoji: GameContent.getVocabEmoji(question.correctAnswer),
                           ),
                       ],
                       if (question.comparisonLeft != null && question.comparisonRight != null) ...[

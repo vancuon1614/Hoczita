@@ -1301,8 +1301,24 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
                     'Bong Bóng Toán Học',
                     style: GoogleFonts.baloo2(
                       fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       color: MathBubblesColors.primaryCobalt,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F0FE),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'TOÁN',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF002D77),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -2228,14 +2244,14 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
                       border: Border.all(color: const Color(0xFFFDE68A), width: 2),
                     ),
                     alignment: Alignment.center,
-                    child: const Text('🏆', style: TextStyle(fontSize: 38)),
+                    child: const Text('🏆', style: TextStyle(fontSize: 40)),
                   ),
                   const SizedBox(height: 16),
 
                   Text(
                     'Giỏi lắm!',
                     style: GoogleFonts.baloo2(
-                      fontSize: 26,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
                       color: MathBubblesColors.textPrimary,
                     ),
@@ -2244,9 +2260,9 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
                   Text(
                     'Con đã nổ $_poppedCount quả bóng',
                     style: GoogleFonts.baloo2(
-                      fontSize: 16,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: MathBubblesColors.textSecondary,
+                      color: const Color(0xFF334155),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -2286,6 +2302,7 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
                   const SizedBox(height: 16),
 
                   MiniGameRankBanner(
+                    emphasized: true,
                     gameName: 'math_bubbles',
                     gameTitle: 'Bong Bóng Toán Học',
                     currentScore: _score,
@@ -2304,9 +2321,9 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
                     child: Text(
                       'Về Trang Chủ',
                       style: GoogleFonts.baloo2(
-                        fontSize: 15,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: MathBubblesColors.textSecondary,
+                        color: const Color(0xFF334155),
                       ),
                     ),
                   ),
@@ -2324,14 +2341,14 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
       children: [
         Text(
           label,
-          style: GoogleFonts.baloo2(fontSize: 12, color: MathBubblesColors.textSecondary),
+          style: GoogleFonts.baloo2(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
         ),
         Text(
           value,
           style: GoogleFonts.baloo2(
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: MathBubblesColors.textPrimary,
+            color: const Color(0xFF1E293B),
           ),
         ),
       ],

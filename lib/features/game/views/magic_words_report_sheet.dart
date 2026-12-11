@@ -137,7 +137,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                     Text(
                       'New Record!',
                       style: GoogleFonts.baloo2(
-                        fontSize: 26,
+                        fontSize: 28,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF1E293B),
                       ),
@@ -145,7 +145,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                     const SizedBox(width: 4),
                     const Text(
                       '⚡',
-                      style: TextStyle(fontSize: 22),
+                      style: TextStyle(fontSize: 24),
                     ),
                   ],
                 ),
@@ -162,8 +162,8 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                   'You conquered the word matrix with incredible speed!',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.baloo2(
-                    fontSize: 14,
-                    color: const Color(0xFF64748B),
+                    fontSize: 16,
+                    color: const Color(0xFF334155),
                     fontWeight: FontWeight.w500,
                     height: 1.3,
                   ),
@@ -234,7 +234,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                                           Text(
                                             'Station ${index + 1}: ${word.toUpperCase()}',
                                             style: GoogleFonts.baloo2(
-                                              fontSize: 15,
+                                              fontSize: 17,
                                               fontWeight: FontWeight.bold,
                                               color: const Color(0xFF1E293B),
                                             ),
@@ -252,7 +252,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                                             child: Text(
                                               '+25 XP',
                                               style: GoogleFonts.baloo2(
-                                                fontSize: 12,
+                                                fontSize: 14,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF059669),
                                               ),
@@ -264,7 +264,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                                       Text(
                                         speedText,
                                         style: GoogleFonts.baloo2(
-                                          fontSize: 13,
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w500,
                                           color: Colors.grey.shade500,
                                         ),
@@ -303,6 +303,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
 
                       // Leaderboard Rank Banner
                       MiniGameRankBanner(
+                        emphasized: true,
                         gameName: 'magic_words',
                         gameTitle: 'Magic Words',
                         currentScore: widget.score,
@@ -318,7 +319,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                     Text(
                       'Completion Time: ${_formatDuration(widget.secondsElapsed)}',
                       style: GoogleFonts.baloo2(
-                        fontSize: 15,
+                        fontSize: 17,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF334155),
                       ),
@@ -355,7 +356,7 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                       child: Text(
                         'Play Again',
                         style: GoogleFonts.baloo2(
-                          fontSize: 18,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                           height: 1.2,
                         ),
@@ -369,9 +370,9 @@ class _MagicWordsReportSheetState extends State<MagicWordsReportSheet> {
                   child: Text(
                     'Main Menu',
                     style: GoogleFonts.baloo2(
-                      fontSize: 16,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF64748B),
+                      color: const Color(0xFF334155),
                     ),
                   ),
                 ),

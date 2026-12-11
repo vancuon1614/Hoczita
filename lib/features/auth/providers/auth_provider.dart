@@ -1,32 +1,7 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../core/constants/supabase_constants.dart';
 import '../../../core/services/supabase_service.dart';
-import '../../../core/services/api_service.dart';
-
-Future<void> syncSupabaseSession(String companyAccessToken) async {
-  final res = await http.post(
-    Uri.parse(
-      'https://sinqzsswmecneliyjfrg.supabase.co/functions/v1/exchange-session',
-    ),
-    headers: {'Content-Type': 'application/json'},
-    body: jsonEncode({'company_access_token': companyAccessToken}),
-  );
-
-  if (res.statusCode != 200) {
-    throw Exception('Không lấy được session Supabase: ${res.body}');
-  }
-
-  final data = jsonDecode(res.body);
-  final refreshToken = data['refresh_token'] as String;
-
-  // In Supabase V2/Flutter, setSession updates the session.
-  await Supabase.instance.client.auth.setSession(refreshToken);
-}
 
 enum AuthStatus { unauthenticated, authenticating, authenticated }
 
@@ -44,36 +19,14 @@ class AuthState {
   });
 
   factory AuthState.initial() {
-    final apiService = ApiService.instance;
     final service = SupabaseService.instance;
 
-    if (apiService.hasToken) {
-      // NKS API là Source of Truth (SOT) với độ ưu tiên mức độ cao nhất.
-      // Tuy nhiên, nếu Supabase bị mất session (desync), chúng ta phải buộc user
-      // đăng nhập lại để session 2 bên đồng bộ (liên kết tài khoản).
-      if (!service.hasSession) {
-        apiService.clearSession(); // Xóa token cũ
-        return AuthState(
-          status: AuthStatus.unauthenticated,
-          errorMessage:
-              'Phiên đăng nhập yêu cầu đồng bộ bảo mật. Vui lòng đăng nhập lại!',
-        );
-      }
-
-      final userInfo = apiService.cachedUserInfo;
-      final email = userInfo?['email'] ?? '';
-      final username =
-          userInfo?['name'] ?? userInfo?['username'] ?? email.split('@')[0];
+    if (service.hasSession) {
       return AuthState(
         status: AuthStatus.authenticated,
-        email: email.isNotEmpty ? email : 'guest@hoczita.edu.vn',
-        username: username.isNotEmpty ? username : 'Học sinh',
+        email: service.currentUserEmail,
+        username: service.currentUsername,
       );
-    }
-
-    // Nếu NKS mất token mà Supabase vẫn còn -> Xóa luôn Supabase để bảo vệ SOT
-    if (service.hasSession) {
-      service.signOut();
     }
 
     return AuthState(status: AuthStatus.unauthenticated);
@@ -103,40 +56,6 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   void checkCurrentSession() {
-    final apiService = ApiService.instance;
-    if (apiService.hasToken) {
-      final userInfo = apiService.cachedUserInfo;
-      final email = userInfo?['email'] ?? '';
-      final username =
-          userInfo?['name'] ?? userInfo?['username'] ?? email.split('@')[0];
-      final avatar = (userInfo?['avatar'] ?? '').toString().trim();
-
-      // Tự động kiểm tra và đồng bộ avatar từ API NKS lên Supabase nếu có session
-      if (avatar.isNotEmpty && _service.hasSession) {
-        final userId = _service.client.auth.currentUser?.id;
-        if (userId != null) {
-          _service.client
-              .from(SupabaseConstants.tableProfiles)
-              .update({
-                'avatar_url': avatar,
-                'username': username,
-                'updated_at': DateTime.now().toIso8601String(),
-              })
-              .eq('id', userId)
-              .catchError((e) {
-                debugPrint('Lỗi auto-sync avatar lên Supabase: $e');
-              });
-        }
-      }
-
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        email: email.isNotEmpty ? email : 'guest@hoczita.edu.vn',
-        username: username.isNotEmpty ? username : 'Học sinh',
-      );
-      return;
-    }
-
     if (_service.hasSession) {
       state = AuthState(
         status: AuthStatus.authenticated,
@@ -168,66 +87,20 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<bool> signIn(String email, String password) async {
     state = state.copyWith(status: AuthStatus.authenticating);
     try {
-      // 1. Ưu tiên đăng nhập trực tiếp qua Supabase (Hạ tầng đám mây chính thức của dự án)
-      try {
-        final success = await _service.signIn(email: email, password: password);
-        if (success) {
-          state = AuthState(
-            status: AuthStatus.authenticated,
-            email: _service.currentUserEmail,
-            username: _service.currentUsername,
-          );
-          return true;
-        }
-      } catch (supaError) {
-        debugPrint('Supabase Sign In failed: $supaError');
-      }
-
-      // 2. Dự phòng: Thử đăng nhập qua NKS API nếu là tài khoản cũ
-      try {
-        final response = await ApiService.instance.login(
-          username: email,
-          password: password,
-        ).timeout(const Duration(seconds: 4));
-        final bool isSuccess =
-            response['success'] ?? (response['error'] == null);
-        if (isSuccess && ApiService.instance.hasToken) {
-          final userInfo = ApiService.instance.cachedUserInfo;
-          final rawEmail = userInfo?['email'];
-          String userEmail = (rawEmail != null && rawEmail.isNotEmpty)
-              ? rawEmail
-              : email;
-          if (!userEmail.contains('@')) {
-            userEmail = '$userEmail@hoczita.edu.vn';
-          }
-
-          final username =
-              userInfo?['name'] ??
-              userInfo?['username'] ??
-              userEmail.split('@')[0];
-
-          state = AuthState(
-            status: AuthStatus.authenticated,
-            email: userEmail,
-            username: username,
-          );
-
-          await syncUserDataToCache(
-            name: username,
-            avatar: userInfo?['avatar'] ?? '',
-            point: userInfo?['point'] ?? 0,
-            email: userEmail,
-          );
-          return true;
-        }
-      } catch (apiError) {
-        debugPrint('NKS API Sign In failed: $apiError');
+      final success = await _service.signIn(email: email, password: password);
+      if (success) {
+        state = AuthState(
+          status: AuthStatus.authenticated,
+          email: _service.currentUserEmail,
+          username: _service.currentUsername,
+        );
+        return true;
       }
 
       state = AuthState(
         status: AuthStatus.unauthenticated,
         errorMessage:
-            'Tài khoản không tồn tại trong hệ thống, vui lòng tạo mới.',
+            'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại.',
       );
       return false;
     } catch (e) {
@@ -236,7 +109,7 @@ class AuthNotifier extends Notifier<AuthState> {
       if (lowerMsg.contains('invalid login credentials') ||
           lowerMsg.contains('invalid_credentials') ||
           lowerMsg.contains('user not found')) {
-        errMsg = 'Tài khoản không tồn tại trong hệ thống, vui lòng tạo mới.';
+        errMsg = 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại.';
       } else if (lowerMsg.contains('email_not_confirmed') ||
           lowerMsg.contains('email not confirmed')) {
         errMsg =
@@ -292,7 +165,6 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> signOut() async {
-    await ApiService.instance.clearSession();
     await _service.signOut();
     state = AuthState(status: AuthStatus.unauthenticated);
   }

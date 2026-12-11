@@ -1,16 +1,29 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/xp_service.dart';
 import '../models/custom_flashcard.dart';
+import 'scanned_document_service.dart';
 
 class CustomFlashcardService {
   CustomFlashcardService._();
   static final CustomFlashcardService instance = CustomFlashcardService._();
 
   static const _cacheKey = 'hoczita_custom_flashcards_cache';
+  static const _bucketName = 'scanned-docs';
+
+  String _scopedCacheKey() {
+    final supabase = SupabaseService.instance;
+    if (supabase.isOfflineDemoMode) return '${_cacheKey}_demo';
+    if (supabase.isConfigured) {
+      final uid = supabase.client.auth.currentUser?.id;
+      if (uid != null && uid.isNotEmpty) return '${_cacheKey}_$uid';
+    }
+    return '${_cacheKey}_guest';
+  }
 
   /// Tách từ vựng từ văn bản OCR: tách khoảng trắng, loại số & ký tự lạ, lọc trùng.
   List<String> extractCandidateWords(String rawText) {
@@ -86,35 +99,96 @@ class CustomFlashcardService {
   Future<List<CustomFlashcard>> saveFlashcards({
     required String documentId,
     required Map<String, String> wordMeanings,
+    Map<String, String> wordNotes = const {},
+    Map<String, String> wordExamples = const {},
+    Map<String, File> wordImages = const {},
   }) async {
     final supabase = SupabaseService.instance;
     final now = DateTime.now();
     String userId = 'demo_student';
     final created = <CustomFlashcard>[];
 
+    // Chống trùng từ đã lưu trước đó trong cùng tài liệu
+    final existingForDoc = await getFlashcardsByDocument(documentId);
+    final existingLower =
+        existingForDoc.map((c) => c.word.trim().toLowerCase()).toSet();
+    final filteredEntries = <MapEntry<String, String>>[];
+    for (final entry in wordMeanings.entries) {
+      final keyLower = entry.key.trim().toLowerCase();
+      if (keyLower.isEmpty || !existingLower.add(keyLower)) continue;
+      filteredEntries.add(entry);
+    }
+    if (filteredEntries.isEmpty) return [];
+
+    final uploadedPaths = <String, String>{};
     if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
       try {
         final uid = supabase.client.auth.currentUser?.id;
         if (uid != null) {
           userId = uid;
-          final payload = wordMeanings.entries
+          int imgIdx = 0;
+          for (final entry in filteredEntries) {
+            final imgFile = wordImages[entry.key];
+            if (imgFile != null && await imgFile.exists()) {
+              try {
+                final storagePath =
+                    '$uid/fc_${now.millisecondsSinceEpoch}_${imgIdx++}.jpg';
+                await supabase.client.storage
+                    .from(_bucketName)
+                    .upload(storagePath, imgFile);
+                uploadedPaths[entry.key] = storagePath;
+              } catch (e) {
+                debugPrint('CustomFlashcardService upload image error: $e');
+              }
+            }
+          }
+
+          // Tài liệu lưu offline có id 'doc_...' không phải UUID: tránh lỗi FK khi đẩy lên Supabase
+          final String? remoteDocId =
+              ScannedDocumentService.isValidUuid(documentId) ? documentId : null;
+          final payload = filteredEntries
               .map((e) => {
                     'user_id': uid,
-                    'document_id': documentId,
+                    'document_id': remoteDocId,
                     'word': e.key.trim(),
                     'meaning': e.value.trim(),
+                    'note': (wordNotes[e.key] ?? '').trim(),
+                    'example': (wordExamples[e.key] ?? '').trim(),
+                    'image_path': uploadedPaths[e.key],
                   })
               .toList();
 
           if (payload.isNotEmpty) {
-            final rows = await supabase.client
-                .from('custom_flashcards')
-                .insert(payload)
-                .select();
+            List<dynamic> rows;
+            try {
+              rows = await supabase.client
+                  .from('custom_flashcards')
+                  .insert(payload)
+                  .select() as List;
+            } catch (_) {
+              // Fallback nếu DB chưa áp dụng migration thêm cột mới
+              final legacyPayload = payload
+                  .map((p) => {
+                        'user_id': p['user_id'],
+                        'document_id': p['document_id'],
+                        'word': p['word'],
+                        'meaning': p['meaning'],
+                      })
+                  .toList();
+              rows = await supabase.client
+                  .from('custom_flashcards')
+                  .insert(legacyPayload)
+                  .select() as List;
+            }
 
-            for (final r in (rows as List)) {
-              created.add(
-                  CustomFlashcard.fromJson(Map<String, dynamic>.from(r)));
+            for (final r in rows) {
+              final map = Map<String, dynamic>.from(r);
+              final wordKey = map['word']?.toString() ?? '';
+              map['note'] ??= (wordNotes[wordKey] ?? '').trim();
+              map['example'] ??= (wordExamples[wordKey] ?? '').trim();
+              map['image_path'] ??= uploadedPaths[wordKey];
+              map['local_image_path'] = wordImages[wordKey]?.path;
+              created.add(CustomFlashcard.fromJson(map));
             }
           }
         }
@@ -125,7 +199,7 @@ class CustomFlashcardService {
 
     if (created.isEmpty) {
       int idx = 0;
-      for (final entry in wordMeanings.entries) {
+      for (final entry in filteredEntries) {
         created.add(
           CustomFlashcard(
             id: 'fc_${now.millisecondsSinceEpoch}_${idx++}',
@@ -133,6 +207,10 @@ class CustomFlashcardService {
             documentId: documentId,
             word: entry.key.trim(),
             meaning: entry.value.trim(),
+            note: (wordNotes[entry.key] ?? '').trim(),
+            example: (wordExamples[entry.key] ?? '').trim(),
+            imagePath: uploadedPaths[entry.key],
+            localImagePath: wordImages[entry.key]?.path,
             createdAt: now,
           ),
         );
@@ -146,9 +224,104 @@ class CustomFlashcardService {
     return created;
   }
 
+  Future<CustomFlashcard> updateFlashcard(
+    CustomFlashcard card, {
+    required String word,
+    required String meaning,
+    String note = '',
+    String example = '',
+    File? newImageFile,
+    bool clearImage = false,
+  }) async {
+    final supabase = SupabaseService.instance;
+    String? remoteImagePath = clearImage ? null : card.imagePath;
+    String? localImagePath =
+        clearImage ? null : (newImageFile?.path ?? card.localImagePath);
+
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final uid = supabase.client.auth.currentUser?.id;
+        if (uid != null) {
+          if (newImageFile != null && await newImageFile.exists()) {
+            final storagePath =
+                '$uid/fc_${DateTime.now().millisecondsSinceEpoch}.jpg';
+            await supabase.client.storage
+                .from(_bucketName)
+                .upload(storagePath, newImageFile);
+            remoteImagePath = storagePath;
+          }
+          if (ScannedDocumentService.isValidUuid(card.id)) {
+            await supabase.client
+                .from('custom_flashcards')
+                .update({
+                  'word': word.trim(),
+                  'meaning': meaning.trim(),
+                  'note': note.trim(),
+                  'example': example.trim(),
+                  'image_path': remoteImagePath,
+                })
+                .eq('id', card.id)
+                .eq('user_id', uid);
+          }
+        }
+      } catch (e) {
+        debugPrint('CustomFlashcardService.updateFlashcard error: $e');
+      }
+    }
+
+    final updated = card.copyWith(
+      word: word.trim(),
+      meaning: meaning.trim(),
+      note: note.trim(),
+      example: example.trim(),
+      imagePath: remoteImagePath,
+      localImagePath: localImagePath,
+      clearImage: clearImage && newImageFile == null,
+    );
+
+    final cached = await _loadCache();
+    final idx = cached.indexWhere((c) => c.id == card.id);
+    if (idx >= 0) {
+      cached[idx] = updated;
+    } else {
+      cached.insert(0, updated);
+    }
+    await _saveCache(cached);
+    return updated;
+  }
+
+  Future<void> deleteFlashcard(CustomFlashcard card) async {
+    final cached = await _loadCache();
+    cached.removeWhere((c) => c.id == card.id);
+    await _saveCache(cached);
+
+    final supabase = SupabaseService.instance;
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final uid = supabase.client.auth.currentUser?.id;
+        if (uid != null) {
+          if (card.imagePath != null && card.imagePath!.isNotEmpty) {
+            await supabase.client.storage
+                .from(_bucketName)
+                .remove([card.imagePath!]);
+          }
+          if (ScannedDocumentService.isValidUuid(card.id)) {
+            await supabase.client
+                .from('custom_flashcards')
+                .delete()
+                .eq('id', card.id)
+                .eq('user_id', uid);
+          }
+        }
+      } catch (e) {
+        debugPrint('CustomFlashcardService.deleteFlashcard error: $e');
+      }
+    }
+  }
+
   Future<List<CustomFlashcard>> _loadCache() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_cacheKey);
+    final raw = prefs.getString(_scopedCacheKey());
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -163,7 +336,7 @@ class CustomFlashcardService {
   Future<void> _saveCache(List<CustomFlashcard> cards) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-      _cacheKey,
+      _scopedCacheKey(),
       jsonEncode(cards.map((e) => e.toJson()).toList()),
     );
   }

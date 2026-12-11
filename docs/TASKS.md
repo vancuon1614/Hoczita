@@ -7,27 +7,33 @@
 
 ---
 
-## TÓM TẮT TRẠNG THÁI BACKLOG (Cập nhật theo Git 2026-12-08)
+## TÓM TẮT TRẠNG THÁI BACKLOG (Cập nhật theo Git `873bb02` & `ponytail-review` 2026-12-11)
 
 | Mã | Nhiệm vụ | Mức độ | Owner | Trạng thái | Ghi chú thực tế (đối chiếu Git) |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **T-01** | Sửa crash `RandomFlashcardScreen` (`BUG-L01`) | `Critical` | `Dev T1` | `DONE` | Đã sửa + thêm cơ chế không lặp thẻ; test pass. |
+| **T-01** | Sửa crash `RandomFlashcardScreen` (`BUG-L01`) | `Critical` | `Dev T1` | `DONE` | Commit `86578cc` + `flashcard_regression_test.dart`. |
 | **T-02** | Gắn nút mở `LearningDashboardScreen` (`BUG-L02`) | `Critical` | `Dev T1` | `DONE` | Đã gắn trên header `LearnTab` (`>= 48dp`). |
-| **T-03** | Vá bảo mật JWT `chat-tutor` & `chat_history` | `Critical` | `Dev T1` | `IN_REVIEW` | Đã bổ sung kiểm tra `Authorization`/`getUser`; chờ T2 review diff. |
-| **T-04** | Dọn dấu vết công ty & tài liệu lạc đề | `Critical` | `Dev T1` | `IN_PROGRESS` | **Đã đổi `vn.childstudy.app`**, xóa API/CCCD/bookings; **còn lại:** xóa `KIEN_TRUC_HE_THONG.md`, sửa `README.md`, bỏ `nks.`/`vanncuong` trong `supabase_service.dart`. |
+| **T-03** | Vá bảo mật JWT `chat-tutor` & sửa schema `chat_history` (Mục 1, 2) | `Critical` | `T3` | `DONE` | Đã vá JWT `Authorization`/`getUser`, sửa insert `chat_history`, thêm quota 30/ngày (`20261211_chat_quota_limit.sql`); `uiux` xác nhận PASS. |
+| **T-04** | Dọn dấu vết công ty & tài liệu lạc đề (Mục 3, 8) | `Critical` | `T3` + `dev1` | `DONE` | Đã đổi `vn.childstudy.app`, xóa `KIEN_TRUC_HE_THONG.md`, viết lại `README.md`, xóa `vanncuong`/`nks.`/`driver` & `NKS SCRMAI API`. |
 | **T-05** | Cô lập cache `SharedPreferences` theo `userId` | `High` | `Dev T1` | `DONE` | Đã tách key theo `userId`/`demo`/`guest`; test pass. |
 | **T-06** | Reset tiến độ Toán theo ngày & refresh `LearnTab` | `High` | `Dev T1` | `DONE` | Đã thêm `computeDailyCorrectCount` & `progressVersion`. |
-| **T-07** | Bộ lọc `AdvancedFlashcardScreen` (`BUG-L05`) | `High` | `Dev T1` | `DONE` | Đã nâng cache `v2`, suy luận CEFR, `jumpToPage(0)`; mở rộng thêm để lần sau. |
-| **T-08** | UUID `document_id` + nối `OcrPreprocessor` + vá crash `_dependents.isEmpty` OCR dialogs | `High` | `Dev T5` | `IN_REVIEW` | Đã nối `OcrPreprocessor.preprocessForOcr(...)` (có dọn file tạm & fallback), tách 3 dialog OCR sang `StatefulWidget` tự dispose controller (`_SaveDocumentDialog`, `_AddCustomWordDialog`, `_EditFlashcardDialog`), sửa 4 info `unnecessary_underscores`; `dart analyze` 0 issues, `11/11` test pass. |
-| **T-09** | Hợp nhất Gamification Phương án A (`ADR-06`) | `High` | `Dev T5` | `TODO` | Chuyển từ T1 sang T5 (tiết kiệm quota T1). Cộng EXP từ `GameScoreSyncService` / bài học Toán + hiển thị Level/XP trên `ProfileTab`. |
-| **T-10** | Đồng bộ màu sắc cụm OCR & Dashboard | `High` | `Dev T5` | `IN_PROGRESS` | Đã sửa tương phản chữ & AppBar nền xanh; hoàn thiện đồng bộ token `AppColors` ở đợt sau. |
-| **T-11** | Sửa UX/memory leak luồng OCR → Flashcard | `Medium` | `Dev T1` | `DONE` | Đã sửa hầu hết + thêm quản lý sửa/xóa/ảnh/ghi chú thẻ; còn hiển thị ảnh thẻ trong Speed Run. |
-| **T-12** | Xóa dead code & viết test phân hệ Học tập | `Medium` | `Dev T5` | `IN_PROGRESS` | Chuyển phần dọn 5 file dead code còn lại sang T5 (`eduword_service`, `flashcard_study_screen`, `mini_game_lobby_screen`, `checkin_celebration_banner`, `mini_game_how_to_play_sheet`; giữ `mini_game_timer.dart`). |
-| **T-13** | Đưa `Sudoku` qua `GameScoreSyncService` + nút âm thanh + sửa alias `m03/m04` | `Medium` | `Dev T5` | `IN_REVIEW` | Đã commit `a7b3e24` & `4d62de6` (`Sudoku` qua `saveScoreParallel`, sửa overflow 37px & nút loa 44dp, thêm nút loa `custom_ocr_game_hub_screen`); còn 1 dòng alias `m03/m04` trong `game_rating_logic.dart`. |
-| **T-14** | Sửa lỗi thiết kế & UX trọng yếu của `Picture Guess` và `Word Scramble` | `High` | `Dev T5` | `IN_REVIEW` | Đã commit trong `06b9d1e` kèm test; chờ T3 xác nhận UI/UX & regression. |
-| **T-15** | Chuẩn hóa Timer đếm xuôi, Thang điểm chống lạm phát & Auto-end 10p (`ADR-08`) | `High` | `Dev T5` | `IN_REVIEW` | Commit `06b9d1e` đạt `ADR-08`, `52/52` test pass; chỉ 1 lỗi `Low` alias `m03`/`m04` gộp sang `T-13`. Chờ T3 xác nhận để đóng `DONE`. |
-| **T-16** | Tự động thoát ứng dụng khi treo không tương tác `>= 15 phút` (`ADR-09`) | `Medium` | `Dev T5` | `TODO` | Chuyển từ T1 sang T5. Thêm `AppInactivityGuard` ở root (`main.dart`), gọi `SystemNavigator.pop()` sau 15p idle (Android-only theo `ADR-10`). |
-| **T-17** | Sửa độ tương phản màu sắc (WCAG 2.1 AA) màn hình chọn Mode mini-games | `High` | `Dev T5` | `IN_REVIEW` | Đã commit `2c94384`: hạ tông đậm đạt chuẩn AA trên Hero Banner, Badge chặng, Footer Card (`#475569`) của 4 game Tower Tier & `Sudoku Lobby`, thống nhất nền `AppColors.background`. |
+| **T-07** | Bộ lọc `AdvancedFlashcardScreen` (`BUG-L05`) | `High` | `Dev T1` | `DONE` | Commit `86578cc` (cache `v2`, suy luận CEFR, `jumpToPage(0)`). |
+| **T-08** | UUID `document_id` + nối `OcrPreprocessor` + vá OCR dialogs | `High` | `Dev T5` | `DONE` | Commit `ff5f340` & `873bb02` (`OcrPreprocessor`, 3 dialog `StatefulWidget`, sửa overflow 42px). |
+| **T-09** | Hợp nhất Gamification Phương án A (`ADR-06`) | `High` | `dev2` | `DONE` | Cộng EXP từ `GameScoreSyncService` (`1⭐=10,2⭐=15,3⭐=25`) & bài học Toán (`+10 XP`) + `Lv.X`/XP trên `ProfileTab` + `gamification_xp_sync_test.dart` pass. |
+| **T-10** | Đồng bộ màu sắc cụm OCR & Dashboard | `High` | `Dev T5` | `DONE` | Đã sửa tương phản chữ, AppBar nền xanh & WCAG AA (`2c94384`). |
+| **T-11** | Sửa UX/memory leak luồng OCR → Flashcard | `Medium` | `Dev T1` | `DONE` | Đã sửa hầu hết + thêm quản lý sửa/xóa/ảnh/ghi chú thẻ. |
+| **T-12** | Xóa 5 file dead code + `video_player` + `m03/m04` (Mục 6, 7) & OCR game (Mục 9, 10) | `Medium` | `dev1` + `T1` | `DONE` | Đã xóa 5 file dead code, gỡ `video_player`, sửa alias `M02/M03/M04`, bỏ `Random(42)` + khóa `_isCompleting` ở OCR game (`custom_ocr_game_hub_test.dart` 2/2 pass). |
+| **T-13** | Đưa `Sudoku` qua `GameScoreSyncService` + nút âm thanh | `Medium` | `Dev T5` | `DONE` | Commit `a7b3e24` & `4d62de6` (`Sudoku` qua `saveScoreParallel`, sửa overflow 37px & nút loa 44dp). |
+| **T-14** | Sửa lỗi thiết kế & UX `Picture Guess` và `Word Scramble` | `High` | `Dev T5` | `DONE` | Commit `06b9d1e`, `d9b45ff` + widget tests. |
+| **T-15** | Timer đếm xuôi, Thang điểm chống lạm phát & Auto-end 10p (`ADR-08`) | `High` | `Dev T5` | `DONE` | Commit `06b9d1e`, `719e576` + `game_rating_logic_test.dart`. |
+| **T-16** | Tự động thoát ứng dụng khi treo không tương tác `>= 15 phút` (`ADR-09`) | `Medium` | `dev2` | `DONE` | Đã tạo `app_inactivity_guard.dart` bọc tại `lib/main.dart` (Android-only `SystemNavigator.pop()`) + `app_inactivity_guard_test.dart` pass. |
+| **T-17** | Sửa độ tương phản màu sắc (WCAG 2.1 AA) màn hình chọn Mode | `High` | `Dev T5` | `DONE` | Commit `2c94384` (đã sửa 5 mini-games). |
+| **T-18** | Kiểm thử toàn bộ hệ thống chức năng (Static + Unit/Widget + Android E2E) | `High` | `dev2` + `uiux` | `DONE (Auto) / E2E NOT RUN` | `pubspec.lock` sạch `video_player`, `flutter analyze lib test` **0 issues**, `flutter test` **78/78 PASSED**; chỉ còn bước kiểm thử tay E2E trên máy Android thật. |
+| **T-19** | Polish Accessibility từ review T3 (`profile_tab` & `app_inactivity_guard`) | `Low` | `dev1` | `DONE` | Thêm `semanticsLabel`/`semanticsValue` + chữ `12px` cho thẻ XP; bổ sung reset idle theo bàn phím/focus/accessibility + 3 test case mới (`7/7` pass, `0` analyze issues). |
+| **T-20** | Căn giữa ô nhập và ô đáp án trong `Word Scramble` | `Medium` | `dev1` | `DONE` | Đã căn giữa cả 2 hàng ô (`YOUR ANSWER` & `AVAILABLE LETTERS`) + thêm widget test trong `word_scramble_design_test.dart`. |
+| **T-21** | Test `Word Scramble` toàn bộ 12 chủ đề / từ dài (kiểm tra đẩy nút, che khuất, overflow) | `Medium` | `uiux` | `DONE (Phát hiện lỗi)` | `0/360` overflow, căn giữa `T-20` đạt 100%; **NHƯNG** 12 từ 9–10 chữ bị wrap 4 hàng và cụm nút `Hint/Reset/Submit` bị đẩy khuất đáy ở `360×640` (`120/120`), `360×740` (`30/120`), `390×844` (`18/120`) do `_buildHintCard` khóa sàn `330dp`. |
+| **T-22** | Thu gọn box từ dài `Word Scramble`, hết khuất nút & trả về thứ tự chuẩn | `Medium` | `dev1` | `DONE` | Đã thu gọn ô từ `>= 9` chữ về 1 hàng, co giãn `_buildHintCard` để `Hint/Reset/Submit` luôn trong viewport (`360×640` → `390×844`), và gỡ cờ thử nghiệm tạm `debugLongestFirstTrial` trả về `GameContent.getWordScrambleWords()`. |
+| **T-23** | Commit cục bộ toàn bộ thay đổi & Deploy Supabase (`db push` + `chat-tutor`) | `Critical` | `dev1` | `IN_PROGRESS` | Tạo commit cục bộ sạch (không `git push`), chạy `supabase db push --yes` (`20261211_chat_quota_limit.sql`) và `supabase functions deploy chat-tutor`, kiểm chứng HTTP `401` khi thiếu JWT. |
 
 ---
 

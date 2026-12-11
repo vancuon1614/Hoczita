@@ -8,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/services/supabase_service.dart';
-import '../../../core/services/api_service.dart';
 
 import '../../../core/constants/supabase_constants.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -33,9 +32,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
   String _gender = 'Chưa cập nhật';
   String _dob = 'Chưa cập nhật';
   String _pob = 'Chưa cập nhật';
-  String _idCard = 'Chưa cập nhật';
-  String _idCardDate = '';
-  String _idCardPlace = '';
   String _address = 'Chưa cập nhật';
   String _tempAddress = 'Chưa cập nhật';
   
@@ -63,9 +59,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
           await prefs.setString('profile_gender_$email', profile['gender']?.toString() ?? '');
           await prefs.setString('profile_dob_$email', profile['dob']?.toString() ?? '');
           await prefs.setString('profile_pob_$email', profile['pob']?.toString() ?? '');
-          await prefs.setString('profile_idCard_$email', profile['id_number']?.toString() ?? '');
-          await prefs.setString('profile_idCardDate_$email', profile['id_card_date']?.toString() ?? '');
-          await prefs.setString('profile_idCardPlace_$email', profile['id_card_place']?.toString() ?? '');
           await prefs.setString('profile_address_$email', profile['address']?.toString() ?? '');
           await prefs.setString('profile_district_$email', profile['district']?.toString() ?? '');
           await prefs.setString('profile_province_$email', profile['province']?.toString() ?? '');
@@ -95,18 +88,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
           
       final String pob = prefs.getString('profile_pob_$email') 
           ?? prefs.getString('profile_pob') 
-          ?? '';
-          
-      final String idCard = prefs.getString('profile_idCard_$email') 
-          ?? prefs.getString('profile_idCard') 
-          ?? '';
-          
-      final String idCardDate = prefs.getString('profile_idCardDate_$email') 
-          ?? prefs.getString('profile_idCardDate') 
-          ?? '';
-          
-      final String idCardPlace = prefs.getString('profile_idCardPlace_$email') 
-          ?? prefs.getString('profile_idCardPlace') 
           ?? '';
           
       final String studentCode = prefs.getString('profile_studentCode_$email') 
@@ -178,9 +159,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
         _gender = gender.isNotEmpty ? gender : 'Chưa cập nhật';
         _dob = dob.isNotEmpty ? dob : 'Chưa cập nhật';
         _pob = pob.isNotEmpty ? pob : 'Chưa cập nhật';
-        _idCard = idCard.isNotEmpty ? idCard : 'Chưa cập nhật';
-        _idCardDate = idCardDate;
-        _idCardPlace = idCardPlace;
         _address = formattedAddr.isNotEmpty ? formattedAddr : 'Chưa cập nhật';
         _tempAddress = formattedAddr.isNotEmpty ? formattedAddr : 'Chưa cập nhật';
         _totalScore = score;
@@ -294,19 +272,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
             
             // 2. Mặc định dùng base64 để lưu vào Supabase và Local Cache
             finalPath = base64Image;
-
-            // Đồng bộ phụ NKS nếu có token
-            if (ApiService.instance.hasToken) {
-              try {
-                await ApiService.instance.updateAvatar(base64Image: base64Image);
-                final nksAvatar = ApiService.instance.cachedUserInfo?['avatar'];
-                if (nksAvatar != null && nksAvatar.toString().isNotEmpty) {
-                  finalPath = nksAvatar.toString();
-                }
-              } catch (nksErr) {
-                debugPrint('Lỗi phụ khi đồng bộ avatar NKS: $nksErr');
-              }
-            }
           } catch (ne) {
             debugPrint('Lỗi xử lý Base64 avatar: $ne');
             if (mounted) {
@@ -491,14 +456,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                               _buildDetailItem('Giới tính', _gender),
                               _buildDetailItem('Ngày sinh', _dob),
                               _buildDetailItem('Quê quán', _pob),
-                              _buildDetailItemWithEdit(
-                                'CCCD',
-                                _idCard,
-                                subtext: (_idCardDate.isEmpty && _idCardPlace.isEmpty)
-                                    ? 'Chưa cập nhật'
-                                    : 'Cấp ngày $_idCardDate tại $_idCardPlace',
-                                onEdit: _navigateToEditProfile,
-                              ),
                               _buildDetailItem('Địa chỉ', _address),
                               _buildDetailItem('Địa chỉ tạm trú', _tempAddress, isLast: true),
                             ],
@@ -622,69 +579,6 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
               color: AppColors.textPrimary,
               fontWeight: FontWeight.bold,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailItemWithEdit(
-    String label,
-    String value, {
-    required String subtext,
-    required VoidCallback onEdit,
-    bool isLast = false,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: isLast
-            ? null
-            : const Border(
-                bottom: BorderSide(color: AppColors.border, width: 1),
-              ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  value,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 13,
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (subtext.isNotEmpty) ...[
-                  SizedBox(height: 2),
-                  Text(
-                    subtext,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 9,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          IconButton(
-            icon: Icon(Icons.edit_square, color: AppColors.textSecondary, size: 20),
-            onPressed: onEdit,
           ),
         ],
       ),

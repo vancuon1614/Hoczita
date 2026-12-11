@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/supabase_constants.dart';
 import '../constants/game_code_registry.dart';
-import 'api_service.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -32,7 +31,6 @@ class SupabaseService {
   // Bản đồ lưu trữ tài khoản và username tương ứng trong chế độ Demo
   final Map<String, String> _demoUsernames = {
     'guest@hoczita.edu.vn': 'Bạn Carlos',
-    'vanncuong1614@gmail.com': 'Văn Cường',
   };
 
   void enableOfflineDemoMode() {
@@ -128,14 +126,6 @@ class SupabaseService {
   String? get currentUsername {
     if (isOfflineDemoMode) {
       return _mockUsername;
-    }
-    // NKS cached user info should have highest priority to match authProvider and member submitted
-    final nksInfo = ApiService.instance.cachedUserInfo;
-    if (nksInfo != null) {
-      final nksName = nksInfo['name']?.toString() ?? nksInfo['username']?.toString();
-      if (nksName != null && nksName.trim().isNotEmpty) {
-        return nksName.trim();
-      }
     }
     // Trong Supabase, username được lưu trong raw_user_meta_data hoặc bảng profiles
     return client.auth.currentUser?.userMetadata?['name'] ??
@@ -251,12 +241,6 @@ class SupabaseService {
         'duration_seconds': durationSeconds,
         'completion_log': completionLog,
       });
-      // Sync and increment total_score in profiles table
-      final currentScore = await getTotalScore();
-      await client.from(SupabaseConstants.tableProfiles).update({
-        'total_score': currentScore + score,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', userId);
     } catch (e) {
       debugPrint('Save score error: $e');
       rethrow;
@@ -284,7 +268,7 @@ class SupabaseService {
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw Exception("Not logged in");
 
-      // 1. Save score
+      // 1. Save score (profiles.total_score is updated by on_game_score_inserted trigger)
       await client.from(SupabaseConstants.tableGameScores).insert({
         'profile_id': userId,
         'game_name': gameName,
@@ -292,13 +276,6 @@ class SupabaseService {
         'score': score,
       });
 
-      // Sync and increment total_score in profiles table
-      final currentScore = await getTotalScore();
-      await client.from(SupabaseConstants.tableProfiles).update({
-        'total_score': currentScore + score,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', userId);
-      
       // 2. Calculate Rank for this game (based on best score per player? Or all scores? Let's do best score per player for ranking)
       // Since it's hard to do complex grouping in client, we'll fetch all scores for this game and group them manually.
       final response = await client
@@ -489,9 +466,6 @@ class SupabaseService {
     String? gender,
     String? dob,
     String? pob,
-    String? idNumber,
-    String? idCardDate,
-    String? idCardPlace,
     String? address,
     String? district,
     String? province,
@@ -510,9 +484,6 @@ class SupabaseService {
       if (gender != null) updates['gender'] = gender;
       if (dob != null) updates['dob'] = dob;
       if (pob != null) updates['pob'] = pob;
-      if (idNumber != null) updates['id_number'] = idNumber;
-      if (idCardDate != null) updates['id_card_date'] = idCardDate;
-      if (idCardPlace != null) updates['id_card_place'] = idCardPlace;
       if (address != null) updates['address'] = address;
       if (district != null) updates['district'] = district;
       if (province != null) updates['province'] = province;
@@ -704,9 +675,7 @@ class SupabaseService {
           for (final raw in profileList) {
             final p = raw as Map<String, dynamic>;
             final String u = (p['username'] as String? ?? '').trim();
-            // Lọc bỏ các tài khoản test nội bộ nếu có
             final uLower = u.toLowerCase();
-            if (uLower.startsWith('nks.') || uLower.contains('driver')) continue;
 
             if (u.isNotEmpty && !existingNames.contains(uLower)) {
               existingNames.add(uLower);
@@ -922,37 +891,6 @@ class SupabaseService {
         'score': currentScore ?? 0,
         'leaderboard': <Map<String, dynamic>>[],
       };
-    }
-  }
-
-  /// Đặt lịch tư vấn 1:1
-  Future<bool> saveBooking({
-    required String course,
-    required DateTime dateTime,
-    required String fullName,
-    required String phone,
-    required String email,
-    required String notes,
-  }) async {
-    if (isOfflineDemoMode) {
-      await Future.delayed(const Duration(milliseconds: 1000));
-      return true;
-    }
-    try {
-      final userId = client.auth.currentUser?.id;
-      await client.from('bookings').insert({
-        'profile_id': userId, // Có thể null nếu đặt lịch vãng lai
-        'course': course,
-        'booking_time': dateTime.toIso8601String(),
-        'full_name': fullName,
-        'phone': phone,
-        'email': email,
-        'notes': notes,
-      });
-      return true;
-    } catch (e) {
-      debugPrint('Error saving booking: $e');
-      rethrow;
     }
   }
 

@@ -20,6 +20,7 @@ class PlacedWord {
 
 class EnglishCrosswordGenerator {
   static final Random _rng = Random();
+  static final _recentWords = <CrosswordDifficulty, Set<String>>{};
 
   static EnglishCrosswordLevel generate({
     required CrosswordDifficulty difficulty,
@@ -36,7 +37,40 @@ class EnglishCrosswordGenerator {
       gridSize = 19;
     }
 
+    final wordsByKey = <String, WordClue>{};
+    for (final clue in vocabPool) {
+      final word = clue.word.trim().toUpperCase();
+      if (word.isEmpty || word.length > gridSize) continue;
+      wordsByKey.putIfAbsent(word, () => WordClue(word, clue.clue));
+    }
+    final recent = _recentWords.putIfAbsent(difficulty, () => {});
+    final fresh = wordsByKey.keys.where((word) => !recent.contains(word));
+    final previouslyPlayed = recent.where(wordsByKey.containsKey).toList();
+    final pools = List.generate(5, (step) {
+      final reopenCount = (previouslyPlayed.length * step / 4).ceil();
+      return [
+        ...fresh.map((word) => wordsByKey[word]!),
+        ...previouslyPlayed.take(reopenCount).map((word) => wordsByKey[word]!),
+      ];
+    });
+
+    void rememberWords(List<EnglishCrosswordWord> words) {
+      for (final entry in words) {
+        recent
+          ..remove(entry.word)
+          ..add(entry.word);
+      }
+    }
+
     for (int attempt = 0; attempt < 200; attempt++) {
+      final pool = pools[min(attempt ~/ 30, pools.length - 1)];
+      final minAcceptedCount = attempt >= 180
+          ? targetCount - 2
+          : attempt >= 160
+              ? targetCount - 1
+              : targetCount;
+      if (pool.length < minAcceptedCount) continue;
+
       // Create empty working grid
       final grid = List<List<String>>.generate(
         gridSize,
@@ -47,7 +81,7 @@ class EnglishCrosswordGenerator {
       final usedWordStrings = <String>{};
 
       // 1. Pick a random starting word
-      final shuffledPool = List<WordClue>.from(vocabPool)..shuffle(_rng);
+      final shuffledPool = List<WordClue>.from(pool)..shuffle(_rng);
       final firstClue = shuffledPool.first;
       final firstWord = firstClue.word.toUpperCase();
       final firstIsAcross = _rng.nextBool();
@@ -85,8 +119,7 @@ class EnglishCrosswordGenerator {
       usedWordStrings.add(firstWord);
 
       // 2. Iteratively place remaining words using intersections
-      int fails = 0;
-      while (placedWords.length < targetCount && fails < 250) {
+      while (placedWords.length < targetCount) {
         // Collect all possible intersection cells on the grid
         final intersections = <Map<String, dynamic>>[];
         for (int r = 0; r < gridSize; r++) {
@@ -112,6 +145,9 @@ class EnglishCrosswordGenerator {
 
         intersections.shuffle(_rng);
         bool placedAny = false;
+        final candidates = shuffledPool
+            .where((clue) => !usedWordStrings.contains(clue.word))
+            .toList();
 
         for (final anchor in intersections) {
           final int r = anchor['r'];
@@ -119,11 +155,6 @@ class EnglishCrosswordGenerator {
           final String char = anchor['char'];
           final bool isParentAcross = anchor['isParentAcross'];
           final bool newIsAcross = !isParentAcross; // Must be perpendicular
-
-          // Search for a word from pool that contains this character
-          final candidates = shuffledPool
-              .where((wc) => !usedWordStrings.contains(wc.word.toUpperCase()))
-              .toList();
 
           for (final wc in candidates) {
             final wordStr = wc.word.toUpperCase();
@@ -185,19 +216,8 @@ class EnglishCrosswordGenerator {
           if (placedAny) break;
         }
 
-        if (!placedAny) {
-          fails++;
-        } else {
-          fails = 0; // reset failures on success
-        }
+        if (!placedAny) break;
       }
-
-      // Check completeness against relaxed target count
-      final minAcceptedCount = attempt > 150
-          ? targetCount - 2
-          : attempt > 80
-              ? targetCount - 1
-              : targetCount;
 
       if (placedWords.length >= minAcceptedCount) {
         // Calculate the bounding box of placed words to crop empty space and center the grid
@@ -242,6 +262,7 @@ class EnglishCrosswordGenerator {
           );
         }).toList();
 
+        rememberWords(finalWords);
         return EnglishCrosswordLevel(
           id: _rng.nextInt(1000000),
           difficulty: difficulty,
@@ -253,15 +274,17 @@ class EnglishCrosswordGenerator {
     }
 
     // Absolutely safe fallback if all attempts fail
+    const fallbackWords = [
+      EnglishCrosswordWord(word: 'CAT', clue: 'Con mèo', row: 1, col: 1, isAcross: true),
+      EnglishCrosswordWord(word: 'CAR', clue: 'Ô tô', row: 1, col: 1, isAcross: false),
+    ];
+    rememberWords(fallbackWords);
     return EnglishCrosswordLevel(
       id: 0,
       difficulty: difficulty,
       rows: 5,
       cols: 5,
-      words: const [
-        EnglishCrosswordWord(word: 'CAT', clue: 'Con mèo', row: 1, col: 1, isAcross: true),
-        EnglishCrosswordWord(word: 'CAR', clue: 'Ô tô', row: 1, col: 1, isAcross: false),
-      ],
+      words: fallbackWords,
     );
   }
 

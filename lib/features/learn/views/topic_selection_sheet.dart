@@ -337,7 +337,7 @@ class _TopicSelectionSheetState extends State<TopicSelectionSheet> {
                                       item.title,
                                       style: GoogleFonts.baloo2(
                                         fontSize: 14.5,
-                                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.bold,
+                                        fontWeight: FontWeight.w800,
                                         color: isSelected ? item.primaryColor : const Color(0xFF1E293B),
                                       ),
                                       maxLines: 1,

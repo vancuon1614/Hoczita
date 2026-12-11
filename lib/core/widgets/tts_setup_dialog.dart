@@ -13,8 +13,8 @@ class TtsSetupDialog extends StatefulWidget {
     final dismissed = await TtsService.isSetupDialogDismissed();
     if (dismissed) return;
 
-    // Chờ TtsService khởi tạo để biết trạng thái voice tiếng Việt
-    await TtsService.instance.initPreferences();
+    // Chờ TtsService khởi tạo engine & quét danh sách voice tiếng Việt thực tế trên máy
+    await TtsService.instance.ensureInitialized();
     if (TtsService.instance.isVietnameseVoiceSupported) return;
 
     if (!context.mounted) return;

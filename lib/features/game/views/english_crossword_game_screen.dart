@@ -15,8 +15,6 @@ import '../../../core/providers/game_interaction_provider.dart';
 import 'common/mini_game_rank_banner.dart';
 import '../models/english_crossword_level.dart';
 import '../utils/english_crossword_generator.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/constants/supabase_constants.dart';
 
 class EnglishCrosswordCell {
   final int row;
@@ -1359,23 +1357,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: CachedNetworkImage(
-                          imageUrl: SupabaseConstants.getGameAssetUrl('crossword.gif'),
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                          errorWidget: (context, error, stackTrace) => const Center(
-                            child: Text(
-                              '🔠',
-                              style: TextStyle(fontSize: 34),
-                            ),
-                          ),
-                        ),
+                        child: Image.asset('ImageFolder/game_icon_crossword.webp', fit: BoxFit.contain),
                       ),
                     ),
                   ],

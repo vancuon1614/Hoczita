@@ -7,8 +7,6 @@ import '../../../core/providers/game_interaction_provider.dart';
 
 import 'package:hoczita_app/features/game/views/magic_words_report_sheet.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/constants/supabase_constants.dart';
 import 'dart:math';
 import 'dart:async';
 import '../../../core/theme/app_theme.dart';
@@ -244,7 +242,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
           ],
         ),
         content: Text(
-          'Time ran out for the ${_selectedDifficulty?.label ?? ''} challenge. Would you like to try again?',
+          'Time ran out for the ${_selectedDifficulty?.englishLabel ?? ''} challenge. Would you like to try again?',
           style: GoogleFonts.baloo2(fontSize: 15),
         ),
         actions: [
@@ -709,7 +707,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                                 const Text('🎯', style: TextStyle(fontSize: 12)),
                                 const SizedBox(width: 4),
                                 Text(
-                                  _selectedDifficulty!.label,
+                                  _selectedDifficulty!.englishLabel,
                                   style: GoogleFonts.baloo2(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
@@ -785,29 +783,6 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
   Widget _buildDifficultySelection() {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'Magic Words',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            color: const Color(0xFF2C3E50),
-          ),
-        ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: GameSoundToggleButton(isPlayScreen: false),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -816,7 +791,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
             children: [
               // Hero Banner
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF0E7490), Color(0xFF3730A3)],
@@ -833,7 +808,18 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                   ],
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Back',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white24,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,24 +878,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: CachedNetworkImage(
-                          imageUrl: SupabaseConstants.getGameAssetUrl('magic_word.gif'),
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                          errorWidget: (context, error, stackTrace) => const Center(
-                            child: Icon(
-                              Icons.auto_stories_rounded,
-                              size: 34,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                        child: Image.asset('ImageFolder/game_icon_magic_word.webp', fit: BoxFit.contain),
                       ),
                     ),
                   ],
@@ -1515,15 +1484,38 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
             onPressed: _showQuitConfirmation,
           ),
           Expanded(
-            child: Center(
-              child: Text(
-                'Magic Words 🔠',
-                style: GoogleFonts.baloo2(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Magic Words',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.baloo2(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'EN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF002D77),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const GameSoundToggleButton(),

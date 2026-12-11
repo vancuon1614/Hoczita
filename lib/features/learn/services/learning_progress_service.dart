@@ -12,6 +12,33 @@ class LearningProgressService {
   static const String _keyEnglishLearnedWords = 'lp_english_learned_words';
   static const String _keyAdvancedViewedCount = 'lp_advanced_viewed_count';
 
+  /// Tăng mỗi khi tiến độ học thay đổi để UI (`LearnTab`) tự làm mới.
+  final ValueNotifier<int> progressVersion = ValueNotifier<int>(0);
+
+  String _scopedKey(String base) {
+    final supa = SupabaseService.instance;
+    if (supa.isOfflineDemoMode) return '${base}_demo';
+    if (supa.isConfigured) {
+      final uid = supa.client.auth.currentUser?.id;
+      if (uid != null && uid.isNotEmpty) return '${base}_$uid';
+    }
+    return '${base}_guest';
+  }
+
+  /// Tính `correct_count` theo ngày mới: reset khi sang ngày khác (tránh cộng dồn nhiều ngày).
+  @visibleForTesting
+  static int computeDailyCorrectCount({
+    required int? previousCorrectCount,
+    required String? lastPracticedDate,
+    required String todayStr,
+    required int incrementCorrect,
+  }) {
+    if (lastPracticedDate == todayStr) {
+      return (previousCorrectCount ?? 0) + incrementCorrect;
+    }
+    return incrementCorrect;
+  }
+
   static const int dailyMathTarget = 20;
   static int get totalBasicVocabCount {
     try {
@@ -25,15 +52,18 @@ class LearningProgressService {
   Future<void> recordMathCorrect({required String subject}) async {
     final prefs = await SharedPreferences.getInstance();
     final todayStr = DateTime.now().toIso8601String().substring(0, 10);
-    final lastDate = prefs.getString(_keyMathDate) ?? '';
+    final mathDateKey = _scopedKey(_keyMathDate);
+    final mathCountKey = _scopedKey(_keyMathCorrectToday);
+    final lastDate = prefs.getString(mathDateKey) ?? '';
 
     int currentToday = 0;
     if (lastDate == todayStr) {
-      currentToday = prefs.getInt(_keyMathCorrectToday) ?? 0;
+      currentToday = prefs.getInt(mathCountKey) ?? 0;
     }
     currentToday++;
-    await prefs.setString(_keyMathDate, todayStr);
-    await prefs.setInt(_keyMathCorrectToday, currentToday);
+    await prefs.setString(mathDateKey, todayStr);
+    await prefs.setInt(mathCountKey, currentToday);
+    progressVersion.value++;
 
     // Đồng bộ lên Supabase nếu có bảng
     _syncToSupabase(
@@ -41,6 +71,7 @@ class LearningProgressService {
       topic: 'all',
       incrementCorrect: 1,
       incrementPracticed: 1,
+      resetDailyCorrect: true,
     );
   }
 
@@ -48,19 +79,21 @@ class LearningProgressService {
   Future<Map<String, dynamic>> getMathTodayProgress() async {
     final prefs = await SharedPreferences.getInstance();
     final todayStr = DateTime.now().toIso8601String().substring(0, 10);
-    final lastDate = prefs.getString(_keyMathDate) ?? '';
+    final mathDateKey = _scopedKey(_keyMathDate);
+    final mathCountKey = _scopedKey(_keyMathCorrectToday);
+    final lastDate = prefs.getString(mathDateKey) ?? '';
 
     int count = 0;
     if (lastDate == todayStr) {
-      count = prefs.getInt(_keyMathCorrectToday) ?? 0;
+      count = prefs.getInt(mathCountKey) ?? 0;
     }
 
     // Ưu tiên đọc từ Supabase nếu online
     final supaCount = await _fetchSupabaseMathToday(todayStr);
     if (supaCount != null && supaCount > count) {
       count = supaCount;
-      await prefs.setInt(_keyMathCorrectToday, count);
-      await prefs.setString(_keyMathDate, todayStr);
+      await prefs.setInt(mathCountKey, count);
+      await prefs.setString(mathDateKey, todayStr);
     }
 
     final double ratio = (count / dailyMathTarget).clamp(0.0, 1.0);
@@ -75,10 +108,12 @@ class LearningProgressService {
   /// Ghi nhận 1 từ vựng cơ bản đã học
   Future<void> recordBasicVocabLearned(String wordEn, {String? category}) async {
     final prefs = await SharedPreferences.getInstance();
-    final List<String> list = prefs.getStringList(_keyEnglishLearnedWords) ?? [];
+    final vocabKey = _scopedKey(_keyEnglishLearnedWords);
+    final List<String> list = prefs.getStringList(vocabKey) ?? [];
     if (!list.contains(wordEn)) {
       list.add(wordEn);
-      await prefs.setStringList(_keyEnglishLearnedWords, list);
+      await prefs.setStringList(vocabKey, list);
+      progressVersion.value++;
     }
 
     _syncToSupabase(
@@ -92,7 +127,8 @@ class LearningProgressService {
   /// Lấy tiến độ tiếng Anh cơ bản (0.0 -> 1.0)
   Future<Map<String, dynamic>> getEnglishBasicProgress() async {
     final prefs = await SharedPreferences.getInstance();
-    final List<String> list = prefs.getStringList(_keyEnglishLearnedWords) ?? [];
+    final vocabKey = _scopedKey(_keyEnglishLearnedWords);
+    final List<String> list = prefs.getStringList(vocabKey) ?? [];
 
     final supaList = await _fetchSupabaseLearnedItems('english_basic_flashcard');
     final Set<String> merged = {...list, ...?supaList};
@@ -110,13 +146,15 @@ class LearningProgressService {
   /// Ghi nhận từ vựng nâng cao đã xem
   Future<void> recordAdvancedVocabViewed(String wordTitle) async {
     final prefs = await SharedPreferences.getInstance();
-    int current = prefs.getInt(_keyAdvancedViewedCount) ?? 0;
+    final advKey = _scopedKey(_keyAdvancedViewedCount);
+    int current = prefs.getInt(advKey) ?? 0;
     current++;
-    await prefs.setInt(_keyAdvancedViewedCount, current);
+    await prefs.setInt(advKey, current);
+    progressVersion.value++;
 
     _syncToSupabase(
       subject: 'english_advanced_flashcard',
-      topic: 'api_eduwords',
+      topic: 'advanced_vocab',
       incrementPracticed: 1,
       learnedItem: wordTitle,
     );
@@ -130,6 +168,7 @@ class LearningProgressService {
     int incrementPracticed = 1,
     int incrementCorrect = 0,
     String? learnedItem,
+    bool resetDailyCorrect = false,
   }) async {
     try {
       final supa = SupabaseService.instance;
@@ -137,6 +176,8 @@ class LearningProgressService {
 
       final userId = supa.client.auth.currentUser?.id;
       if (userId == null) return;
+
+      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
 
       // Đọc hàng hiện tại nếu có
       final existing = await supa.client
@@ -153,7 +194,14 @@ class LearningProgressService {
 
       if (existing != null) {
         totalPracticed += (existing['total_practiced'] as int? ?? 0);
-        correctCount += (existing['correct_count'] as int? ?? 0);
+        correctCount = resetDailyCorrect
+            ? computeDailyCorrectCount(
+                previousCorrectCount: existing['correct_count'] as int?,
+                lastPracticedDate: existing['last_practiced_date']?.toString(),
+                todayStr: todayStr,
+                incrementCorrect: incrementCorrect,
+              )
+            : (existing['correct_count'] as int? ?? 0) + incrementCorrect;
         if (existing['learned_items'] is List) {
           items = List.from(existing['learned_items']);
         }
@@ -162,8 +210,6 @@ class LearningProgressService {
       if (learnedItem != null && !items.contains(learnedItem)) {
         items.add(learnedItem);
       }
-
-      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
 
       await supa.client.from('learning_progress').upsert({
         'profile_id': userId,

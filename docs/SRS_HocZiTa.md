@@ -19,7 +19,7 @@ Hệ thống HocZiTa tập trung cung cấp các phân hệ chính sau:
 - **Kho Trò chơi Trí tuệ Mini-Games (15 game):** Gồm 7 game Ngoại ngữ (Memory Match, Picture Guess, Crossword, Word Scramble, Magic Words, Flashcard Speed, Word Bubbles) và 8 game Toán học (Đếm số nhanh, Tính nhanh, So sánh trái phải, Math Crossword, Magic Number Path, Bảng cửu chương âm thanh, Bong bóng toán học, Sudoku đa cấp độ).
 - **Đấu trường Sudoku Trực tuyến (Multiplayer Room):** Cho phép tạo phòng, chia sẻ mã phòng và thi đấu giải Sudoku tính thời gian thực giữa các học sinh.
 - **Trợ lý sư phạm ảo HocDi AI:** Chatbot đồng hành 24/7 hướng dẫn phương pháp suy luận, giải nghĩa từ vựng và gửi lời động viên tự học.
-- **Hồ sơ & Vinh danh học sinh:** Quản lý điểm số, Studio Avatar 3D Clay, Bảng xếp hạng Bục vinh danh 3D Podium và tính năng Đặt lịch tư vấn 1:1 với Giáo viên chuyên môn.
+- **Hồ sơ & Vinh danh học sinh:** Quản lý điểm số, Studio Avatar 3D Clay và Bảng xếp hạng Bục vinh danh 3D Podium.
 - **Cơ chế Offline-First:** Đảm bảo ứng dụng hoạt động mượt mà khi mất mạng và tự động đồng bộ điểm số lên đám mây qua `GameScoreSyncService`.
 
 ### 1.3 Đối tượng hướng đến
@@ -80,8 +80,7 @@ Luồng xử lý tổng quát: Client khởi tạo → kiểm tra trạng thái 
 | Nhóm người dùng | Vai trò & Trách nhiệm |
 | :--- | :--- |
 | **Học sinh lớp 1 (Learner)** | Người trực tiếp tương tác học bài Toán, học từ vựng Tiếng Anh, nghe phát âm TTS, tham gia 15 mini-games, tạo phòng/đấu Sudoku online, tương tác với trợ lý HocDi AI và tích lũy điểm số. |
-| **Phụ huynh học sinh (Parent)** | Đăng ký tài khoản, hỗ trợ quản lý mật khẩu, theo dõi biểu đồ tiến độ học tập, chuỗi Streak hàng ngày và sử dụng tính năng Đặt lịch tư vấn 1:1 với Giáo viên chuyên môn. |
-| **Giáo viên chuyên môn (Advisor)** | Tiếp nhận thông tin lịch hẹn tư vấn 1:1 từ phụ huynh, tra cứu lịch sử điểm số và chuỗi rèn luyện của học sinh để chuẩn bị nội dung định hướng phương pháp học tập phù hợp. |
+| **Phụ huynh học sinh (Parent)** | Đăng ký tài khoản, hỗ trợ quản lý mật khẩu, theo dõi biểu đồ tiến độ học tập và chuỗi Streak hàng ngày của học sinh. |
 | **Quản trị viên (Administrator)** | Giám sát bảng điều khiển Supabase Dashboard, quản trị cấu trúc bài học, kiểm duyệt ngân hàng từ vựng, theo dõi nhật ký đồng bộ NKS Central API và giám sát số liệu vận hành. |
 
 ---
@@ -114,10 +113,9 @@ Luồng xử lý tổng quát: Client khởi tạo → kiểm tra trạng thái 
 - **Cơ chế đánh giá Sao (1 - 3 Sao):** Đánh giá tỉ lệ chính xác ván chơi: 3 Sao (90-100%), 2 Sao (70-89%), 1 Sao (50-69%).
 - **Hàng đợi lưu điểm ngoại tuyến (GameScoreSyncService):** Lưu điểm vào bộ nhớ máy khi ngắt kết nối mạng và tự động đồng bộ ngầm lên Supabase ngay khi có Internet.
 
-### 3.5 Module Hồ sơ, Đua hạng & Đặt lịch tư vấn (Profile, Leaderboard & Advising)
+### 3.5 Module Hồ sơ & Đua hạng (Profile & Leaderboard)
 - **Hồ sơ học sinh & Avatar Studio 3D Clay:** Cập nhật tên hiển thị, tùy chọn các nhân vật hoạt hình 3D Clay vui nhộn hoặc tải ảnh đại diện từ máy.
 - **Bảng xếp hạng Bục vinh danh 3D Podium:** Tôn vinh Top 3 học sinh xuất sắc nhất hệ thống với vương miện Quán quân (Gold), Á quân (Silver), Quý quân (Bronze); bộ lọc theo Tất cả, Tháng, Năm và từng mini-game.
-- **Đặt lịch tư vấn 1:1 với Giáo viên chuyên môn (Advising Booking):** Hỗ trợ phụ huynh chọn giáo viên Toán hoặc Tiếng Anh, đăng ký khung giờ rảnh và gửi câu hỏi trao đổi trực tiếp.
 
 ---
 
@@ -129,7 +127,6 @@ Luồng xử lý tổng quát: Client khởi tạo → kiểm tra trạng thái 
 erDiagram
     PROFILES ||--o{ GAME_SCORES : "1 học sinh sở hữu nhiều ván chơi"
     PROFILES ||--o{ DAILY_CHECKINS : "1 học sinh sở hữu nhiều lượt điểm danh"
-    PROFILES ||--o{ ADVISING_BOOKINGS : "1 học sinh/phụ huynh đặt nhiều lịch hẹn"
     TOPICS ||--o{ VOCABULARIES : "1 chủ đề chứa nhiều từ vựng"
 
     PROFILES {
@@ -157,16 +154,6 @@ erDiagram
         int streak_count
     }
 
-    ADVISING_BOOKINGS {
-        uuid id PK
-        uuid student_id FK
-        uuid teacher_id
-        varchar subject
-        timestamptz scheduled_at
-        varchar status
-        text notes
-    }
-
     TOPICS {
         uuid id PK
         varchar title
@@ -188,7 +175,6 @@ erDiagram
 Các quan hệ thực thể chính:
 - `profiles (1) — (n) game_scores`: Một học sinh sở hữu nhiều bản ghi lịch sử ván chơi mini-game.
 - `profiles (1) — (n) daily_checkins`: Một học sinh sở hữu nhiều bản ghi điểm danh hàng ngày.
-- `profiles (1) — (n) advising_bookings`: Một học sinh/phụ huynh có thể tạo nhiều lịch hẹn tư vấn với giáo viên.
 - `topics (1) — (n) vocabularies`: Một chủ đề bài học tiếng Anh chứa nhiều từ vựng và ví dụ minh họa.
 
 ### 4.2 Đặc tả các bảng dữ liệu chính
@@ -226,19 +212,6 @@ Ghi nhận lịch sử điểm danh ngày và theo dõi chuỗi Streak.
 | `user_id` | UUID | Foreign Key → profiles(id) | Mã học sinh thực hiện điểm danh. |
 | `checkin_date` | DATE | NOT NULL | Ngày điểm danh thực tế (YYYY-MM-DD). |
 | `streak_count` | INT | DEFAULT 1 | Số ngày điểm danh liên tục không bị gián đoạn. |
-
-#### Bảng `advising_bookings`
-Quản lý thông tin đặt lịch hẹn tư vấn 1:1 giữa phụ huynh và giáo viên chuyên môn.
-
-| Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | Primary Key, DEFAULT gen_random_uuid() | Định danh duy nhất của lượt đặt lịch tư vấn. |
-| `student_id` | UUID | Foreign Key → profiles(id) | Mã học sinh cần được tư vấn. |
-| `teacher_id` | UUID | NOT NULL | Mã giáo viên chuyên môn tiếp nhận buổi tư vấn. |
-| `subject` | VARCHAR(50) | NOT NULL | Chuyên môn tư vấn (Toán học hoặc Tiếng Anh). |
-| `scheduled_at` | TIMESTAMPTZ | NOT NULL | Thời gian hẹn tư vấn đã được xác nhận. |
-| `status` | VARCHAR(20) | DEFAULT 'pending' | Trạng thái lịch hẹn (`pending`, `confirmed`, `completed`, `cancelled`). |
-| `notes` | TEXT | NULLABLE | Nội dung ghi chú của phụ huynh gửi giáo viên. |
 
 ---
 
@@ -290,15 +263,14 @@ Quản lý thông tin đặt lịch hẹn tư vấn 1:1 giữa phụ huynh và g
 | **Game Sudoku Trí Tuệ (Đơn & Multiplayer)** | Chế độ luyện tập 6 cấp độ (4x4 đến 9x9) và phòng thi đấu trực tuyến tạo phòng/nhập mã phòng thi đấu tính giờ. |
 | **Màn hình Kết quả ván chơi & Xếp hạng Sao** | Tổng kết điểm số, xếp hạng 1 - 3 Sao vàng và tự động đẩy điểm vào hàng đợi GameScoreSyncService. |
 
-##### 3.5 Module Hồ sơ, Đua hạng & Đặt lịch tư vấn (4 màn hình)
+##### 3.5 Module Hồ sơ & Đua hạng (3 màn hình)
 | Màn hình | Luồng hoạt động |
 | :--- | :--- |
 | **Màn hình Hồ Sơ Cá Nhân (Profile Tab)** | Xem thông tin học sinh, ảnh đại diện, tổng điểm thưởng tích lũy và thứ hạng hiện tại. |
 | **Studio Chỉnh sửa Hồ sơ & Avatar 3D Clay** | Cập nhật họ tên, chọn các mẫu avatar hoạt hình 3D Clay ngộ nghĩnh hoặc tải ảnh từ máy. |
-| **Màn hình Đặt lịch Tư vấn 1:1 với Giáo viên** | Chọn giáo viên Toán/Tiếng Anh, chọn ngày giờ rảnh và nhập nội dung cần tư vấn. |
 | **Bảng Xếp Hạng & Bục Vinh Danh 3D Podium** | Bục vinh danh Top 3 Quán quân, Á quân, Quý quân kèm bộ lọc Tất cả, Tháng này, Năm nay và từng trò chơi. |
 
-#### b) Danh sách màn hình — Website quản trị / Supabase Dashboard (8 màn hình):
+#### b) Danh sách màn hình — Website quản trị / Supabase Dashboard (7 màn hình):
 
 | STT | Màn hình Quản trị |
 | :---: | :--- |
@@ -307,9 +279,8 @@ Quản lý thông tin đặt lịch hẹn tư vấn 1:1 giữa phụ huynh và g
 | **3** | Quản lý Tài khoản học sinh (Profiles & Auth Users) |
 | **4** | Quản lý Danh mục Khóa học Toán & Tiếng Anh |
 | **5** | Quản lý Ngân hàng Từ vựng, Phiên âm IPA & Câu ví dụ |
-| **6** | Quản lý Lịch hẹn Tư vấn 1:1 (Tiếp nhận & Xác nhận lịch) |
-| **7** | Giám sát Bảng xếp hạng & Thống kê Mini-Games |
-| **8** | Cấu hình Bảo mật RLS & Nhật ký Đồng bộ NKS Central API |
+| **6** | Giám sát Bảng xếp hạng & Thống kê Mini-Games |
+| **7** | Cấu hình Bảo mật RLS & Nhật ký Đồng bộ |
 
 #### c) Bảng màu chủ đạo:
 
@@ -354,7 +325,7 @@ Hệ thống phải đáp ứng các chỉ tiêu hiệu năng nghiêm ngặt nh�
 
 ### 6.2 Độ tin cậy & Bảo mật (Reliability & Security)
 - **Mã hóa mật khẩu:** 100% mật khẩu người dùng được băm một chiều an toàn bằng thuật toán bcrypt trên máy chủ Supabase Auth, tuyệt đối không lưu trữ plaintext.
-- **Chính sách bảo mật hàng (Row Level Security - RLS):** Kích hoạt RLS trên toàn bộ các bảng cơ sở dữ liệu (`profiles`, `game_scores`, `daily_checkins`, `advising_bookings`); học sinh chỉ có quyền đọc/ghi dữ liệu của chính mình.
+- **Chính sách bảo mật hàng (Row Level Security - RLS):** Kích hoạt RLS trên toàn bộ các bảng cơ sở dữ liệu (`profiles`, `game_scores`, `daily_checkins`); học sinh chỉ có quyền đọc/ghi dữ liệu của chính mình.
 - **Chữ ký số JWT:** Phiên làm việc được chứng thực bằng JSON Web Token với cơ chế tự động refresh token ngầm.
 - **Kiến trúc Offline-First:** Toàn bộ bài học và game hoạt động bình thường khi mất mạng Internet; tỷ lệ crash-free đạt trên 99.8%.
 
@@ -413,6 +384,5 @@ Bảng ma trận truy xuất nguồn gốc đối chiếu giữa mã yêu cầu 
 | **FR_GAME_03** | Xếp hạng 1 - 3 Sao ván chơi | `lib/features/game/views/multiple_choice_game_screen.dart` | TC_GAME_03 đến TC_GAME_06 |
 | **FR_GAME_04** | Hàng đợi lưu điểm offline tự động | `lib/core/services/game_score_sync_service.dart` | TC_GAME_07, TC_GAME_08 |
 | **FR_PROF_01** | Quản lý hồ sơ và Avatar 3D Clay | `lib/features/profile/views/edit_profile_screen.dart` | TC_PROF_01 đến TC_PROF_04 |
-| **FR_PROF_02** | Đặt lịch tư vấn 1:1 với Giáo viên | `lib/features/learn/views/advising_booking_screen.dart` | TC_PROF_05 |
 | **FR_PROF_03** | Bảng xếp hạng bục vinh danh 3D Podium | `lib/features/profile/views/profile_tab.dart` | TC_PROF_06, TC_PROF_07 |
 | **NFR_COM_01** | Tương thích đa tỉ lệ màn hình di động | Toàn bộ ứng dụng Flutter | TC_SYS_01 |

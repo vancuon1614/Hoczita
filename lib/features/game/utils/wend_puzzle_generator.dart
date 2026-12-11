@@ -101,6 +101,8 @@ class PuzzleAnswer {
 }
 
 class WendPuzzleGenerator {
+  static final _usedWords = <MagicWordsDifficulty, Map<int, Set<String>>>{};
+
   static const List<String> _wordBank = [
     // 3 letters
     "CAT", "DOG", "SUN", "SKY", "FOX", "OWL", "BAT", "ANT", "PIG", "COW", "ICE", "SEA", "HAT", "CUP", "BUS",
@@ -141,6 +143,15 @@ class WendPuzzleGenerator {
       wordsByLength.putIfAbsent(w.length, () => []).add(w);
     }
 
+    final usedByLength = _usedWords.putIfAbsent(difficulty, () => {});
+    void rememberWords(List<String> words) {
+      for (final word in words) {
+        final used = usedByLength.putIfAbsent(word.length, () => {});
+        if (used.length == wordsByLength[word.length]!.length) used.clear();
+        used.add(word);
+      }
+    }
+
     final rand = Random();
 
     // Cấu hình theo 3 cấp độ
@@ -178,9 +189,7 @@ class WendPuzzleGenerator {
       retries++;
 
       // Chọn danh sách từ ngẫu nhiên không trùng lặp
-      List<String> chosenWords = [];
-      Set<String> chosenSet = {};
-      bool pickFailed = false;
+      final chosenWords = <String>[];
 
       // Chọn độ dài cho từng từ
       List<int> chosenLengths = [];
@@ -201,24 +210,15 @@ class WendPuzzleGenerator {
       // Ưu tiên xếp từ dài trước (Bin Packing heuristic)
       chosenLengths.sort((a, b) => b.compareTo(a));
 
-      for (int len in chosenLengths) {
-        List<String> pool = wordsByLength[len]!;
-        String candidate = '';
-        int attempts = 0;
-        do {
-          candidate = pool[rand.nextInt(pool.length)];
-          attempts++;
-        } while (chosenSet.contains(candidate) && attempts < 50);
-
-        if (chosenSet.contains(candidate)) {
-          pickFailed = true;
-          break;
-        }
-        chosenSet.add(candidate);
-        chosenWords.add(candidate);
+      for (final length in chosenLengths.toSet()) {
+        final used = usedByLength[length] ?? const <String>{};
+        final pool = [...wordsByLength[length]!]..shuffle(rand);
+        final count = chosenLengths.where((value) => value == length).length;
+        chosenWords.addAll([
+          ...pool.where((word) => !used.contains(word)),
+          ...pool.where(used.contains),
+        ].take(count));
       }
-
-      if (pickFailed) continue;
 
       // Đặt từng từ vào ma trận
       final List<List<String?>> grid = List.generate(
@@ -243,6 +243,7 @@ class WendPuzzleGenerator {
       if (placementFailed) continue;
 
       final colors = _generateColors(chosenWords.length, rand);
+      rememberWords(chosenWords);
 
       return PuzzleAnswer(
         targetWords: chosenWords,
@@ -256,7 +257,9 @@ class WendPuzzleGenerator {
     }
 
     // Fallback
-    return _buildFallback(difficulty, rand);
+    final fallback = _buildFallback(difficulty, rand);
+    rememberWords(fallback.targetWords);
+    return fallback;
   }
 
   static List<CellPosition>? _placeWordInGrid(

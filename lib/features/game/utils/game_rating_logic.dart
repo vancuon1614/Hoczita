@@ -96,9 +96,11 @@ class QuestionGameScoringConfig {
           parTimeSeconds: 45,
         );
       case 'comparison':
-      case 'm04':
-      case 'math_ops':
       case 'm03':
+      case 'math_ops':
+      case 'm02':
+      case 'math_crossword':
+      case 'm04':
       case 'picture_guess':
       case 'e03':
         return const QuestionGameScoringConfig(
@@ -107,7 +109,6 @@ class QuestionGameScoringConfig {
           parTimeSeconds: 60,
         );
       case 'multiplication_table':
-      case 'm02':
         if (level == '3' || level == 'hard') {
           return const QuestionGameScoringConfig(
             pointsPerCorrect: 5,

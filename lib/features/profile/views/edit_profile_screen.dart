@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/services/api_service.dart';
+import '../../../core/services/vietnam_location_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
-import 'cccd_ocr_dialog.dart';
-import 'cccd_qr_scanner_dialog.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -25,9 +23,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _genderController = TextEditingController();
   final _dobController = TextEditingController();
   final _pobController = TextEditingController();
-  final _idCardController = TextEditingController();
-  final _idCardDateController = TextEditingController();
-  final _idCardPlaceController = TextEditingController();
   final _addressController = TextEditingController();
   final _streetController = TextEditingController();
   final _wardController = TextEditingController();
@@ -35,8 +30,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _provinceController = TextEditingController();
 
   bool _isLoading = true;
-  String? _cccdFrontBase64;
-  String? _cccdBackBase64;
 
   // Geography API variables
   List<Map<String, dynamic>> _provinceList = [];
@@ -58,9 +51,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _genderController.dispose();
     _dobController.dispose();
     _pobController.dispose();
-    _idCardController.dispose();
-    _idCardDateController.dispose();
-    _idCardPlaceController.dispose();
     _addressController.dispose();
     _streetController.dispose();
     _wardController.dispose();
@@ -82,9 +72,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           await prefs.setString('profile_gender_$email', profile['gender']?.toString() ?? '');
           await prefs.setString('profile_dob_$email', profile['dob']?.toString() ?? '');
           await prefs.setString('profile_pob_$email', profile['pob']?.toString() ?? '');
-          await prefs.setString('profile_idCard_$email', profile['id_number']?.toString() ?? '');
-          await prefs.setString('profile_idCardDate_$email', profile['id_card_date']?.toString() ?? '');
-          await prefs.setString('profile_idCardPlace_$email', profile['id_card_place']?.toString() ?? '');
           await prefs.setString('profile_address_$email', profile['address']?.toString() ?? '');
           await prefs.setString('profile_district_$email', profile['district']?.toString() ?? '');
           await prefs.setString('profile_province_$email', profile['province']?.toString() ?? '');
@@ -121,18 +108,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ?? prefs.getString('profile_pob') 
             ?? '';
             
-        _idCardController.text = prefs.getString('profile_idCard_$email') 
-            ?? prefs.getString('profile_idCard') 
-            ?? '';
-            
-        _idCardDateController.text = prefs.getString('profile_idCardDate_$email') 
-            ?? prefs.getString('profile_idCardDate') 
-            ?? '';
-            
-        _idCardPlaceController.text = prefs.getString('profile_idCardPlace_$email') 
-            ?? prefs.getString('profile_idCardPlace') 
-            ?? '';
-            
         final String savedAddress = prefs.getString('profile_address_$email') ?? prefs.getString('profile_address') ?? '';
         final String savedStreet = prefs.getString('profile_street_$email') ?? prefs.getString('profile_street') ?? '';
         final String savedWard = prefs.getString('profile_ward_$email') ?? prefs.getString('profile_ward') ?? '';
@@ -166,7 +141,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _loadProvinces() async {
     try {
-      final list = await ApiService.instance.getProvinces();
+      final list = await VietnamLocationService.instance.getProvinces();
       setState(() {
         _provinceList = list;
       });
@@ -190,7 +165,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _loadDistricts(String provinceId) async {
     try {
-      final list = await ApiService.instance.getAdministratives(provinceId: provinceId);
+      final list = await VietnamLocationService.instance.getAdministratives(provinceId: provinceId);
       setState(() {
         _districtList = list;
       });
@@ -327,9 +302,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         await prefs.setString('profile_gender_$email', _genderController.text.trim());
         await prefs.setString('profile_dob_$email', _dobController.text.trim());
         await prefs.setString('profile_pob_$email', _pobController.text.trim());
-        await prefs.setString('profile_idCard_$email', _idCardController.text.trim());
-        await prefs.setString('profile_idCardDate_$email', _idCardDateController.text.trim());
-        await prefs.setString('profile_idCardPlace_$email', _idCardPlaceController.text.trim());
         await prefs.setString('profile_address_$email', _addressController.text.trim());
         await prefs.setString('profile_street_$email', '');
         await prefs.setString('profile_ward_$email', '');
@@ -348,78 +320,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             gender: _genderController.text.trim(),
             dob: _dobController.text.trim(),
             pob: _pobController.text.trim(),
-            idNumber: _idCardController.text.trim(),
-            idCardDate: _idCardDateController.text.trim(),
-            idCardPlace: _idCardPlaceController.text.trim(),
             address: _addressController.text.trim(),
             district: _districtController.text.trim(),
             province: _provinceController.text.trim(),
           );
         }
 
-        // 3. Sync to NKS API (updateUserInfo)
-        if (ApiService.instance.hasToken) {
-          try {
-            // Tách firstname, lastname
-            final parts = _fullNameController.text.trim().split(' ');
-            final firstname = parts.isNotEmpty ? parts.last : '';
-            final lastname = parts.length > 1 ? parts.sublist(0, parts.length - 1).join(' ') : '';
-            
-            // Format Date from dd/MM/yyyy to yyyy-mm-dd
-            String formattedDob = '';
-            final dobText = _dobController.text.trim();
-            if (dobText.isNotEmpty) {
-              final dobParts = dobText.split('/');
-              if (dobParts.length == 3) {
-                formattedDob = '${dobParts[2]}-${dobParts[1].padLeft(2, '0')}-${dobParts[0].padLeft(2, '0')}';
-              }
-            }
-            
-            String formattedIdDate = '';
-            final idDateText = _idCardDateController.text.trim();
-            if (idDateText.isNotEmpty) {
-              final idParts = idDateText.split('/');
-              if (idParts.length == 3) {
-                formattedIdDate = '${idParts[2]}-${idParts[1].padLeft(2, '0')}-${idParts[0].padLeft(2, '0')}';
-              }
-            }
-
-            int genderInt = _genderController.text.trim().toLowerCase() == 'nữ' ? 1 : 0;
-            
-            await ApiService.instance.updateUserInfo(
-              firstname: firstname,
-              lastname: lastname,
-              intro: '',
-              phone: _phoneController.text.trim(),
-              gender: genderInt,
-              website: '',
-              dob: formattedDob,
-              pob: _pobController.text.trim(),
-              idNumber: _idCardController.text.trim(),
-              idDate: formattedIdDate,
-              idPlace: _idCardPlaceController.text.trim(),
-              province: _selectedProvinceId ?? '',
-            );
-          } catch (ne) {
-            debugPrint('Sync user info to NKS API error: $ne');
-          }
-        }
-        
-        // 3. Sync CCCD images (Base64) to NKS Server if available
-        if (_cccdFrontBase64 != null && _cccdBackBase64 != null && ApiService.instance.hasToken) {
-          try {
-            await ApiService.instance.updateCccd(
-              frontBase64: _cccdFrontBase64!,
-              backBase64: _cccdBackBase64!,
-              number: _idCardController.text.trim(),
-              date: _idCardDateController.text.trim(),
-              place: _idCardPlaceController.text.trim(),
-            );
-          } catch (ae) {
-            debugPrint('Sync CCCD to NKS API error: $ae');
-          }
-        }
-        
         // Global keys as fallback
         await prefs.setString('profile_fullName', _fullNameController.text.trim());
         await prefs.setString('profile_email', _emailController.text.trim());
@@ -427,9 +333,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         await prefs.setString('profile_gender', _genderController.text.trim());
         await prefs.setString('profile_dob', _dobController.text.trim());
         await prefs.setString('profile_pob', _pobController.text.trim());
-        await prefs.setString('profile_idCard', _idCardController.text.trim());
-        await prefs.setString('profile_idCardDate', _idCardDateController.text.trim());
-        await prefs.setString('profile_idCardPlace', _idCardPlaceController.text.trim());
         await prefs.setString('profile_address', _addressController.text.trim());
         await prefs.setString('profile_street', '');
         await prefs.setString('profile_ward', '');
@@ -454,322 +357,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           setState(() {
             _isLoading = false;
           });
-        }
-      }
-    }
-  }
-
-  void _startCccdQrScan() async {
-    final rawQrValue = await showDialog<String>(
-      context: context,
-      builder: (context) => const CccdQrScannerDialog(),
-    );
-
-    if (rawQrValue != null && rawQrValue.isNotEmpty) {
-      _parseCccdQr(rawQrValue);
-    }
-  }
-
-  void _parseCccdQr(String qrText) {
-    try {
-      final parts = qrText.split('|');
-      if (parts.length >= 6) {
-        final idNumber = parts[0].trim();
-        final fullName = parts[2].trim();
-        final dobRaw = parts[3].trim(); // DDMMYYYY format
-        final gender = parts[4].trim();
-        final address = parts[5].trim();
-        
-        // Parse dobRaw: DDMMYYYY -> DD/MM/YYYY
-        String dob = '';
-        if (dobRaw.length == 8) {
-          dob = '${dobRaw.substring(0, 2)}/${dobRaw.substring(2, 4)}/${dobRaw.substring(4)}';
-        } else {
-          dob = dobRaw;
-        }
-
-        setState(() {
-          if (idNumber.isNotEmpty) {
-            _idCardController.text = idNumber;
-            _updatePobFromCccdNumber(idNumber);
-          }
-          if (fullName.isNotEmpty) _fullNameController.text = fullName;
-          if (dob.isNotEmpty) _dobController.text = dob;
-          if (gender.isNotEmpty) _genderController.text = gender;
-          if (address.isNotEmpty) _parseAddress(address);
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đọc mã QR CCCD thành công! 🎉'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Mã QR không đúng định dạng CCCD!'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Error parsing CCCD QR: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Lỗi khi đọc mã QR: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
-
-  void _startCccdOcr() async {
-    final result = await showDialog<Map<String, String>>(
-      context: context,
-      builder: (context) => const CccdOcrDialog(),
-    );
-
-    if (result != null) {
-      _fillCccdFromOcr(result);
-    }
-  }
-
-  void _fillCccdFromOcr(Map<String, String> ocrData) {
-    try {
-      setState(() {
-        if (ocrData['idNumber'] != null && ocrData['idNumber']!.isNotEmpty) {
-          _idCardController.text = ocrData['idNumber']!;
-          _updatePobFromCccdNumber(ocrData['idNumber']!);
-        }
-        if (ocrData['fullName'] != null && ocrData['fullName']!.isNotEmpty) {
-          _fullNameController.text = ocrData['fullName']!;
-        }
-        if (ocrData['dob'] != null && ocrData['dob']!.isNotEmpty) {
-          _dobController.text = ocrData['dob']!;
-        }
-        if (ocrData['gender'] != null && ocrData['gender']!.isNotEmpty) {
-          _genderController.text = ocrData['gender']!;
-        }
-        if (ocrData['pob'] != null && ocrData['pob']!.isNotEmpty) {
-          final pobText = ocrData['pob']!;
-          
-          // Hàm hỗ trợ tìm kiếm Tỉnh/Thành phố khớp
-          Map<String, dynamic> findProvinceMatch(String text) {
-            final query = text.toLowerCase().trim();
-            if (query.isEmpty) return {};
-            return _provinceList.firstWhere(
-              (p) {
-                final pTitle = p['title'].toString().toLowerCase();
-                final pClean = pTitle.replaceAll('tỉnh ', '').replaceAll('thành phố ', '').trim();
-                return query.contains(pClean) || pClean.contains(query);
-              },
-              orElse: () => <String, dynamic>{},
-            );
-          }
-
-          // 1. Thử khớp toàn bộ chuỗi Quê quán trước
-          var matchedProvince = findProvinceMatch(pobText);
-
-          // 2. Nếu không khớp, tách theo dấu phẩy và kiểm tra từng cụm địa chỉ (từ phải qua trái)
-          if (matchedProvince.isEmpty) {
-            final segments = pobText.split(',').map((e) => e.trim()).toList();
-            for (int i = segments.length - 1; i >= 0; i--) {
-              final segmentMatch = findProvinceMatch(segments[i]);
-              if (segmentMatch.isNotEmpty) {
-                matchedProvince = segmentMatch;
-                break;
-              }
-            }
-          }
-
-          // 3. Gán kết quả tìm được hoặc giữ nguyên chuỗi gốc
-          if (matchedProvince.isNotEmpty) {
-            _pobController.text = matchedProvince['title'].toString();
-          } else {
-            _pobController.text = pobText; // Giữ nguyên nếu đi hết mà không tìm thấy
-          }
-        }
-        if (ocrData['issueDate'] != null && ocrData['issueDate']!.isNotEmpty) {
-          _idCardDateController.text = ocrData['issueDate']!;
-        }
-        if (ocrData['issuePlace'] != null && ocrData['issuePlace']!.isNotEmpty) {
-          _idCardPlaceController.text = ocrData['issuePlace']!;
-        }
-        if (ocrData['address'] != null && ocrData['address']!.isNotEmpty) {
-          _parseAddress(ocrData['address']!);
-        }
-        if (ocrData['frontBase64'] != null && ocrData['frontBase64']!.isNotEmpty) {
-          _cccdFrontBase64 = ocrData['frontBase64'];
-        }
-        if (ocrData['backBase64'] != null && ocrData['backBase64']!.isNotEmpty) {
-          _cccdBackBase64 = ocrData['backBase64'];
-        }
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đọc thông tin CCCD từ ảnh thành công! 🎉'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể phân tích dữ liệu CCCD: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
-
-  void _parseAddress(String fullAddress) async {
-    final addressParts = fullAddress.split(',').map((e) => e.trim()).toList();
-    if (addressParts.length >= 3) {
-      final provinceName = addressParts.last;
-      final districtName = addressParts[addressParts.length - 2];
-      
-      // Số nhà, tên đường và phường xã gộp chung làm địa chỉ chi tiết
-      final remainingParts = addressParts.sublist(0, addressParts.length - 2);
-      String detailedAddress = remainingParts.join(', ');
-      
-      _addressController.text = detailedAddress;
-      _streetController.text = '';
-      _wardController.text = '';
-      
-      // Tìm kiếm Tỉnh/Thành phố tương ứng
-      final matchedProvince = _provinceList.firstWhere(
-        (p) => p['title'].toString().toLowerCase().contains(provinceName.toLowerCase()) || 
-               provinceName.toLowerCase().contains(p['title'].toString().toLowerCase()),
-        orElse: () => <String, dynamic>{},
-      );
-
-      if (matchedProvince.isNotEmpty) {
-        final provinceId = matchedProvince['id'].toString();
-        setState(() {
-          _provinceController.text = matchedProvince['title'].toString();
-          _selectedProvinceId = provinceId;
-          _districtController.clear();
-          _districtList = [];
-        });
-
-        // Load Quận/Huyện từ API
-        final districts = await ApiService.instance.getAdministratives(provinceId: provinceId);
-        setState(() {
-          _districtList = districts;
-        });
-
-        // Tìm Quận/Huyện tương ứng
-        final matchedDistrict = _districtList.firstWhere(
-          (d) => d['title'].toString().toLowerCase().contains(districtName.toLowerCase()) ||
-                 districtName.toLowerCase().contains(d['title'].toString().toLowerCase()),
-          orElse: () => <String, dynamic>{},
-        );
-
-        if (matchedDistrict.isNotEmpty) {
-          setState(() {
-            _districtController.text = matchedDistrict['title'].toString();
-          });
-        } else {
-          setState(() {
-            _districtController.text = districtName;
-          });
-        }
-      } else {
-        setState(() {
-          _provinceController.text = provinceName;
-          _districtController.text = districtName;
-        });
-      }
-    } else {
-      _addressController.text = fullAddress;
-    }
-  }
-
-  String? _getProvinceNameFromCccdPrefix(String prefix) {
-    const map = {
-      '001': 'Hà Nội',
-      '002': 'Hà Giang',
-      '004': 'Cao Bằng',
-      '006': 'Bắc Kạn',
-      '008': 'Tuyên Quang',
-      '010': 'Lào Cai',
-      '011': 'Điện Biên',
-      '012': 'Lai Châu',
-      '014': 'Sơn La',
-      '015': 'Yên Bái',
-      '017': 'Hòa Bình',
-      '019': 'Thái Nguyên',
-      '020': 'Lạng Sơn',
-      '022': 'Quảng Ninh',
-      '024': 'Bắc Giang',
-      '025': 'Phú Thọ',
-      '026': 'Vĩnh Phúc',
-      '027': 'Bắc Ninh',
-      '030': 'Hải Dương',
-      '031': 'Hải Phòng',
-      '033': 'Hưng Yên',
-      '034': 'Thái Bình',
-      '035': 'Hà Nam',
-      '036': 'Nam Định',
-      '037': 'Ninh Bình',
-      '038': 'Thanh Hóa',
-      '040': 'Nghệ An',
-      '042': 'Hà Tĩnh',
-      '044': 'Quảng Bình',
-      '045': 'Quảng Trị',
-      '046': 'Thừa Thiên Huế',
-      '048': 'Đà Nẵng',
-      '049': 'Quảng Nam',
-      '051': 'Quảng Ngãi',
-      '052': 'Bình Định',
-      '054': 'Phú Yên',
-      '056': 'Khánh Hòa',
-      '058': 'Ninh Thuận',
-      '060': 'Bình Thuận',
-      '062': 'Kon Tum',
-      '064': 'Gia Lai',
-      '066': 'Đắk Lắk',
-      '067': 'Đắk Nông',
-      '068': 'Lâm Đồng',
-      '070': 'Bình Phước',
-      '072': 'Tây Ninh',
-      '074': 'Bình Dương',
-      '075': 'Đồng Nai',
-      '077': 'Bà Rịa - Vũng Tàu',
-      '079': 'Hồ Chí Minh',
-      '080': 'Long An',
-      '082': 'Tiền Giang',
-      '083': 'Bến Tre',
-      '084': 'Trà Vinh',
-      '086': 'Vĩnh Long',
-      '087': 'Đồng Tháp',
-      '089': 'An Giang',
-      '091': 'Kiên Giang',
-      '092': 'Cần Thơ',
-      '093': 'Hậu Giang',
-      '094': 'Sóc Trăng',
-      '095': 'Bạc Liêu',
-      '096': 'Cà Mau',
-    };
-    return map[prefix];
-  }
-
-  void _updatePobFromCccdNumber(String cccdNumber) {
-    if (cccdNumber.length >= 3) {
-      final prefix = cccdNumber.substring(0, 3);
-      final provinceName = _getProvinceNameFromCccdPrefix(prefix);
-      if (provinceName != null) {
-        final matchedProvince = _provinceList.firstWhere(
-          (p) {
-            final pTitle = p['title'].toString().toLowerCase();
-            final pClean = pTitle.replaceAll('tỉnh ', '').replaceAll('thành phố ', '').trim();
-            return pClean == provinceName.toLowerCase();
-          },
-          orElse: () => <String, dynamic>{},
-        );
-        if (matchedProvince.isNotEmpty) {
-          _pobController.text = matchedProvince['title'].toString();
         }
       }
     }
@@ -835,84 +422,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       SizedBox(height: 16),
                       
                       const Divider(height: 32),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'CCCD',
-                            style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14),
-                          ),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              TextButton.icon(
-                                onPressed: _startCccdQrScan,
-                                icon: Icon(Icons.qr_code_scanner_rounded, size: 16),
-                                label: Text(
-                                  'Quét QR',
-                                  style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, fontSize: 10),
-                                ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.primary,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: const BorderSide(color: AppColors.primary)),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: _startCccdOcr,
-                                icon: Icon(Icons.document_scanner_rounded, size: 16),
-                                label: Text(
-                                  'Quét ảnh',
-                                  style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, fontSize: 10),
-                                ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.success,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: const BorderSide(color: AppColors.success)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 12),
-                      _buildTextField(_idCardController, 'Số CCCD', 'Nhập số CCCD'),
-                      SizedBox(height: 16),
-                      _buildTextField(
-                        _idCardDateController,
-                        'Ngày cấp CCCD',
-                        'Chọn ngày cấp CCCD',
-                        onTap: () => _selectDate(context, _idCardDateController),
-                        suffixIcon: IconButton(
-                          icon: Icon(Icons.calendar_month_rounded, color: AppColors.primary),
-                          onPressed: () => _selectDate(context, _idCardDateController),
-                        ),
-                      ),
-                      SizedBox(height: 16),
-                      _buildTextField(_idCardPlaceController, 'Nơi cấp CCCD', 'Ví dụ: Cục Cảnh sát QLHC về TTXH'),
-                      
-                      const Divider(height: 32),
                       Text(
                         'Địa chỉ cư trú',
                         style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14),
                       ),
                       SizedBox(height: 12),
-                      _buildTextField(_addressController, 'Số nhà, tên đường, phường/xã (Địa chỉ chi tiết)', 'Nhập số nhà, tên đường, phường/xã'),
+                      _buildTextField(_addressController, 'Số nhà, tên đường (Địa chỉ chi tiết)', 'Nhập số nhà, tên đường'),
                       SizedBox(height: 16),
                       _buildTextField(
                         _districtController, 
-                        'Quận / Huyện (District)', 
-                        _selectedProvinceId == null ? 'Vui lòng chọn Tỉnh / Thành trước' : 'Chọn Quận / Huyện',
+                        'Phường / Xã (Ward)', 
+                        _selectedProvinceId == null ? 'Vui lòng chọn Tỉnh / Thành trước' : 'Chọn Phường / Xã',
                         readOnly: true,
                         onTap: _selectedProvinceId == null
                             ? null
                             : () {
                                 _showSelectionBottomSheet(
-                                  title: 'Chọn Quận / Huyện',
+                                  title: 'Chọn Phường / Xã',
                                   items: _districtList,
                                   onSelected: (item) {
                                     setState(() {

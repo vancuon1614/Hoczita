@@ -37,9 +37,9 @@ void main() {
       );
       await tester.pump();
 
-      // Template elements: EN badge, 10-step progress bar, clue card, clue tag, 2x2 options grid, Hint & Submit dock
+      // Template elements: EN badge, no redundant progress bar, clue card, clue tag, 2x2 options grid, Hint & Submit dock
       expect(find.text('EN'), findsOneWidget);
-      expect(find.byKey(const Key('picture-guess-progress-bar')), findsOneWidget);
+      expect(find.byKey(const Key('picture-guess-progress-bar')), findsNothing);
       expect(find.byKey(const Key('picture-guess-clue-card')), findsOneWidget);
       expect(find.byKey(const Key('picture-guess-options-grid')), findsOneWidget);
       expect(find.text('CHOOSE THE CORRECT WORD'), findsOneWidget);
@@ -122,6 +122,69 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
       expect(find.byIcon(Icons.volume_off_rounded), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Counting and Math Ops use unified math template without Supabase Picture Guess image',
+    (tester) async {
+      final mathQuestion = GameQuestion(
+        prompt: 'Tính nhanh phép toán sau:',
+        visualAsset: '12 + 8 = ?',
+        choices: const ['18', '20', '22', '24'],
+        correctAnswer: '20',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MultipleChoiceGameScreen(
+              gameName: 'math_ops',
+              gameTitle: 'Tính Nhanh',
+              questions: [mathQuestion],
+              timeLimitInSeconds: 10,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('TOÁN'), findsOneWidget);
+      expect(find.text('TÍNH NHANH'), findsOneWidget);
+      expect(find.text('CHỌN ĐÁP ÁN ĐÚNG'), findsOneWidget);
+      expect(find.byKey(const Key('math-template-visual')), findsOneWidget);
+      expect(find.byKey(const Key('picture-guess-image')), findsNothing);
+      expect(find.text('12 + 8 = ?'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Flashcard Speed Run uses unified template with topic image and Hint topic lookup',
+    (tester) async {
+      final flashcardQuestion = GameQuestion(
+        prompt: 'What does "Apple" mean?',
+        visualAsset: '🍎',
+        choices: const ['Quả táo', 'Quả chuối', 'Con mèo', 'Con chó'],
+        correctAnswer: 'Quả táo',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MultipleChoiceGameScreen(
+              gameName: 'flashcard_speed',
+              gameTitle: 'Flashcard Speed Run',
+              questions: [flashcardQuestion],
+              timeLimitInSeconds: 6,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('FLASHCARD'), findsOneWidget);
+      expect(find.text('CHOOSE THE CORRECT MEANING'), findsOneWidget);
+      expect(find.byKey(const Key('picture-guess-image')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('picture-guess-hint-button')));
+      await tester.pump();
+      expect(find.text('TOPIC: FRUITS'), findsOneWidget);
     },
   );
 }

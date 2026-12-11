@@ -4,6 +4,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/xp_service.dart';
 import '../services/custom_flashcard_service.dart';
 import '../services/scanned_document_service.dart';
+import 'widgets/checkin_logic.dart';
 
 class LearningDashboardScreen extends StatefulWidget {
   const LearningDashboardScreen({super.key});
@@ -53,45 +54,53 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
     }
 
     final supabase = SupabaseService.instance;
-    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+    if (supabase.isOfflineDemoMode || supabase.isConfigured) {
       try {
-        final uid = supabase.client.auth.currentUser?.id;
-        if (uid != null) {
-          final checkins = await supabase.client
-              .from('daily_checkins')
-              .select('checkin_date')
-              .eq('user_id', uid)
-              .order('checkin_date', ascending: false)
-              .limit(30);
-          streak = (checkins as List).length;
+        final checkedDates = await supabase.getCheckinDates();
+        streak = CheckinLogic.calculateStreak(checkedDates, now);
+      } catch (e) {
+        debugPrint('LearningDashboardScreen checkin error: $e');
+      }
+    }
 
-          final scores = await supabase.client
-              .from('game_scores')
-              .select('stars, created_at')
-              .eq('user_id', uid);
-          final scoreList = scores as List;
-          gamesCount = scoreList.length;
-          if (gamesCount > 0) {
-            final totalStars = scoreList.fold<int>(
-              0,
-              (sum, e) => sum + ((e['stars'] as num?)?.toInt() ?? 0),
-            );
-            avgStars = totalStars / gamesCount;
+    if (supabase.isOfflineDemoMode || supabase.isConfigured) {
+      try {
+        List<dynamic> scoreList = const [];
+        if (supabase.isOfflineDemoMode) {
+          scoreList = await supabase.getScores();
+        } else {
+          final uid = supabase.client.auth.currentUser?.id;
+          if (uid != null) {
+            final scores = await supabase.client
+                .from('game_scores')
+                .select('stars, completed_at')
+                .eq('profile_id', uid);
+            scoreList = scores as List;
           }
-          for (final s in scoreList) {
-            final dt = DateTime.tryParse(s['created_at']?.toString() ?? '');
-            if (dt != null) {
-              final diff = DateTime(now.year, now.month, now.day)
-                  .difference(DateTime(dt.year, dt.month, dt.day))
-                  .inDays;
-              if (diff >= 0 && diff < 7) {
-                dayCounts[6 - diff] += 1;
-              }
+        }
+
+        gamesCount = scoreList.length;
+        if (gamesCount > 0) {
+          final totalStars = scoreList.fold<int>(
+            0,
+            (sum, e) => sum + ((e['stars'] as num?)?.toInt() ?? 0),
+          );
+          avgStars = totalStars / gamesCount;
+        }
+        for (final s in scoreList) {
+          final dt =
+              DateTime.tryParse(s['completed_at']?.toString() ?? '')?.toLocal();
+          if (dt != null) {
+            final diff = DateTime(now.year, now.month, now.day)
+                .difference(DateTime(dt.year, dt.month, dt.day))
+                .inDays;
+            if (diff >= 0 && diff < 7) {
+              dayCounts[6 - diff] += 1;
             }
           }
         }
       } catch (e) {
-        debugPrint('LearningDashboardScreen remote error: $e');
+        debugPrint('LearningDashboardScreen game_scores error: $e');
       }
     }
 
@@ -113,9 +122,13 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
-        title: const Text('Dashboard Tiến Độ Học'),
+        title: const Text(
+          'Dashboard Tiến Độ Học',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: const Color(0xFF1D4ED8),
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

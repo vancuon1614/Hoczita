@@ -37,18 +37,33 @@ class SudokuGenerator {
 
   /// Sinh một đề Sudoku hoàn chỉnh theo cấp độ khó được chọn
   static SudokuPuzzle generate(SudokuDifficulty difficulty) {
-    // 1. Sinh một bảng Sudoku hoàn chỉnh ngẫu nhiên hợp lệ
-    final solution = _generateSolvedBoard();
+    List<List<int>> bestSolution = const [];
+    List<List<int>> bestBoard = const [];
+    int bestClues = 82;
 
-    // 2. Tạo bản sao để đục lỗ (remove clues)
-    final board = List.generate(9, (r) => List<int>.from(solution[r]));
+    for (int attempt = 0; attempt < 20; attempt++) {
+      final solution = _generateSolvedBoard();
+      final board = List.generate(9, (r) => List<int>.from(solution[r]));
+      final clues = _removeNumbersToTarget(board, difficulty);
+      if (clues == difficulty.targetClues) {
+        return SudokuPuzzle(
+          initialBoard: board,
+          solution: solution,
+          difficulty: difficulty,
+        );
+      }
+      if (clues < bestClues) {
+        bestClues = clues;
+        bestSolution = solution;
+        bestBoard = board;
+      }
+    }
 
-    // 3. Đục lỗ có kiểm tra nghiệm duy nhất để đạt số clue mục tiêu
-    _removeNumbersToTarget(board, difficulty);
-
+    // Fallback: nới lỏng ràng buộc phân bố hàng/cột/khối nhưng vẫn giữ nghiệm duy nhất
+    _removeNumbersToTarget(bestBoard, difficulty, relaxed: true);
     return SudokuPuzzle(
-      initialBoard: board,
-      solution: solution,
+      initialBoard: bestBoard,
+      solution: bestSolution,
       difficulty: difficulty,
     );
   }
@@ -102,14 +117,26 @@ class SudokuGenerator {
   }
 
   /// Đục lỗ dần từ 81 ô xuống mục tiêu, đảm bảo luôn có duy nhất 1 nghiệm
-  static void _removeNumbersToTarget(List<List<int>> board, SudokuDifficulty difficulty) {
-    final int minBoxClues = switch (difficulty) {
-      SudokuDifficulty.easy => 4,
-      SudokuDifficulty.medium => 3,
-      SudokuDifficulty.hard => 2,
-    };
+  static int _removeNumbersToTarget(
+    List<List<int>> board,
+    SudokuDifficulty difficulty, {
+    bool relaxed = false,
+  }) {
+    final int minBoxClues = relaxed
+        ? 0
+        : switch (difficulty) {
+            SudokuDifficulty.easy => 4,
+            SudokuDifficulty.medium => 3,
+            SudokuDifficulty.hard => 2,
+          };
+    final int minLineClues = relaxed ? 0 : 2;
 
-    int currentClues = 81;
+    int currentClues = 0;
+    for (int r = 0; r < 9; r++) {
+      for (int c = 0; c < 9; c++) {
+        if (board[r][c] != 0) currentClues++;
+      }
+    }
     final targetClues = difficulty.targetClues;
 
     // Quét 2 lượt để đạt số ô gợi ý chuẩn xác, đảm bảo độ khó thực chất
@@ -125,8 +152,8 @@ class SudokuGenerator {
 
         // Giữ số ô tối thiểu cho từng khối 3x3, hàng và cột để ma trận không bị mất cân đối
         if (_countBoxClues(board, r ~/ 3, c ~/ 3) <= minBoxClues) continue;
-        if (_countRowClues(board, r) <= 2) continue;
-        if (_countColClues(board, c) <= 2) continue;
+        if (_countRowClues(board, r) <= minLineClues) continue;
+        if (_countColClues(board, c) <= minLineClues) continue;
 
         final backup = board[r][c];
         board[r][c] = 0;
@@ -141,6 +168,7 @@ class SudokuGenerator {
         }
       }
     }
+    return currentClues;
   }
 
   static int _countBoxClues(List<List<int>> board, int boxR, int boxC) {

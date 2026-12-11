@@ -1,5 +1,4 @@
 /// Bảng quy chuẩn mã định danh trò chơi (Game Code Registry)
-/// Đồng bộ thống nhất giữa NKS SCRMAI API và Supabase Database theo đặc tả App Queen (Basic)
 class GameCodeRegistry {
   // --- MÃ TOÁN HỌC (M01 - M06) ---
   /// Đếm số nhanh (Mini Game)

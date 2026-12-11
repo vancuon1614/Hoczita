@@ -195,14 +195,17 @@ class _OcrFlashcardSpeedRunScreenState
     extends State<_OcrFlashcardSpeedRunScreen> {
   int _index = 0;
   bool _showMeaning = false;
+  bool _isCompleting = false;
 
   Future<void> _next() async {
+    if (_isCompleting) return;
     if (_index + 1 < widget.cards.length) {
       setState(() {
         _index++;
         _showMeaning = false;
       });
     } else {
+      setState(() => _isCompleting = true);
       await XpService.instance.addXp(20, reason: 'ocr_flashcard_speed_run');
       if (!mounted) return;
       await showDialog(
@@ -316,7 +319,7 @@ class _OcrFlashcardSpeedRunScreenState
                 ),
                 const SizedBox(width: 16),
                 ElevatedButton.icon(
-                  onPressed: _next,
+                  onPressed: _isCompleting ? null : _next,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -345,23 +348,27 @@ class _OcrMemoryMatchScreen extends StatefulWidget {
 
 class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
   late List<CustomFlashcard> _roundCards;
+  late final List<CustomFlashcard> _shuffledMeanings;
   String? _selectedWord;
   final Set<String> _matchedWords = {};
+  bool _isCompleting = false;
 
   @override
   void initState() {
     super.initState();
     _roundCards = widget.cards.take(6).toList();
+    _shuffledMeanings = List<CustomFlashcard>.from(_roundCards)..shuffle(Random());
   }
 
   Future<void> _onSelectMeaning(CustomFlashcard card) async {
-    if (_selectedWord == null) return;
+    if (_isCompleting || _selectedWord == null) return;
     if (_selectedWord == card.word) {
       setState(() {
         _matchedWords.add(card.word);
         _selectedWord = null;
       });
       if (_matchedWords.length == _roundCards.length) {
+        setState(() => _isCompleting = true);
         await XpService.instance.addXp(20, reason: 'ocr_memory_match');
         if (!mounted) return;
         await showDialog(
@@ -383,7 +390,6 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final meanings = List<CustomFlashcard>.from(_roundCards)..shuffle(Random(42));
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -413,7 +419,7 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: ElevatedButton(
-                      onPressed: matched
+                      onPressed: (matched || _isCompleting)
                           ? null
                           : () => setState(() => _selectedWord = c.word),
                       style: ElevatedButton.styleFrom(
@@ -434,12 +440,14 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: ListView(
-                children: meanings.map((c) {
+                children: _shuffledMeanings.map((c) {
                   final matched = _matchedWords.contains(c.word);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: OutlinedButton(
-                      onPressed: matched ? null : () => _onSelectMeaning(c),
+                      onPressed: (matched || _isCompleting)
+                          ? null
+                          : () => _onSelectMeaning(c),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -468,6 +476,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
   int _index = 0;
   final TextEditingController _answerCtrl = TextEditingController();
   late String _scrambled;
+  bool _isCompleting = false;
 
   @override
   void initState() {
@@ -488,6 +497,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
   }
 
   Future<void> _check() async {
+    if (_isCompleting) return;
     final target = widget.cards[_index].word.toLowerCase();
     final ans = _answerCtrl.text.trim().toLowerCase();
     if (ans == target) {
@@ -497,6 +507,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
           _prepareWord();
         });
       } else {
+        setState(() => _isCompleting = true);
         await XpService.instance.addXp(20, reason: 'ocr_word_scramble');
         if (!mounted) return;
         await showDialog(
@@ -560,7 +571,7 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
             ),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: _check,
+              onPressed: _isCompleting ? null : _check,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,

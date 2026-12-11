@@ -133,7 +133,7 @@ class _AdvancedFlashcardScreenState extends State<AdvancedFlashcardScreen> {
               'Từ Điển & Ngữ Cảnh 📖',
               style: GoogleFonts.baloo2(
                 color: const Color(0xFF0F172A),
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
                 fontSize: 21,
               ),
             ),
