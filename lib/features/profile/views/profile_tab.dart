@@ -147,210 +147,236 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     final email = authState.email ?? 'guest@hoczita.edu.vn';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Hồ sơ của bạn',
-          style: GoogleFonts.baloo2(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              ref.read(authProvider.notifier).signOut();
-            },
-            icon: Icon(Icons.logout_rounded, color: AppColors.error),
-            tooltip: 'Đăng xuất',
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          _refreshData();
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // User info card
-              _buildUserCard(username, email),
-              SizedBox(height: 24),
-
-              // Filter Dropdowns Row
-              Row(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                _refreshData();
+                await Future.wait([_leaderboardFuture, _totalScoreFuture]);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
                 children: [
-                  // Game Filter
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String?>(
-                          value: _selectedGameFilter,
-                          hint: Text(
-                            'Tất cả trò chơi',
-                            style: GoogleFonts.baloo2(fontSize: 12),
-                          ),
-                          isExpanded: true,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Hồ sơ của bạn',
                           style: GoogleFonts.baloo2(
-                            color: AppColors.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
                           ),
-                          borderRadius: BorderRadius.circular(12),
-                          items: const [
-                            DropdownMenuItem<String?>(
-                              value: null,
-                              child: Text('Tất cả trò chơi'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'multiplication_table',
-                              child: Text('Bảng Cửu Chương / Tính Nhanh'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'flashcard_speed',
-                              child: Text('Flashcard Speed Run'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'memory_match',
-                              child: Text('Memory Match'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'picture_guess',
-                              child: Text('Picture Guess'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'counting',
-                              child: Text('Đếm Số Nhanh'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'math_ops',
-                              child: Text('Thêm Bớt Vui Nhộn'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'comparison',
-                              child: Text('So Sánh Trái Phải'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'math_crossword',
-                              child: Text('Ô Chữ Toán Học'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'english_crossword',
-                              child: Text('Ô Chữ Tiếng Anh'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'word_scramble',
-                              child: Text('Word Scramble'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'magic_words',
-                              child: Text('Magic Words'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'magic_number_path',
-                              child: Text('Magic Number Path'),
-                            ),
-                            DropdownMenuItem<String?>(
-                              value: 'sudoku',
-                              child: Text('Sudoku'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            setState(() {
-                              _selectedGameFilter = val;
-                              _updateLeaderboard();
-                            });
-                          },
                         ),
                       ),
-                    ),
+                      OutlinedButton.icon(
+                        onPressed: _openProfileDetails,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          backgroundColor: AppColors.surface,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        icon: const Icon(
+                          Icons.manage_accounts_outlined,
+                          size: 16,
+                        ),
+                        label: const Text('Chi tiết'),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 12),
-                  // Time Filter
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _selectedTimeFilter,
-                          isExpanded: true,
-                          style: GoogleFonts.baloo2(
-                            color: AppColors.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                  const SizedBox(height: 8),
+                  _buildUserCard(username, email),
+                  const SizedBox(height: 12),
+
+                  // Filter Dropdowns Row
+                  Row(
+                    children: [
+                      // Game Filter
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
                           ),
-                          borderRadius: BorderRadius.circular(12),
-                          items: const [
-                            DropdownMenuItem<String>(
-                              value: 'all',
-                              child: Text('Tất cả thời gian'),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String?>(
+                              value: _selectedGameFilter,
+                              hint: Text(
+                                'Tất cả trò chơi',
+                                style: GoogleFonts.baloo2(fontSize: 12),
+                              ),
+                              isExpanded: true,
+                              style: GoogleFonts.baloo2(
+                                color: AppColors.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              items: const [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('Tất cả trò chơi'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'multiplication_table',
+                                  child: Text('Bảng Cửu Chương / Tính Nhanh'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'flashcard_speed',
+                                  child: Text('Flashcard Speed Run'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'memory_match',
+                                  child: Text('Memory Match'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'picture_guess',
+                                  child: Text('Picture Guess'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'counting',
+                                  child: Text('Đếm Số Nhanh'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'math_ops',
+                                  child: Text('Thêm Bớt Vui Nhộn'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'comparison',
+                                  child: Text('So Sánh Trái Phải'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'math_crossword',
+                                  child: Text('Ô Chữ Toán Học'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'english_crossword',
+                                  child: Text('Ô Chữ Tiếng Anh'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'word_scramble',
+                                  child: Text('Word Scramble'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'magic_words',
+                                  child: Text('Magic Words'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'magic_number_path',
+                                  child: Text('Magic Number Path'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'sudoku',
+                                  child: Text('Sudoku'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                setState(() {
+                                  _selectedGameFilter = val;
+                                  _updateLeaderboard();
+                                });
+                              },
                             ),
-                            DropdownMenuItem<String>(
-                              value: 'month',
-                              child: Text('Tháng này'),
-                            ),
-                            DropdownMenuItem<String>(
-                              value: 'year',
-                              child: Text('Năm nay'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _selectedTimeFilter = val;
-                                _updateLeaderboard();
-                              });
-                            }
-                          },
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      // Time Filter
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedTimeFilter,
+                              isExpanded: true,
+                              style: GoogleFonts.baloo2(
+                                color: AppColors.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              items: const [
+                                DropdownMenuItem<String>(
+                                  value: 'all',
+                                  child: Text('Tất cả thời gian'),
+                                ),
+                                DropdownMenuItem<String>(
+                                  value: 'month',
+                                  child: Text('Tháng này'),
+                                ),
+                                DropdownMenuItem<String>(
+                                  value: 'year',
+                                  child: Text('Năm nay'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() {
+                                    _selectedTimeFilter = val;
+                                    _updateLeaderboard();
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _leaderboardFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
+                      }
+
+                      final list = snapshot.data ?? <Map<String, dynamic>>[];
+                      return _buildPodiumLeaderboard(list, username, email);
+                    },
                   ),
                 ],
               ),
-              SizedBox(height: 24),
-
-              const SizedBox(height: 20),
-
-              // Bảng xếp hạng với 3D Podium theo mẫu ranking.zip (tính theo tháng, có lọc theo năm)
-              FutureBuilder<List<Map<String, dynamic>>>(
-                future: _leaderboardFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 48),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF1F5F9)),
-                      ),
-                      child: const Center(child: CircularProgressIndicator()),
-                    );
-                  }
-
-                  final list = snapshot.data ?? <Map<String, dynamic>>[];
-                  return _buildPodiumLeaderboard(list, username, email);
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openProfileDetails() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (context) => const ProfileDetailScreen()),
+    );
+    if (mounted && ref.read(authProvider).status == AuthStatus.authenticated) {
+      _refreshData();
+    }
   }
 
   String _getInitials(String name) {
@@ -379,8 +405,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     int? myScore;
     final myCleanName = currentUsername.trim().toLowerCase();
     final myCleanEmail = currentEmail.trim().toLowerCase();
-    final emailPrefix =
-        myCleanEmail.contains('@') ? myCleanEmail.split('@')[0] : '';
+    final emailPrefix = myCleanEmail.contains('@')
+        ? myCleanEmail.split('@')[0]
+        : '';
 
     for (int i = 0; i < list.length; i++) {
       final u = (list[i]['username'] as String? ?? '').trim().toLowerCase();
@@ -401,9 +428,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
 
     String rankStatusText;
     if (myRank == 1) {
-      rankStatusText = '👑 Bạn đang dẫn đầu!';
+      rankStatusText = 'Bạn đang dẫn đầu!';
     } else if (myRank == 2 || myRank == 3) {
-      rankStatusText = '✨ Bạn đang trong Top 3!';
+      rankStatusText = 'Bạn đang trong Top 3!';
     } else if (rank3 != null) {
       rankStatusText = 'Cần +$pointsNeededToTop3 điểm để vào Top 3';
     } else {
@@ -413,152 +440,139 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     final periodTitle = _selectedTimeFilter == 'month'
         ? 'Bảng Xếp Hạng Tháng'
         : (_selectedTimeFilter == 'year'
-            ? 'Bảng Xếp Hạng Năm'
-            : 'Bảng Xếp Hạng Tổng Hợp');
+              ? 'Bảng Xếp Hạng Năm'
+              : 'Bảng Xếp Hạng Tổng Hợp');
+
+    const thirdAvatarSize = 36.0;
+    const secondAvatarSize = thirdAvatarSize * 1.05;
+    const firstAvatarSize = secondAvatarSize * 1.449;
+    final secondPodiumHeight =
+        60 * MediaQuery.textScalerOf(context).scale(12) / 12;
 
     return Container(
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Tiêu đề: 🏆 Bảng Xếp Hạng Tháng / Năm 🏆
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('🏆', style: TextStyle(fontSize: 18)),
-              const SizedBox(width: 8),
-              Text(
-                periodTitle,
-                style: GoogleFonts.baloo2(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1E293B),
+              const Icon(
+                Icons.emoji_events_rounded,
+                color: AppColors.accent,
+                size: 17,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  periodTitle,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              const Text('🏆', style: TextStyle(fontSize: 18)),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.emoji_events_rounded,
+                color: AppColors.accent,
+                size: 17,
+              ),
             ],
           ),
-          const SizedBox(height: 18),
-
-          // 3D Podium Visualization
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Hạng 2: Bục Bạc (Bên trái)
               _buildPodiumColumn(
                 rank: 2,
                 player: rank2,
-                blockHeight: 66,
-                gradientColors: const [
-                  Color(0xFFF8FAFC),
-                  Color(0xFFCBD5E1),
-                  Color(0xFF94A3B8),
-                ],
-                borderColor: const Color(0xFF94A3B8),
-                textColor: const Color(0xFF334155),
-                pillBgColor: const Color(0xFFEFF6FF),
-                pillTextColor: const Color(0xFF1D4ED8),
-                title: 'SILVER',
                 isMe: myRank == 2,
+                avatarSize: secondAvatarSize,
+                title: 'SILVER',
+                podiumColor: AppColors.background,
+                ringColor: const Color(0xFFC3C6D5),
+                scoreColor: AppColors.primaryLight,
+                blockHeight: secondPodiumHeight,
               ),
-
-              const SizedBox(width: 8),
-
-              // Hạng 1: Bục Vàng Quán Quân (Ở giữa - Cao nhất)
+              const SizedBox(width: 4),
               _buildPodiumColumn(
                 rank: 1,
                 player: rank1,
-                blockHeight: 98,
-                gradientColors: const [
-                  Color(0xFFFFEE72),
-                  Color(0xFFFFC72C),
-                  Color(0xFFF59E0B),
-                ],
-                borderColor: const Color(0xFFEAB308),
-                textColor: const Color(0xFF713F12),
-                pillBgColor: const Color(0xFFFEF9C3),
-                pillTextColor: const Color(0xFF854D0E),
-                title: 'WINNER',
-                isWinner: true,
                 isMe: myRank == 1,
+                avatarSize: firstAvatarSize,
+                title: 'WINNER',
+                podiumColor: const Color(0xFFF59E0B),
+                ringColor: const Color(0xFFF59E0B),
+                scoreColor: const Color(0xFFFEF7E0),
+                blockHeight: secondPodiumHeight * 1.449,
               ),
-
-              const SizedBox(width: 8),
-
-              // Hạng 3: Bục Đồng Đỏ Ánh Kim (Bên phải)
+              const SizedBox(width: 4),
               _buildPodiumColumn(
                 rank: 3,
                 player: rank3,
-                blockHeight: 56,
-                gradientColors: const [
-                  Color(0xFFE59470),
-                  Color(0xFFBA582C),
-                  Color(0xFF8C320A),
-                ],
-                borderColor: const Color(0xFFA6461D),
-                textColor: Colors.white,
-                pillBgColor: const Color(0xFFFCEEE8),
-                pillTextColor: const Color(0xFF8B320F),
-                title: 'BRONZE',
                 isMe: myRank == 3,
+                avatarSize: thirdAvatarSize,
+                title: 'BRONZE',
+                podiumColor: const Color(0xFFFFDBCF),
+                ringColor: const Color(0xFF965138),
+                scoreColor: AppColors.background,
+                blockHeight: secondPodiumHeight - 8,
               ),
             ],
           ),
-
-          const SizedBox(height: 14),
-
-          // Thanh trạng thái thứ hạng của người dùng dưới bục
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: AppColors.background,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AppColors.border),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 Text.rich(
                   TextSpan(
+                    text: 'Thứ hạng của bạn: ',
                     children: [
                       TextSpan(
-                        text: 'Thứ hạng của bạn: ',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12,
-                          color: const Color(0xFF64748B),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      TextSpan(
-                        text: myRank != null ? '#$myRank' : '#--',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1D4ED8),
+                        text: myRank != null ? '#$myRank' : '—',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
+                  ),
+                  style: GoogleFonts.baloo2(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 Text(
                   rankStatusText,
                   style: GoogleFonts.baloo2(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFFD97706),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
                   ),
                 ),
               ],
@@ -602,19 +616,25 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                 final s = entry['total_score'] as int? ?? 0;
                 final isMe = r == myRank;
 
-                String? itemAvatar = entry['avatar_url'] as String? ?? entry['avatar'] as String?;
+                String? itemAvatar =
+                    entry['avatar_url'] as String? ??
+                    entry['avatar'] as String?;
                 if ((itemAvatar == null || itemAvatar.isEmpty) && isMe) {
                   final activeAvatar = _cachedAvatar ?? _avatarPath ?? '';
                   if (activeAvatar.isNotEmpty) {
                     itemAvatar = activeAvatar;
                   }
                 }
-                final ImageProvider? itemAvatarImage = resolveAvatarImage(itemAvatar);
+                final ImageProvider? itemAvatarImage = resolveAvatarImage(
+                  itemAvatar,
+                );
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: isMe ? const Color(0xFFEFF6FF) : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
@@ -639,8 +659,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                           style: GoogleFonts.baloo2(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color:
-                                isMe ? Colors.white : const Color(0xFF64748B),
+                            color: isMe
+                                ? Colors.white
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ),
@@ -654,18 +675,19 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                               ? Image(
                                   image: itemAvatarImage,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    color: const Color(0xFFE2E8F0),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      _getInitials(name),
-                                      style: GoogleFonts.baloo2(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF64748B),
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Container(
+                                        color: const Color(0xFFE2E8F0),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          _getInitials(name),
+                                          style: GoogleFonts.baloo2(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: const Color(0xFF64748B),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
                                 )
                               : Container(
                                   color: const Color(0xFFE2E8F0),
@@ -687,7 +709,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                           name + (isMe ? ' (Bạn)' : ''),
                           style: GoogleFonts.baloo2(
                             fontSize: 13,
-                            fontWeight: isMe ? FontWeight.bold : FontWeight.w600,
+                            fontWeight: isMe
+                                ? FontWeight.bold
+                                : FontWeight.w600,
                             color: isMe
                                 ? AppColors.primary
                                 : const Color(0xFF334155),
@@ -699,8 +723,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                         style: GoogleFonts.baloo2(
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
-                          color:
-                              isMe ? AppColors.primary : const Color(0xFF64748B),
+                          color: isMe
+                              ? AppColors.primary
+                              : const Color(0xFF64748B),
                         ),
                       ),
                     ],
@@ -740,210 +765,109 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
   Widget _buildPodiumColumn({
     required int rank,
     required Map<String, dynamic>? player,
-    required double blockHeight,
-    required List<Color> gradientColors,
-    required Color borderColor,
-    required Color textColor,
-    required Color pillBgColor,
-    required Color pillTextColor,
+    required bool isMe,
+    required double avatarSize,
     required String title,
-    bool isWinner = false,
-    bool isMe = false,
+    required Color podiumColor,
+    required Color ringColor,
+    required Color scoreColor,
+    required double blockHeight,
   }) {
-    final hasPlayer = player != null;
-    final name =
-        hasPlayer ? (player['username'] as String? ?? 'Ẩn danh') : '---';
-    final score = hasPlayer ? (player['total_score'] as int? ?? 0) : 0;
-    final initials = hasPlayer ? _getInitials(name) : '-';
-
-    // Lấy avatar của tài khoản
-    String? effectiveAvatar =
+    final name = player == null
+        ? '—'
+        : player['username'] as String? ?? 'Ẩn danh';
+    final score = player?['total_score'] as int? ?? 0;
+    String? path =
         player?['avatar_url'] as String? ?? player?['avatar'] as String?;
-    if ((effectiveAvatar == null || effectiveAvatar.isEmpty) && isMe) {
-      final activeAvatar = _cachedAvatar ?? _avatarPath ?? '';
-      if (activeAvatar.isNotEmpty) {
-        effectiveAvatar = activeAvatar;
-      }
+    if ((path == null || path.isEmpty) && isMe) {
+      path = _cachedAvatar ?? _avatarPath;
     }
-    final ImageProvider? avatarImage = resolveAvatarImage(effectiveAvatar);
+    final avatar = resolveAvatarImage(path);
+    final labelStyle = GoogleFonts.baloo2(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    );
 
     return Expanded(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          // Vương miện cho Quán quân
-          if (isWinner)
+          if (rank == 1 && player != null)
             const Padding(
               padding: EdgeInsets.only(bottom: 2),
-              child: Text(
-                '👑',
-                style: TextStyle(fontSize: 22),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                color: AppColors.accent,
+                size: 18,
               ),
-            )
-          else
-            const SizedBox(height: 26),
-
-          // Avatar kèm vòng viền màu tương ứng
+            ),
           Container(
-            width: isWinner ? 54 : 44,
-            height: isWinner ? 54 : 44,
-            padding: const EdgeInsets.all(2.5),
+            width: avatarSize,
+            height: avatarSize,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: borderColor,
-                width: isWinner ? 2.5 : 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: borderColor.withValues(alpha: 0.35),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: rank == 3 ? podiumColor : scoreColor,
             ),
-            child: ClipOval(
-              child: avatarImage != null
-                  ? Image(
-                      image: avatarImage,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: gradientColors,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            initials,
-                            style: GoogleFonts.baloo2(
-                              fontSize: isWinner ? 18 : 14,
-                              fontWeight: FontWeight.w900,
-                              color: isWinner
-                                  ? const Color(0xFF78350F)
-                                  : textColor,
-                            ),
-                          ),
-                        );
-                      },
-                    )
-                  : Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: gradientColors,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initials,
-                        style: GoogleFonts.baloo2(
-                          fontSize: isWinner ? 18 : 14,
-                          fontWeight: FontWeight.w900,
-                          color: isWinner ? const Color(0xFF78350F) : textColor,
-                        ),
-                      ),
-                    ),
+            foregroundDecoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ringColor, width: 2),
+            ),
+            child: CircleAvatar(
+              backgroundColor: Colors.transparent,
+              foregroundImage: avatar,
+              onForegroundImageError: avatar == null ? null : (_, _) {},
+              child: Text(
+                player == null ? '—' : _getInitials(name),
+                style: labelStyle,
+              ),
             ),
           ),
           const SizedBox(height: 6),
-
-          // Tên người chơi thật từ hệ thống
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: labelStyle,
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: scoreColor,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              player == null ? '—' : '$score điểm',
               textAlign: TextAlign.center,
-              style: GoogleFonts.baloo2(
-                fontSize: isWinner ? 12 : 11,
-                fontWeight: isWinner ? FontWeight.w800 : FontWeight.bold,
-                color: const Color(0xFF1E293B),
+              style: labelStyle.copyWith(
+                color: rank == 2 ? AppColors.primary : AppColors.textPrimary,
               ),
             ),
           ),
-          const SizedBox(height: 3),
-
-          // Huy hiệu điểm số
+          const SizedBox(height: 6),
           Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWinner ? 8 : 6,
-              vertical: 2,
-            ),
-            decoration: BoxDecoration(
-              color: pillBgColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              hasPlayer ? '$score điểm' : '0 điểm',
-              style: GoogleFonts.baloo2(
-                fontSize: isWinner ? 11 : 10,
-                fontWeight: FontWeight.w800,
-                color: pillTextColor,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Khối bục 3D (Podium Block)
-          Container(
-            height: blockHeight,
             width: double.infinity,
+            height: blockHeight,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: gradientColors,
+              color: podiumColor,
+              border: rank == 2 ? Border.all(color: AppColors.border) : null,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
               ),
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(isWinner ? 18 : 14),
-              ),
-              border: Border(
-                top: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  width: 2,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: gradientColors.last.withValues(alpha: 0.35),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   '$rank',
-                  style: GoogleFonts.baloo2(
-                    fontSize: isWinner ? 30 : 22,
-                    fontWeight: FontWeight.w900,
-                    color: isWinner ? Colors.white : textColor,
-                    height: 1.1,
+                  style: labelStyle.copyWith(
+                    fontSize: rank == 1 ? 18 : 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  title,
-                  style: GoogleFonts.baloo2(
-                    fontSize: isWinner ? 9.5 : 8.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                    color: isWinner
-                        ? const Color(0xFF451A03).withValues(alpha: 0.85)
-                        : (rank == 3
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : textColor.withValues(alpha: 0.85)),
-                  ),
-                ),
+                Text(title, textAlign: TextAlign.center, style: labelStyle),
               ],
             ),
           ),
@@ -952,201 +876,186 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     );
   }
 
-
   Widget _buildUserCard(String username, String email) {
     final String displayName = _cachedName ?? username;
     final String activeAvatar = _cachedAvatar ?? _avatarPath ?? '';
     final ImageProvider? avatarImage = resolveAvatarImage(activeAvatar);
 
-    return GestureDetector(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const ProfileDetailScreen()),
-        );
-        _refreshData();
-      },
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: AppColors.primaryGradient,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.2),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Avatar
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  width: 3,
-                ),
-                image: avatarImage != null
-                    ? DecorationImage(image: avatarImage, fit: BoxFit.cover)
-                    : null,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            foregroundDecoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.8),
+                width: 2,
               ),
-              alignment: Alignment.center,
-              child: avatarImage != null
-                  ? null
-                  : Icon(
-                      Icons.person_rounded,
-                      size: 40,
-                      color: AppColors.primary,
-                    ),
             ),
-            SizedBox(width: 20),
+            child: CircleAvatar(
+              backgroundColor: AppColors.primaryLight,
+              foregroundImage: avatarImage,
+              onForegroundImageError: avatarImage == null ? null : (_, _) {},
+              child: const Icon(
+                Icons.person_rounded,
+                size: 32,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
 
-            // User details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+          // User details
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.baloo2(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
-                  SizedBox(height: 12),
-                  // Score info
-                  ValueListenableBuilder<XpState>(
-                    valueListenable: XpService.instance.notifier,
-                    builder: (context, xpState, _) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  key: const Key('profile-level-badge'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFDE047),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    'Lv.${xpState.level}',
-                                    style: GoogleFonts.baloo2(
-                                      color: const Color(0xFF002D77),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
+                ),
+                const SizedBox(height: 6),
+                // Score info
+                ValueListenableBuilder<XpState>(
+                  valueListenable: XpService.instance.notifier,
+                  builder: (context, xpState, _) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                key: const Key('profile-level-badge'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${xpState.xpInCurrentLevel}/${xpState.xpForNextLevel} XP',
-                                    key: const Key('profile-xp-label'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.baloo2(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                key: const Key('profile-xp-progress'),
-                                value: xpState.progress.clamp(0.0, 1.0),
-                                semanticsLabel: 'Tiến độ kinh nghiệm cấp ${xpState.level}',
-                                semanticsValue: '${xpState.xpInCurrentLevel} trên ${xpState.xpForNextLevel} XP',
-                                minHeight: 6,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.25),
-                                valueColor: const AlwaysStoppedAnimation<Color>(
-                                  Color(0xFFFDE047),
+                                child: Text(
+                                  'Lv.${xpState.level}',
+                                  style: GoogleFonts.baloo2(
+                                    color: const Color(0xFF002D77),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${xpState.xpInCurrentLevel}/${xpState.xpForNextLevel} XP',
+                                  key: const Key('profile-xp-label'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.baloo2(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              key: const Key('profile-xp-progress'),
+                              value: xpState.progress.clamp(0.0, 1.0),
+                              semanticsLabel:
+                                  'Tiến độ kinh nghiệm cấp ${xpState.level}',
+                              semanticsValue:
+                                  '${xpState.xpInCurrentLevel} trên ${xpState.xpForNextLevel} XP',
+                              minHeight: 6,
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.25,
+                              ),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFFF59E0B),
+                              ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  FutureBuilder<int>(
-                    future: _totalScoreFuture,
-                    builder: (context, snapshot) {
-                      final points = snapshot.hasData
-                          ? snapshot.data!
-                          : (_cachedPoint ?? 0);
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.stars_rounded,
-                              color: AppColors.accent,
-                              size: 16,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                FutureBuilder<int>(
+                  future: _totalScoreFuture,
+                  builder: (context, snapshot) {
+                    final points = snapshot.hasData
+                        ? snapshot.data!
+                        : (_cachedPoint ?? 0);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.stars_rounded,
+                            color: AppColors.accent,
+                            size: 16,
+                          ),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
                               '$points điểm tích lũy',
                               style: GoogleFonts.baloo2(
                                 color: Colors.white,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -365,138 +365,290 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        toolbarHeight: 64,
+        leadingWidth: 64,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16, top: 10, bottom: 10),
+          child: IconButton.outlined(
+            tooltip: 'Quay lại',
+            onPressed: () => Navigator.pop(context),
+            style: IconButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.border),
+            ),
+            icon: const Icon(Icons.arrow_back_rounded, size: 21),
+          ),
+        ),
         title: Text(
           'Cập nhật thông tin',
-          style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          style: GoogleFonts.baloo2(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
         ),
-        centerTitle: true,
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Đang tải hồ sơ',
+              ),
+            )
           : SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20.0),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildTextField(_fullNameController, 'Họ tên', 'Nhập họ và tên'),
-                      SizedBox(height: 16),
-                      _buildTextField(_emailController, 'Email', 'Nhập email address', keyboardType: TextInputType.emailAddress, readOnly: true),
-                      SizedBox(height: 16),
-                      _buildTextField(_phoneController, 'Phone', 'Nhập số điện thoại', keyboardType: TextInputType.phone),
-                      SizedBox(height: 16),
-                      _buildTextField(_genderController, 'Gender (Giới tính)', 'NAM / NỮ'),
-                      SizedBox(height: 16),
-                      _buildTextField(
-                        _dobController,
-                        'Date Of Birth (Ngày sinh)',
-                        'Chọn ngày sinh',
-                        onTap: () => _selectDate(context, _dobController),
-                        suffixIcon: IconButton(
-                          icon: Icon(Icons.calendar_month_rounded, color: AppColors.primary),
-                          onPressed: () => _selectDate(context, _dobController),
-                        ),
-                      ),
-                      SizedBox(height: 16),
-                      _buildTextField(
-                        _pobController, 
-                        'Place Of Origin (Quê quán)', 
-                        'Chọn Quê quán',
-                        readOnly: true,
-                        onTap: () {
-                          _showSelectionBottomSheet(
-                            title: 'Chọn Quê quán',
-                            items: _provinceList,
-                            onSelected: (item) {
-                              setState(() {
-                                _pobController.text = item['title'].toString();
-                              });
-                            },
-                          );
-                        },
-                        suffixIcon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
-                      ),
-                      SizedBox(height: 16),
-                      
-                      const Divider(height: 32),
-                      Text(
-                        'Địa chỉ cư trú',
-                        style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14),
-                      ),
-                      SizedBox(height: 12),
-                      _buildTextField(_addressController, 'Số nhà, tên đường (Địa chỉ chi tiết)', 'Nhập số nhà, tên đường'),
-                      SizedBox(height: 16),
-                      _buildTextField(
-                        _districtController, 
-                        'Phường / Xã (Ward)', 
-                        _selectedProvinceId == null ? 'Vui lòng chọn Tỉnh / Thành trước' : 'Chọn Phường / Xã',
-                        readOnly: true,
-                        onTap: _selectedProvinceId == null
-                            ? null
-                            : () {
-                                _showSelectionBottomSheet(
-                                  title: 'Chọn Phường / Xã',
-                                  items: _districtList,
-                                  onSelected: (item) {
-                                    setState(() {
-                                      _districtController.text = item['title'].toString();
-                                    });
-                                  },
-                                );
-                              },
-                        suffixIcon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
-                      ),
-                      SizedBox(height: 16),
-                      _buildTextField(
-                        _provinceController, 
-                        'Tỉnh / Thành phố (Province)', 
-                        'Chọn Tỉnh / Thành phố',
-                        readOnly: true,
-                        onTap: () {
-                          _showSelectionBottomSheet(
-                            title: 'Chọn Tỉnh / Thành phố',
-                            items: _provinceList,
-                            onSelected: (item) async {
-                              setState(() {
-                                _provinceController.text = item['title'].toString();
-                                _selectedProvinceId = item['id'].toString();
-                                _districtController.clear();
-                                _districtList = [];
-                              });
-                              await _loadDistricts(item['id'].toString());
-                            },
-                          );
-                        },
-                        suffixIcon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
-                      ),
-                      
-                      SizedBox(height: 32),
-                      SizedBox(
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+              top: false,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildSection('THÔNG TIN CÁ NHÂN', [
+                            _buildTextField(
+                              _fullNameController,
+                              'Họ tên',
+                              'Nhập họ và tên',
+                              icon: Icons.person_outline_rounded,
+                              compact: true,
+                            ),
+                            _buildTextField(
+                              _emailController,
+                              'Email',
+                              'Chưa cập nhật email',
+                              icon: Icons.mail_outline_rounded,
+                              compact: true,
+                              keyboardType: TextInputType.emailAddress,
+                              readOnly: true,
+                              suffixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 18,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            _buildTextField(
+                              _phoneController,
+                              'Số điện thoại',
+                              'Nhập số điện thoại',
+                              icon: Icons.phone_outlined,
+                              compact: true,
+                              keyboardType: TextInputType.phone,
+                            ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _buildTextField(
+                                    _genderController,
+                                    'Giới tính',
+                                    'Chọn',
+                                    icon: Icons.people_outline_rounded,
+                                    compact: true,
+                                    readOnly: true,
+                                    onTap: () => _showSelectionBottomSheet(
+                                      title: 'Chọn giới tính',
+                                      items: const [
+                                        {'title': 'Nam'},
+                                        {'title': 'Nữ'},
+                                        {'title': 'Khác'},
+                                      ],
+                                      onSelected: (item) => setState(
+                                        () => _genderController.text =
+                                            item['title'].toString(),
+                                      ),
+                                    ),
+                                    suffixIcon: const Icon(
+                                      Icons.expand_more_rounded,
+                                      size: 20,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildTextField(
+                                    _dobController,
+                                    'Ngày sinh',
+                                    'dd/mm/yyyy',
+                                    icon: Icons.cake_outlined,
+                                    compact: true,
+                                    centeredLabel: true,
+                                    muted: true,
+                                    onTap: () =>
+                                        _selectDate(context, _dobController),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _buildTextField(
+                              _pobController,
+                              'Quê quán',
+                              'Chọn quê quán',
+                              icon: Icons.home_outlined,
+                              compact: true,
+                              readOnly: true,
+                              onTap: () => _showSelectionBottomSheet(
+                                title: 'Chọn quê quán',
+                                items: _provinceList,
+                                onSelected: (item) => setState(
+                                  () => _pobController.text = item['title']
+                                      .toString(),
+                                ),
+                              ),
+                              suffixIcon: const Icon(
+                                Icons.expand_more_rounded,
+                                size: 22,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ], fieldSpacing: 4),
+                          const SizedBox(height: 20),
+                          _buildSection('ĐỊA CHỈ CƯ TRÚ', [
+                            _buildTextField(
+                              _addressController,
+                              'Địa chỉ chi tiết',
+                              'Số nhà, tên đường',
+                              icon: Icons.location_on_outlined,
+                            ),
+                            _buildTextField(
+                              _districtController,
+                              'Phường / Xã',
+                              _selectedProvinceId == null
+                                  ? 'Chọn tỉnh / thành phố trước'
+                                  : 'Chọn phường / xã',
+                              icon: Icons.apartment_rounded,
+                              readOnly: true,
+                              onTap: _selectedProvinceId == null
+                                  ? null
+                                  : () => _showSelectionBottomSheet(
+                                      title: 'Chọn phường / xã',
+                                      items: _districtList,
+                                      onSelected: (item) => setState(
+                                        () => _districtController.text =
+                                            item['title'].toString(),
+                                      ),
+                                    ),
+                              suffixIcon: const Icon(
+                                Icons.expand_more_rounded,
+                                size: 22,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            _buildTextField(
+                              _provinceController,
+                              'Tỉnh / Thành phố',
+                              'Chọn tỉnh / thành phố',
+                              icon: Icons.map_outlined,
+                              readOnly: true,
+                              onTap: () => _showSelectionBottomSheet(
+                                title: 'Chọn tỉnh / thành phố',
+                                items: _provinceList,
+                                onSelected: (item) async {
+                                  setState(() {
+                                    _provinceController.text = item['title']
+                                        .toString();
+                                    _selectedProvinceId = item['id'].toString();
+                                    _districtController.clear();
+                                    _districtList = [];
+                                  });
+                                  await _loadDistricts(item['id'].toString());
+                                },
+                              ),
+                              suffixIcon: const Icon(
+                                Icons.expand_more_rounded,
+                                size: 22,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ], primary: true, fieldSpacing: 10),
+                          const SizedBox(height: 24),
+                          Align(
+                            alignment: Alignment.center,
+                            child: FilledButton.icon(
+                              onPressed: _saveProfileData,
+                              icon: const Icon(Icons.check_rounded, size: 20),
+                              label: Text(
+                                'Lưu thay đổi',
+                                style: GoogleFonts.baloo2(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: AppColors.surface,
+                                minimumSize: const Size(0, 52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
                             ),
                           ),
-                          onPressed: _saveProfileData,
-                          child: Text(
-                            'Lưu thay đổi',
-                            style: GoogleFonts.baloo2(fontSize: 14, fontWeight: FontWeight.bold),
-                          ),
-                        ),
+                        ],
                       ),
-                      SizedBox(height: 24),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildSection(
+    String title,
+    List<Widget> fields, {
+    bool primary = false,
+    double fieldSpacing = 8,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 6),
+          child: Text(
+            title,
+            style: GoogleFonts.baloo2(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: primary ? AppColors.primary : AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.textPrimary.withValues(alpha: 0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: fieldSpacing,
+            children: fields,
+          ),
+        ),
+      ],
     );
   }
 
@@ -564,32 +716,109 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     TextEditingController controller,
     String label,
     String hint, {
+    required IconData icon,
     TextInputType keyboardType = TextInputType.text,
     bool readOnly = false,
     bool isRequired = false,
+    bool centeredLabel = false,
+    bool muted = false,
+    bool compact = false,
     VoidCallback? onTap,
     Widget? suffixIcon,
   }) {
-    final bool isFieldReadOnly = readOnly || onTap != null;
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      readOnly: isFieldReadOnly,
-      onTap: onTap,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        filled: isFieldReadOnly,
-        fillColor: isFieldReadOnly ? Colors.grey.shade100 : null,
-        suffixIcon: suffixIcon,
-      ),
-      validator: (value) {
-        if (isRequired && (value == null || value.trim().isEmpty)) {
-          return 'Trường này không được để trống';
-        }
-        return null;
-      },
+    final isFieldReadOnly = readOnly || onTap != null;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            textAlign: centeredLabel ? TextAlign.center : TextAlign.start,
+            style: GoogleFonts.baloo2(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        SizedBox(height: compact ? 2 : 3),
+        Semantics(
+          label: label,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            readOnly: isFieldReadOnly,
+            onTap: onTap,
+            textAlign: centeredLabel ? TextAlign.center : TextAlign.start,
+            style: GoogleFonts.baloo2(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: isFieldReadOnly && onTap == null
+                  ? AppColors.textSecondary
+                  : AppColors.textPrimary,
+            ),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: GoogleFonts.baloo2(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textSecondary,
+              ),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: compact ? 8 : 12,
+              ),
+              isDense: true,
+              filled: true,
+              fillColor: muted || (isFieldReadOnly && onTap == null)
+                  ? AppColors.background
+                  : AppColors.surface,
+              border: border,
+              enabledBorder: border,
+              focusedBorder: border.copyWith(
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.5,
+                ),
+              ),
+              errorBorder: border.copyWith(
+                borderSide: const BorderSide(color: AppColors.error),
+              ),
+              prefixIconConstraints: BoxConstraints(
+                minWidth: 42,
+                minHeight: compact ? 44 : 48,
+              ),
+              prefixIcon: Padding(
+                padding: EdgeInsets.all(compact ? 6 : 7),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, color: AppColors.primary, size: 18),
+                ),
+              ),
+              suffixIconConstraints: BoxConstraints(
+                minWidth: 28,
+                minHeight: compact ? 44 : 48,
+              ),
+              suffixIcon: suffixIcon,
+            ),
+            validator: (value) {
+              if (isRequired && (value == null || value.trim().isEmpty)) {
+                return 'Trường này không được để trống';
+              }
+              return null;
+            },
+          ),
+        ),
+      ],
     );
   }
 }
