@@ -11,6 +11,7 @@ import 'package:hoczita_app/features/learn/models/scanned_document.dart';
 import 'package:hoczita_app/features/learn/views/create_flashcards_from_doc_screen.dart';
 import 'package:hoczita_app/features/learn/views/ocr_study_scanner_screen.dart';
 import 'package:hoczita_app/features/learn/views/scanned_document_detail_screen.dart';
+import 'utils/ocr_test_driver.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,14 +41,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(home: OcrStudyScannerScreen()),
-      );
+      await tester.pumpWidget(const MaterialApp(home: OcrStudyScannerScreen()));
       await tester.pumpAndSettle();
 
-      // Enter OCR text so the Save button is enabled
-      await tester.enterText(find.byType(TextField).first, 'Apple Banana');
-      await tester.pump();
+      await scanTestDocument(tester, 'Apple Banana');
+      final subject = find.byType(DropdownButtonFormField<String>).first;
+      await tester.ensureVisible(subject);
+      await tester.tap(subject);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếng Anh').last);
+      await tester.pumpAndSettle();
 
       final saveBtn = find.text('Lưu vào Kho Tài Liệu (+15 XP)');
       await tester.ensureVisible(saveBtn);

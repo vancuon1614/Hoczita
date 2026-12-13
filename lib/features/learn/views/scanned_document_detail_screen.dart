@@ -46,8 +46,9 @@ class _ScannedDocumentDetailScreenState
   }
 
   Future<void> _loadSavedCards() async {
-    final cards = await CustomFlashcardService.instance
-        .getFlashcardsByDocument(widget.document.id);
+    final cards = await CustomFlashcardService.instance.getFlashcardsByDocument(
+      widget.document.id,
+    );
     if (!mounted) return;
     setState(() {
       _savedCards = cards;
@@ -57,8 +58,9 @@ class _ScannedDocumentDetailScreenState
       if (c.imagePath != null &&
           c.imagePath!.isNotEmpty &&
           !_cardImageUrls.containsKey(c.id)) {
-        final url = await ScannedDocumentService.instance
-            .getSignedImageUrl(c.imagePath);
+        final url = await ScannedDocumentService.instance.getSignedImageUrl(
+          c.imagePath,
+        );
         if (mounted && url != null) {
           setState(() => _cardImageUrls[c.id] = url);
         }
@@ -67,18 +69,20 @@ class _ScannedDocumentDetailScreenState
   }
 
   Future<void> _editCard(CustomFlashcard card) async {
-    final result = await showDialog<
-        ({
-          String word,
-          String meaning,
-          String note,
-          String example,
-          File? newImage,
-          bool clearImage,
-        })>(
-      context: context,
-      builder: (_) => _EditFlashcardDialog(card: card, picker: _picker),
-    );
+    final result =
+        await showDialog<
+          ({
+            String word,
+            String meaning,
+            String note,
+            String example,
+            File? newImage,
+            bool clearImage,
+          })
+        >(
+          context: context,
+          builder: (_) => _EditFlashcardDialog(card: card, picker: _picker),
+        );
 
     if (result == null || !mounted) return;
     await CustomFlashcardService.instance.updateFlashcard(
@@ -165,8 +169,9 @@ class _ScannedDocumentDetailScreenState
 
   Future<void> _loadSignedUrl() async {
     if (widget.document.imagePath != null) {
-      final url = await ScannedDocumentService.instance
-          .getSignedImageUrl(widget.document.imagePath);
+      final url = await ScannedDocumentService.instance.getSignedImageUrl(
+        widget.document.imagePath,
+      );
       if (mounted && url != null) {
         setState(() => _signedUrl = url);
       }
@@ -179,7 +184,8 @@ class _ScannedDocumentDetailScreenState
       builder: (ctx) => AlertDialog(
         title: const Text('Xoá tài liệu?'),
         content: Text(
-            'Bạn có chắc muốn xoá "${widget.document.title}" khỏi kho tài liệu không?'),
+          'Bạn có chắc muốn xoá "${widget.document.title}" khỏi kho tài liệu không?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -260,7 +266,9 @@ class _ScannedDocumentDetailScreenState
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.delete_outline_rounded),
             onPressed: _isDeleting ? null : _confirmDelete,
@@ -297,8 +305,9 @@ class _ScannedDocumentDetailScreenState
                       const Spacer(),
                       IconButton.filledTonal(
                         tooltip: 'Nghe phát âm',
-                        onPressed: () =>
-                            TtsService.instance.speakEnglish(doc.rawText),
+                        onPressed: () => doc.subject == 'Tiếng Anh'
+                            ? TtsService.instance.speakEnglish(doc.rawText)
+                            : TtsService.instance.speakVietnamese(doc.rawText),
                         icon: const Icon(Icons.volume_up_rounded),
                       ),
                     ],
@@ -306,9 +315,9 @@ class _ScannedDocumentDetailScreenState
                   const SizedBox(height: 10),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final style = DefaultTextStyle.of(context).style.merge(
-                        const TextStyle(fontSize: 15, height: 1.5),
-                      );
+                      final style = DefaultTextStyle.of(
+                        context,
+                      ).style.merge(const TextStyle(fontSize: 15, height: 1.5));
                       final painter = TextPainter(
                         text: TextSpan(text: doc.rawText, style: style),
                         textDirection: Directionality.of(context),
@@ -387,85 +396,93 @@ class _ScannedDocumentDetailScreenState
                             ? _savedCards
                             : _savedCards.take(_previewCardCount))
                         .map(
-                      (card) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                          (card) => Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    '${card.word} — ${card.meaning}',
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${card.word} — ${card.meaning}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14.5,
+                                          color: Color(0xFF1E293B),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Nghe từ này',
+                                      icon: const Icon(
+                                        Icons.volume_up_rounded,
+                                        size: 18,
+                                        color: Color(0xFF0047AB),
+                                      ),
+                                      onPressed: () =>
+                                          doc.subject == 'Tiếng Anh'
+                                          ? TtsService.instance.speakEnglish(
+                                              card.word,
+                                            )
+                                          : TtsService.instance.speakVietnamese(
+                                              card.word,
+                                            ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Chỉnh sửa thẻ',
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                        color: Color(0xFF475569),
+                                      ),
+                                      onPressed: () => _editCard(card),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Xóa thẻ',
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: Colors.redAccent,
+                                      ),
+                                      onPressed: () => _deleteCard(card),
+                                    ),
+                                  ],
+                                ),
+                                _buildCardThumbnail(card),
+                                if (card.note.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Ghi chú: ${card.note}',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14.5,
-                                      color: Color(0xFF1E293B),
+                                      fontSize: 13,
+                                      color: Color(0xFF475569),
                                     ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Nghe từ này',
-                                  icon: const Icon(
-                                    Icons.volume_up_rounded,
-                                    size: 18,
-                                    color: Color(0xFF0047AB),
+                                ],
+                                if (card.example.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Ví dụ: ${card.example}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontStyle: FontStyle.italic,
+                                      color: Color(0xFF334155),
+                                    ),
                                   ),
-                                  onPressed: () =>
-                                      TtsService.instance.speakEnglish(card.word),
-                                ),
-                                IconButton(
-                                  tooltip: 'Chỉnh sửa thẻ',
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                    color: Color(0xFF475569),
-                                  ),
-                                  onPressed: () => _editCard(card),
-                                ),
-                                IconButton(
-                                  tooltip: 'Xóa thẻ',
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: Colors.redAccent,
-                                  ),
-                                  onPressed: () => _deleteCard(card),
-                                ),
+                                ],
                               ],
                             ),
-                            _buildCardThumbnail(card),
-                            if (card.note.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ghi chú: ${card.note}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                            if (card.example.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ví dụ: ${card.example}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontStyle: FontStyle.italic,
-                                  color: Color(0xFF334155),
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
                     if (hiddenCardCount > 0)
                       Center(
                         child: TextButton(
@@ -488,12 +505,15 @@ class _ScannedDocumentDetailScreenState
                             builder: (_) => CustomOcrGameHubScreen(
                               documentTitle: doc.title,
                               cards: _savedCards,
+                              subject: doc.subject,
                             ),
                           ),
                         );
                       },
                       icon: const Icon(Icons.sports_esports_rounded),
-                      label: Text('Ôn & Chơi lại ${_savedCards.length} Flashcard'),
+                      label: Text(
+                        'Ôn & Chơi lại ${_savedCards.length} Flashcard',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669),
                         foregroundColor: Colors.white,
@@ -549,10 +569,7 @@ class _EditFlashcardDialog extends StatefulWidget {
   final CustomFlashcard card;
   final ImagePicker picker;
 
-  const _EditFlashcardDialog({
-    required this.card,
-    required this.picker,
-  });
+  const _EditFlashcardDialog({required this.card, required this.picker});
 
   @override
   State<_EditFlashcardDialog> createState() => _EditFlashcardDialogState();

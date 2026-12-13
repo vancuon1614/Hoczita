@@ -25,15 +25,23 @@ class CustomFlashcardService {
     return '${_cacheKey}_guest';
   }
 
-  /// Tách từ vựng từ văn bản OCR: tách khoảng trắng, loại số & ký tự lạ, lọc trùng.
-  List<String> extractCandidateWords(String rawText) {
-    final tokens = rawText.split(RegExp(r'\s+'));
+  /// Tiếng Anh tách từ; môn khác giữ dòng/biểu thức để bổ sung giải thích.
+  List<String> extractCandidateWords(
+    String rawText, {
+    String subject = 'Tiếng Anh',
+  }) {
+    final isEnglish = subject == 'Tiếng Anh';
+    final tokens = isEnglish
+        ? rawText.split(RegExp(r'\s+'))
+        : rawText.split(RegExp(r'[\r\n]+'));
     final seen = <String>{};
     final result = <String>[];
 
     for (final raw in tokens) {
-      final cleaned = raw.replaceAll(RegExp(r'[^a-zA-Z]'), '').trim();
-      if (cleaned.length < 2) continue;
+      final cleaned = isEnglish
+          ? raw.replaceAll(RegExp(r'[^\p{L}\p{M}]', unicode: true), '').trim()
+          : raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (cleaned.isEmpty || (isEnglish && cleaned.length < 2)) continue;
       final lower = cleaned.toLowerCase();
       if (seen.add(lower)) {
         result.add(cleaned);
@@ -78,7 +86,9 @@ class CustomFlashcardService {
               .order('created_at', ascending: false);
 
           final list = (rows as List)
-              .map((e) => CustomFlashcard.fromJson(Map<String, dynamic>.from(e)))
+              .map(
+                (e) => CustomFlashcard.fromJson(Map<String, dynamic>.from(e)),
+              )
               .toList();
           await _saveCache(list);
           return list;
@@ -91,7 +101,8 @@ class CustomFlashcardService {
   }
 
   Future<List<CustomFlashcard>> getFlashcardsByDocument(
-      String documentId) async {
+    String documentId,
+  ) async {
     final all = await getAllFlashcards();
     return all.where((c) => c.documentId == documentId).toList();
   }
@@ -110,8 +121,9 @@ class CustomFlashcardService {
 
     // Chống trùng từ đã lưu trước đó trong cùng tài liệu
     final existingForDoc = await getFlashcardsByDocument(documentId);
-    final existingLower =
-        existingForDoc.map((c) => c.word.trim().toLowerCase()).toSet();
+    final existingLower = existingForDoc
+        .map((c) => c.word.trim().toLowerCase())
+        .toSet();
     final filteredEntries = <MapEntry<String, String>>[];
     for (final entry in wordMeanings.entries) {
       final keyLower = entry.key.trim().toLowerCase();
@@ -145,40 +157,50 @@ class CustomFlashcardService {
 
           // Tài liệu lưu offline có id 'doc_...' không phải UUID: tránh lỗi FK khi đẩy lên Supabase
           final String? remoteDocId =
-              ScannedDocumentService.isValidUuid(documentId) ? documentId : null;
+              ScannedDocumentService.isValidUuid(documentId)
+              ? documentId
+              : null;
           final payload = filteredEntries
-              .map((e) => {
-                    'user_id': uid,
-                    'document_id': remoteDocId,
-                    'word': e.key.trim(),
-                    'meaning': e.value.trim(),
-                    'note': (wordNotes[e.key] ?? '').trim(),
-                    'example': (wordExamples[e.key] ?? '').trim(),
-                    'image_path': uploadedPaths[e.key],
-                  })
+              .map(
+                (e) => {
+                  'user_id': uid,
+                  'document_id': remoteDocId,
+                  'word': e.key.trim(),
+                  'meaning': e.value.trim(),
+                  'note': (wordNotes[e.key] ?? '').trim(),
+                  'example': (wordExamples[e.key] ?? '').trim(),
+                  'image_path': uploadedPaths[e.key],
+                },
+              )
               .toList();
 
           if (payload.isNotEmpty) {
             List<dynamic> rows;
             try {
-              rows = await supabase.client
-                  .from('custom_flashcards')
-                  .insert(payload)
-                  .select() as List;
+              rows =
+                  await supabase.client
+                          .from('custom_flashcards')
+                          .insert(payload)
+                          .select()
+                      as List;
             } catch (_) {
               // Fallback nếu DB chưa áp dụng migration thêm cột mới
               final legacyPayload = payload
-                  .map((p) => {
-                        'user_id': p['user_id'],
-                        'document_id': p['document_id'],
-                        'word': p['word'],
-                        'meaning': p['meaning'],
-                      })
+                  .map(
+                    (p) => {
+                      'user_id': p['user_id'],
+                      'document_id': p['document_id'],
+                      'word': p['word'],
+                      'meaning': p['meaning'],
+                    },
+                  )
                   .toList();
-              rows = await supabase.client
-                  .from('custom_flashcards')
-                  .insert(legacyPayload)
-                  .select() as List;
+              rows =
+                  await supabase.client
+                          .from('custom_flashcards')
+                          .insert(legacyPayload)
+                          .select()
+                      as List;
             }
 
             for (final r in rows) {
@@ -235,8 +257,9 @@ class CustomFlashcardService {
   }) async {
     final supabase = SupabaseService.instance;
     String? remoteImagePath = clearImage ? null : card.imagePath;
-    String? localImagePath =
-        clearImage ? null : (newImageFile?.path ?? card.localImagePath);
+    String? localImagePath = clearImage
+        ? null
+        : (newImageFile?.path ?? card.localImagePath);
 
     if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
       try {
@@ -301,9 +324,9 @@ class CustomFlashcardService {
         final uid = supabase.client.auth.currentUser?.id;
         if (uid != null) {
           if (card.imagePath != null && card.imagePath!.isNotEmpty) {
-            await supabase.client.storage
-                .from(_bucketName)
-                .remove([card.imagePath!]);
+            await supabase.client.storage.from(_bucketName).remove([
+              card.imagePath!,
+            ]);
           }
           if (ScannedDocumentService.isValidUuid(card.id)) {
             await supabase.client

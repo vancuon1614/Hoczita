@@ -27,12 +27,15 @@ class _CreateFlashcardsFromDocScreenState
   final ImagePicker _picker = ImagePicker();
   bool _isTranslating = false;
   bool _isSaving = false;
+  bool get _isEnglish => widget.document.subject == 'Tiếng Anh';
 
   @override
   void initState() {
     super.initState();
-    _candidates = CustomFlashcardService.instance
-        .extractCandidateWords(widget.document.rawText);
+    _candidates = CustomFlashcardService.instance.extractCandidateWords(
+      widget.document.rawText,
+      subject: widget.document.subject,
+    );
     // Chọn mặc định tối đa 8 từ đầu tiên để tiện thao tác
     for (final w in _candidates.take(8)) {
       _selected.add(w);
@@ -83,22 +86,26 @@ class _CreateFlashcardsFromDocScreenState
   }
 
   Future<void> _showAddCustomWordDialog() async {
-    final result = await showDialog<
-        ({
-          String word,
-          String meaning,
-          String note,
-          String example,
-          File? image,
-        })>(
-      context: context,
-      builder: (_) => _AddCustomWordDialog(
-        picker: _picker,
-        existingWordsLower: _existingWordsLower,
-        candidateWordsLower:
-            _candidates.map((w) => w.trim().toLowerCase()).toSet(),
-      ),
-    );
+    final result =
+        await showDialog<
+          ({
+            String word,
+            String meaning,
+            String note,
+            String example,
+            File? image,
+          })
+        >(
+          context: context,
+          builder: (_) => _AddCustomWordDialog(
+            isEnglish: _isEnglish,
+            picker: _picker,
+            existingWordsLower: _existingWordsLower,
+            candidateWordsLower: _candidates
+                .map((w) => w.trim().toLowerCase())
+                .toSet(),
+          ),
+        );
 
     if (result == null || !mounted || result.word.isEmpty) return;
 
@@ -115,13 +122,14 @@ class _CreateFlashcardsFromDocScreenState
   }
 
   Future<void> _autoTranslateSelected() async {
-    if (_selected.isEmpty) return;
+    if (!_isEnglish || _selected.isEmpty) return;
     setState(() => _isTranslating = true);
     for (final word in _selected) {
       _meaningCtrls.putIfAbsent(word, () => TextEditingController());
       if (_meaningCtrls[word]!.text.trim().isEmpty) {
-        final meaning =
-            await CustomFlashcardService.instance.translateWordToVi(word);
+        final meaning = await CustomFlashcardService.instance.translateWordToVi(
+          word,
+        );
         if (mounted) {
           _meaningCtrls[word]!.text = meaning;
         }
@@ -133,6 +141,7 @@ class _CreateFlashcardsFromDocScreenState
   }
 
   Future<void> _saveAndPlay() async {
+    if (_isSaving || _isTranslating) return;
     if (_selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vui lòng chọn ít nhất 1 từ vựng.')),
@@ -140,6 +149,19 @@ class _CreateFlashcardsFromDocScreenState
       return;
     }
 
+    if (!_isEnglish &&
+        _selected.any(
+          (word) => _meaningCtrls[word]?.text.trim().isEmpty ?? true,
+        )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Hãy nhập lời giải hoặc giải thích cho từng nội dung đã chọn.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       final map = <String, String>{};
@@ -148,7 +170,7 @@ class _CreateFlashcardsFromDocScreenState
       for (final w in _selected) {
         final ctrl = _meaningCtrls[w];
         var m = ctrl?.text.trim() ?? '';
-        if (m.isEmpty) {
+        if (m.isEmpty && _isEnglish) {
           m = await CustomFlashcardService.instance.translateWordToVi(w);
         }
         map[w] = m;
@@ -168,7 +190,9 @@ class _CreateFlashcardsFromDocScreenState
       if (savedCards.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Các từ đã chọn đều đã tồn tại trong bộ thẻ của tài liệu này.'),
+            content: Text(
+              'Các từ đã chọn đều đã tồn tại trong bộ thẻ của tài liệu này.',
+            ),
           ),
         );
         return;
@@ -186,6 +210,7 @@ class _CreateFlashcardsFromDocScreenState
           builder: (_) => CustomOcrGameHubScreen(
             documentTitle: widget.document.title,
             cards: savedCards,
+            subject: widget.document.subject,
           ),
         ),
       );
@@ -217,19 +242,24 @@ class _CreateFlashcardsFromDocScreenState
         foregroundColor: Colors.white,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
-          TextButton.icon(
-            onPressed: _isTranslating ? null : _autoTranslateSelected,
-            icon: _isTranslating
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.translate_rounded, color: Colors.white),
-            label: const Text('Dịch nghĩa',
-                style: TextStyle(color: Colors.white)),
-          ),
+          if (_isEnglish)
+            TextButton.icon(
+              onPressed: _isTranslating ? null : _autoTranslateSelected,
+              icon: _isTranslating
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.translate_rounded, color: Colors.white),
+              label: const Text(
+                'Dịch nghĩa',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
         ],
       ),
       body: Column(
@@ -243,8 +273,8 @@ class _CreateFlashcardsFromDocScreenState
                 Expanded(
                   child: Text(
                     _candidates.isEmpty
-                        ? 'Chưa có từ nào từ "${widget.document.title}". Hãy thêm từ bạn muốn học.'
-                        : 'Đã có ${_candidates.length} từ từ "${widget.document.title}" (${_selected.length} đã chọn):',
+                        ? 'Chưa có nội dung từ "${widget.document.title}". Hãy thêm nội dung muốn học.'
+                        : 'Đã tách ${_candidates.length} nội dung từ "${widget.document.title}" (${_selected.length} đã chọn):',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -254,9 +284,11 @@ class _CreateFlashcardsFromDocScreenState
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  onPressed: _showAddCustomWordDialog,
+                  onPressed: (_isSaving || _isTranslating)
+                      ? null
+                      : _showAddCustomWordDialog,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Thêm từ'),
+                  label: Text(_isEnglish ? 'Thêm từ' : 'Thêm nội dung'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF0047AB),
                     side: const BorderSide(color: Color(0xFF0047AB)),
@@ -271,11 +303,13 @@ class _CreateFlashcardsFromDocScreenState
           ),
           Expanded(
             child: _candidates.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Chưa tách được từ tiếng Anh từ tài liệu này.\nBạn có thể bấm "Thêm từ" ở trên để tự nhập từ, nghĩa, ghi chú và ví dụ.',
+                        _isEnglish
+                            ? 'Chưa tách được từ tiếng Anh từ tài liệu này.\nBạn có thể bấm "Thêm từ" để nhập từ và nghĩa.'
+                            : 'Chưa tách được nội dung. Bạn có thể thêm nội dung và lời giải hoặc giải thích.',
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -285,16 +319,23 @@ class _CreateFlashcardsFromDocScreenState
                     itemCount: _candidates.length,
                     itemBuilder: (context, index) {
                       final word = _candidates[index];
-                      final isAlreadySaved = _existingWordsLower
-                          .contains(word.trim().toLowerCase());
+                      final isAlreadySaved = _existingWordsLower.contains(
+                        word.trim().toLowerCase(),
+                      );
                       final isChecked =
                           !isAlreadySaved && _selected.contains(word);
                       final ctrl = _meaningCtrls.putIfAbsent(
-                          word, () => TextEditingController());
+                        word,
+                        () => TextEditingController(),
+                      );
                       final noteCtrl = _noteCtrls.putIfAbsent(
-                          word, () => TextEditingController());
+                        word,
+                        () => TextEditingController(),
+                      );
                       final exampleCtrl = _exampleCtrls.putIfAbsent(
-                          word, () => TextEditingController());
+                        word,
+                        () => TextEditingController(),
+                      );
                       final attachedImg = _wordImages[word];
 
                       return Card(
@@ -304,7 +345,9 @@ class _CreateFlashcardsFromDocScreenState
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 6),
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
                           child: Column(
                             children: [
                               CheckboxListTile(
@@ -334,8 +377,9 @@ class _CreateFlashcardsFromDocScreenState
                                         ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFE2E8F0),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: const Text(
                                           'Đã lưu',
@@ -348,7 +392,10 @@ class _CreateFlashcardsFromDocScreenState
                                       ),
                                   ],
                                 ),
-                                onChanged: isAlreadySaved
+                                onChanged:
+                                    (isAlreadySaved ||
+                                        _isSaving ||
+                                        _isTranslating)
                                     ? null
                                     : (val) {
                                         setState(() {
@@ -363,19 +410,30 @@ class _CreateFlashcardsFromDocScreenState
                               if (isChecked)
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
-                                      16, 0, 16, 12),
+                                    16,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
                                   child: Column(
                                     children: [
                                       TextField(
                                         controller: ctrl,
                                         decoration: InputDecoration(
-                                          labelText: 'Nghĩa tiếng Việt',
-                                          hintText:
-                                              'Nhập nghĩa hoặc bấm "Dịch nghĩa" ở trên',
+                                          labelText: _isEnglish
+                                              ? 'Nghĩa tiếng Việt'
+                                              : 'Lời giải / Giải thích',
+                                          hintText: _isEnglish
+                                              ? 'Nhập nghĩa hoặc bấm "Dịch nghĩa" ở trên'
+                                              : 'Nhập lời giải hoặc giải thích nội dung',
+                                          helperText: _isEnglish
+                                              ? null
+                                              : 'Bắt buộc trước khi tạo thẻ',
                                           isDense: true,
                                           border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -391,8 +449,9 @@ class _CreateFlashcardsFromDocScreenState
                                               'Mẹo nhớ, từ loại, ngữ cảnh...',
                                           isDense: true,
                                           border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -407,8 +466,9 @@ class _CreateFlashcardsFromDocScreenState
                                               'Nhập câu ví dụ minh họa cho từ này',
                                           isDense: true,
                                           border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -473,20 +533,23 @@ class _CreateFlashcardsFromDocScreenState
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed:
-                      (_isSaving || _selected.isEmpty) ? null : _saveAndPlay,
+                  onPressed: (_isSaving || _selected.isEmpty)
+                      ? null
+                      : _saveAndPlay,
                   icon: _isSaving
                       ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.sports_esports_rounded),
                   label: Text(
                     _isSaving
                         ? 'Đang lưu...'
-                        : 'Lưu ${_selected.length} từ & Chơi Game (+10 XP)',
+                        : 'Lưu ${_selected.length} thẻ & Chơi Game (+10 XP)',
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0047AB),
@@ -509,11 +572,13 @@ class _CreateFlashcardsFromDocScreenState
 }
 
 class _AddCustomWordDialog extends StatefulWidget {
+  final bool isEnglish;
   final ImagePicker picker;
   final Set<String> existingWordsLower;
   final Set<String> candidateWordsLower;
 
   const _AddCustomWordDialog({
+    required this.isEnglish,
     required this.picker,
     required this.existingWordsLower,
     required this.candidateWordsLower,
@@ -543,7 +608,9 @@ class _AddCustomWordDialogState extends State<_AddCustomWordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Thêm từ muốn học'),
+      title: Text(
+        widget.isEnglish ? 'Thêm từ muốn học' : 'Thêm nội dung muốn học',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -558,8 +625,12 @@ class _AddCustomWordDialogState extends State<_AddCustomWordDialog> {
                 }
               },
               decoration: InputDecoration(
-                labelText: 'Từ muốn học *',
-                hintText: 'Ví dụ: Resilient',
+                labelText: widget.isEnglish
+                    ? 'Từ muốn học *'
+                    : 'Nội dung muốn học *',
+                hintText: widget.isEnglish
+                    ? 'Ví dụ: Resilient'
+                    : 'Ví dụ: 2 × 3 = ?',
                 errorText: _errorText,
                 border: const OutlineInputBorder(),
               ),
@@ -567,10 +638,14 @@ class _AddCustomWordDialogState extends State<_AddCustomWordDialog> {
             const SizedBox(height: 10),
             TextField(
               controller: _meaningCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nghĩa tiếng Việt',
-                hintText: 'Để trống để dịch tự động',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: widget.isEnglish
+                    ? 'Nghĩa tiếng Việt'
+                    : 'Lời giải / Giải thích',
+                hintText: widget.isEnglish
+                    ? 'Để trống để dịch tự động'
+                    : 'Nhập trước khi lưu bộ thẻ',
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),

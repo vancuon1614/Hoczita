@@ -16,24 +16,55 @@ Widget _ocrResultDialog(BuildContext context, String description) {
         const CircleAvatar(
           radius: 48,
           backgroundColor: Color(0xFFFFE9AD),
-          child: Icon(Icons.emoji_events_rounded, size: 48, color: Color(0xFFB77900)),
+          child: Icon(
+            Icons.emoji_events_rounded,
+            size: 48,
+            color: Color(0xFFB77900),
+          ),
         ),
         const SizedBox(height: 24),
         const Text(
           'Tuyệt vời!',
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
         ),
         const SizedBox(height: 8),
-        Text(description, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Color(0xFF334155))),
+        Text(
+          description,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, color: Color(0xFF334155)),
+        ),
         const SizedBox(height: 24),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFB7EBDD), borderRadius: BorderRadius.circular(20)),
-          child: const Column(children: [
-            Text('XP nhận được', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
-            Text('+20 XP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
-          ]),
+          decoration: BoxDecoration(
+            color: const Color(0xFFB7EBDD),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Column(
+            children: [
+              Text(
+                'XP nhận được',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF065F46),
+                ),
+              ),
+              Text(
+                '+20 XP',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF065F46),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
         ElevatedButton(
@@ -44,7 +75,10 @@ Widget _ocrResultDialog(BuildContext context, String description) {
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           ),
-          child: const Text('Quay lại menu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          child: const Text(
+            'Quay lại menu',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     ),
@@ -54,21 +88,30 @@ Widget _ocrResultDialog(BuildContext context, String description) {
 class CustomOcrGameHubScreen extends StatelessWidget {
   final String documentTitle;
   final List<CustomFlashcard> cards;
+  final String subject;
 
   const CustomOcrGameHubScreen({
     super.key,
     required this.documentTitle,
     required this.cards,
+    this.subject = 'Tiếng Anh',
   });
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = subject == 'Tiếng Anh';
+    final scrambleCards = cards
+        .where((card) => RegExp(r'^[a-zA-Z]{2,10}$').hasMatch(card.word))
+        .toList();
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
           'Ôn tập: $documentTitle',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -90,7 +133,7 @@ class CustomOcrGameHubScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'Bộ từ gồm ${cards.length} từ vựng từ tài liệu "$documentTitle". Chọn 1 trò chơi để ôn luyện và nhận +20 XP!',
+              'Bộ thẻ gồm ${cards.length} nội dung từ tài liệu "$documentTitle". Chọn 1 trò chơi để ôn luyện và nhận +20 XP!',
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,
@@ -98,46 +141,129 @@ class CustomOcrGameHubScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _GameOptionCard(
-            icon: Icons.flash_on_rounded,
-            color: AppColors.primary,
-            title: '1. Ôn thẻ nhanh (Flashcard)',
-            subtitle: 'Lật thẻ nhanh, nghe phát âm và ghi nhớ nghĩa',
-            onTap: () => Navigator.push(
+          if (subject == 'Toán học') ...[
+            _mathReviewOption(
               context,
-              MaterialPageRoute(
-                builder: (_) => _OcrFlashcardSpeedRunScreen(cards: cards),
+              'Tính nhanh',
+              Icons.calculate_outlined,
+              cards
+                  .where(
+                    (card) => RegExp(
+                      r'[+−–\-×÷*/]|\d\s*[xX:]\s*\d',
+                    ).hasMatch(card.word),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
+            _mathReviewOption(
+              context,
+              'Bảng cửu chương',
+              Icons.grid_on_rounded,
+              cards
+                  .where(
+                    (card) =>
+                        RegExp(r'[×*]|\d\s*[xX]\s*\d').hasMatch(card.word),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
+            _mathReviewOption(
+              context,
+              'So sánh',
+              Icons.compare_arrows_rounded,
+              cards
+                  .where(
+                    (card) => RegExp(r'[<>≤≥]|[.]{2,}|…').hasMatch(card.word),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
+            _mathReviewOption(
+              context,
+              'Ôn toàn bộ bài toán',
+              Icons.menu_book_rounded,
+              cards,
+            ),
+          ] else ...[
+            _GameOptionCard(
+              icon: Icons.flash_on_rounded,
+              color: AppColors.primary,
+              title: '1. Ôn thẻ nhanh (Flashcard)',
+              subtitle: 'Lật thẻ nhanh, nghe phát âm và ghi nhớ nghĩa',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => _OcrFlashcardSpeedRunScreen(
+                    cards: cards,
+                    isEnglish: isEnglish,
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          _GameOptionCard(
-            icon: Icons.grid_view_rounded,
-            color: AppColors.secondary,
-            title: '2. Ghép cặp từ vựng',
-            subtitle: 'Ghép cặp từ tiếng Anh với nghĩa tiếng Việt tương ứng',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => _OcrMemoryMatchScreen(cards: cards),
+            const SizedBox(height: 12),
+            _GameOptionCard(
+              icon: Icons.grid_view_rounded,
+              color: AppColors.secondary,
+              title: '2. Ghép cặp từ vựng',
+              subtitle: isEnglish
+                  ? 'Ghép cặp từ tiếng Anh với nghĩa tiếng Việt tương ứng'
+                  : 'Ghép nội dung với lời giải hoặc giải thích tương ứng',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => _OcrMemoryMatchScreen(cards: cards),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          _GameOptionCard(
-            icon: Icons.abc_rounded,
-            color: AppColors.info,
-            title: '3. Sắp xếp chữ cái',
-            subtitle: 'Sắp xếp các chữ cái bị xáo trộn thành từ đúng',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => _OcrWordScrambleScreen(cards: cards),
+            if (isEnglish && scrambleCards.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _GameOptionCard(
+                icon: Icons.abc_rounded,
+                color: AppColors.info,
+                title: '3. Sắp xếp chữ cái',
+                subtitle: 'Sắp xếp các chữ cái bị xáo trộn thành từ đúng',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _OcrWordScrambleScreen(cards: scrambleCards),
+                  ),
+                ),
               ),
-            ),
-          ),
+            ],
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _mathReviewOption(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<CustomFlashcard> candidates,
+  ) {
+    final exercises = candidates
+        .where((card) => card.meaning.trim().isNotEmpty)
+        .toList();
+    return _GameOptionCard(
+      title: title,
+      icon: icon,
+      color: AppColors.primary,
+      subtitle: exercises.isEmpty
+          ? 'Chưa có bài phù hợp kèm lời giải trong bộ thẻ tài liệu này.'
+          : '${exercises.length} bài từ tài liệu. Tự giải rồi lật thẻ đối chiếu lời giải.',
+      onTap: exercises.isEmpty
+          ? null
+          : () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _OcrFlashcardSpeedRunScreen(
+                  cards: exercises,
+                  isEnglish: false,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -147,7 +273,7 @@ class _GameOptionCard extends StatelessWidget {
   final Color color;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _GameOptionCard({
     required this.icon,
@@ -169,8 +295,10 @@ class _GameOptionCard extends StatelessWidget {
           backgroundColor: color.withValues(alpha: 0.14),
           child: Icon(icon, color: color, size: 28),
         ),
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(subtitle),
@@ -184,7 +312,11 @@ class _GameOptionCard extends StatelessWidget {
 
 class _OcrFlashcardSpeedRunScreen extends StatefulWidget {
   final List<CustomFlashcard> cards;
-  const _OcrFlashcardSpeedRunScreen({required this.cards});
+  final bool isEnglish;
+  const _OcrFlashcardSpeedRunScreen({
+    required this.cards,
+    required this.isEnglish,
+  });
 
   @override
   State<_OcrFlashcardSpeedRunScreen> createState() =>
@@ -210,7 +342,8 @@ class _OcrFlashcardSpeedRunScreenState
       if (!mounted) return;
       await showDialog(
         context: context,
-        builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã ôn xong toàn bộ thẻ Flashcard.'),
+        builder: (ctx) =>
+            _ocrResultDialog(ctx, 'Bạn đã ôn xong toàn bộ thẻ Flashcard.'),
       );
       if (mounted) Navigator.pop(context);
     }
@@ -224,7 +357,10 @@ class _OcrFlashcardSpeedRunScreenState
       appBar: AppBar(
         title: Text(
           'Ôn thẻ (${_index + 1}/${widget.cards.length})',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -236,7 +372,7 @@ class _OcrFlashcardSpeedRunScreenState
           ),
         ],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -300,7 +436,13 @@ class _OcrFlashcardSpeedRunScreenState
                       ],
                       const SizedBox(height: 16),
                       Text(
-                        _showMeaning ? 'Nhấn để xem từ' : 'Nhấn để xem nghĩa',
+                        widget.isEnglish
+                            ? (_showMeaning
+                                  ? 'Nhấn để xem từ'
+                                  : 'Nhấn để xem nghĩa')
+                            : (_showMeaning
+                                  ? 'Nhấn để xem đề bài'
+                                  : 'Nhấn để xem lời giải'),
                         style: const TextStyle(color: AppColors.textSecondary),
                       ),
                     ],
@@ -309,15 +451,18 @@ class _OcrFlashcardSpeedRunScreenState
               ),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 16,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () => TtsService.instance.speakEnglish(card.word),
+                  onPressed: () => widget.isEnglish
+                      ? TtsService.instance.speakEnglish(card.word)
+                      : TtsService.instance.speakVietnamese(card.word),
                   icon: const Icon(Icons.volume_up_rounded),
                   label: const Text('Nghe'),
                 ),
-                const SizedBox(width: 16),
                 ElevatedButton.icon(
                   onPressed: _isCompleting ? null : _next,
                   style: ElevatedButton.styleFrom(
@@ -325,9 +470,11 @@ class _OcrFlashcardSpeedRunScreenState
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: Text(_index + 1 < widget.cards.length
-                      ? 'Thẻ tiếp'
-                      : 'Hoàn thành'),
+                  label: Text(
+                    _index + 1 < widget.cards.length
+                        ? 'Thẻ tiếp'
+                        : 'Hoàn thành',
+                  ),
                 ),
               ],
             ),
@@ -357,7 +504,8 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
   void initState() {
     super.initState();
     _roundCards = widget.cards.take(6).toList();
-    _shuffledMeanings = List<CustomFlashcard>.from(_roundCards)..shuffle(Random());
+    _shuffledMeanings = List<CustomFlashcard>.from(_roundCards)
+      ..shuffle(Random());
   }
 
   Future<void> _onSelectMeaning(CustomFlashcard card) async {
@@ -373,7 +521,10 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
         if (!mounted) return;
         await showDialog(
           context: context,
-          builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã ghép đúng tất cả các cặp từ và nghĩa.'),
+          builder: (ctx) => _ocrResultDialog(
+            ctx,
+            'Bạn đã ghép đúng tất cả các cặp từ và nghĩa.',
+          ),
         );
         if (mounted) Navigator.pop(context);
       }
@@ -395,7 +546,10 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
       appBar: AppBar(
         title: Text(
           'Ghép cặp (${_matchedWords.length}/${_roundCards.length})',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -426,12 +580,15 @@ class _OcrMemoryMatchScreenState extends State<_OcrMemoryMatchScreen> {
                         backgroundColor: selected
                             ? AppColors.primary
                             : Colors.white,
-                        foregroundColor:
-                            selected ? Colors.white : AppColors.textPrimary,
+                        foregroundColor: selected
+                            ? Colors.white
+                            : AppColors.textPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: Text(c.word,
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      child: Text(
+                        c.word,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -512,7 +669,8 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
         if (!mounted) return;
         await showDialog(
           context: context,
-          builder: (ctx) => _ocrResultDialog(ctx, 'Bạn đã sắp xếp đúng toàn bộ từ vựng.'),
+          builder: (ctx) =>
+              _ocrResultDialog(ctx, 'Bạn đã sắp xếp đúng toàn bộ từ vựng.'),
         );
         if (mounted) Navigator.pop(context);
       }
@@ -531,7 +689,10 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
       appBar: AppBar(
         title: Text(
           'Sắp xếp chữ (${_index + 1}/${widget.cards.length})',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -548,8 +709,13 @@ class _OcrWordScrambleScreenState extends State<_OcrWordScrambleScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Gợi ý nghĩa: ${card.meaning}',
-                style: const TextStyle(fontSize: 16, color: AppColors.textSecondary)),
+            Text(
+              'Gợi ý nghĩa: ${card.meaning}',
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 16),
             Text(
               _scrambled.toUpperCase(),

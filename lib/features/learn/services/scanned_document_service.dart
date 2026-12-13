@@ -2,9 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/xp_service.dart';
 import '../models/scanned_document.dart';
+
+class DuplicateDocumentTitleException implements Exception {
+  const DuplicateDocumentTitleException();
+
+  @override
+  String toString() => 'Tên tài liệu đã tồn tại. Vui lòng chọn tên khác.';
+}
 
 class ScannedDocumentService {
   ScannedDocumentService._();
@@ -12,6 +20,7 @@ class ScannedDocumentService {
 
   static const _cacheKey = 'hoczita_scanned_documents_cache';
   static const _bucketName = 'scanned-docs';
+  Future<void> _saveQueue = Future<void>.value();
   static final _uuidRegex = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
@@ -41,7 +50,9 @@ class ScannedDocumentService {
               .order('created_at', ascending: false);
 
           final docs = (rows as List)
-              .map((e) => ScannedDocument.fromJson(Map<String, dynamic>.from(e)))
+              .map(
+                (e) => ScannedDocument.fromJson(Map<String, dynamic>.from(e)),
+              )
               .toList();
 
           await _saveCache(docs);
@@ -60,10 +71,51 @@ class ScannedDocumentService {
     required String subject,
     required String rawText,
     File? imageFile,
+  }) {
+    final ownerCacheKey = _scopedCacheKey();
+    // Tuần tự hóa cả kiểm tra tên và ghi cache để hai lần bấm không cùng vượt qua.
+    final operation = _saveQueue.then((_) {
+      if (_scopedCacheKey() != ownerCacheKey) {
+        throw StateError('Tài khoản đã thay đổi. Vui lòng lưu lại tài liệu.');
+      }
+      return _saveDocument(
+        title: title,
+        subject: subject,
+        rawText: rawText,
+        imageFile: imageFile,
+      );
+    });
+    _saveQueue = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  static String _normalizeTitle(String title) =>
+      title.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
+  Future<ScannedDocument> _saveDocument({
+    required String title,
+    required String subject,
+    required String rawText,
+    File? imageFile,
   }) async {
+    final normalizedTitle = _normalizeTitle(title);
+    if (normalizedTitle.isEmpty) {
+      throw ArgumentError('Tên tài liệu không được để trống.');
+    }
+    final localDocuments = await _loadCache();
+    final documents = await getDocuments();
+    if ([
+      ...localDocuments,
+      ...documents,
+    ].any((doc) => _normalizeTitle(doc.title) == normalizedTitle)) {
+      throw const DuplicateDocumentTitleException();
+    }
     final supabase = SupabaseService.instance;
     final now = DateTime.now();
-    final localId = 'doc_${now.millisecondsSinceEpoch}';
+    final localId = 'doc_${now.microsecondsSinceEpoch}';
     String userId = 'demo_student';
     String? remoteImagePath;
 
@@ -104,6 +156,21 @@ class ScannedDocumentService {
           return doc;
         }
       } catch (e) {
+        // Database chặn cả trường hợp hai thiết bị cùng lưu một tên.
+        if (e is PostgrestException && e.code == '23505') {
+          if (remoteImagePath != null) {
+            try {
+              await supabase.client.storage.from(_bucketName).remove([
+                remoteImagePath,
+              ]);
+            } catch (cleanupError) {
+              debugPrint(
+                'Không thể dọn ảnh của tài liệu bị trùng: $cleanupError',
+              );
+            }
+          }
+          throw const DuplicateDocumentTitleException();
+        }
         debugPrint('ScannedDocumentService.saveDocument remote error: $e');
       }
     }
@@ -137,9 +204,9 @@ class ScannedDocumentService {
         final uid = supabase.client.auth.currentUser?.id;
         if (uid != null) {
           if (doc.imagePath != null && doc.imagePath!.isNotEmpty) {
-            await supabase.client.storage
-                .from(_bucketName)
-                .remove([doc.imagePath!]);
+            await supabase.client.storage.from(_bucketName).remove([
+              doc.imagePath!,
+            ]);
           }
           if (isValidUuid(doc.id)) {
             await supabase.client
