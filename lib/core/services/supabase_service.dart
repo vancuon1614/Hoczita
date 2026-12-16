@@ -68,6 +68,32 @@ class SupabaseService {
     }
   }
 
+  /// Kiểm tra email đã xác nhận (email_confirmed_at IS NOT NULL) trên Supabase hay chưa.
+  Future<bool> isEmailConfirmed(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) return false;
+    if (isOfflineDemoMode) return false;
+    if (!isConfigured) return false;
+    try {
+      final res = await client.rpc(
+        'check_email_confirmed',
+        params: {'p_email': cleanEmail},
+      );
+      return res == true;
+    } catch (e) {
+      debugPrint('check_email_confirmed RPC error: $e');
+      return false;
+    }
+  }
+
+  /// Kiểm tra user giả mà Supabase trả về khi email đã tồn tại & đã xác nhận
+  /// (anti-enumeration mode trả `user != null` nhưng `identities == []`).
+  static bool isDuplicateSignUpUser(User? user) {
+    if (user == null) return false;
+    final identities = user.identities;
+    return identities != null && identities.isEmpty;
+  }
+
   Future<bool> signUp({required String email, required String password, required String username}) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPassword = password.trim();
@@ -86,14 +112,84 @@ class SupabaseService {
       return true;
     }
     try {
+      // Lớp 1 (Server RPC): Kiểm tra trước trong auth.users để chặn gửi lại email xác nhận
+      // cho cả tài khoản đã confirm lẫn chưa confirm.
+      bool emailAlreadyExists = false;
+      try {
+        final res = await client.rpc(
+          'check_email_exists',
+          params: {'p_email': cleanEmail},
+        );
+        emailAlreadyExists = res == true;
+      } catch (rpcErr) {
+        // Fallback an toàn xuống lớp 2 nếu RPC chưa sẵn sàng hoặc lỗi tạm thời
+        debugPrint('check_email_exists RPC fallback: $rpcErr');
+      }
+
+      if (emailAlreadyExists) {
+        throw Exception('User already registered');
+      }
+
       final response = await client.auth.signUp(
-        email: cleanEmail, 
+        email: cleanEmail,
         password: cleanPassword,
         data: {'username': cleanUsername},
       );
+
+      // Lớp 2 (Client fallback): Chặn trường hợp Supabase trả user giả (identities rỗng)
+      if (isDuplicateSignUpUser(response.user)) {
+        throw Exception('User already registered');
+      }
+
       return response.user != null;
     } catch (e) {
       debugPrint('Sign up error: $e');
+      rethrow;
+    }
+  }
+
+  /// Kiểm tra tài khoản OAuth vừa đăng nhập từ nút "Đăng ký với Google"
+  /// đã tồn tại từ trước thời điểm bấm đăng ký hay chưa.
+  static bool isExistingAccountForSignUp(
+    User? user, {
+    required DateTime signUpStartedAt,
+  }) {
+    if (user == null) return false;
+    final createdAt = DateTime.tryParse(user.createdAt)?.toUtc();
+    if (createdAt == null) return false;
+    if (createdAt.isBefore(signUpStartedAt.toUtc())) {
+      return true;
+    }
+    final lastSignInAt = user.lastSignInAt != null
+        ? DateTime.tryParse(user.lastSignInAt!)?.toUtc()
+        : null;
+    if (lastSignInAt != null &&
+        lastSignInAt.difference(createdAt) > const Duration(seconds: 15)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Đăng nhập / Đăng ký bằng tài khoản Google qua Supabase OAuth (PKCE + Android deep link).
+  Future<bool> signInWithGoogle({bool forceAccountPicker = false}) async {
+    if (isOfflineDemoMode) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      const demoEmail = 'google_demo@hoczita.edu.vn';
+      _demoUsernames.putIfAbsent(demoEmail, () => 'Google Student');
+      _mockUserEmail = demoEmail;
+      _mockUsername = _demoUsernames[demoEmail];
+      return true;
+    }
+    try {
+      return await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: SupabaseConstants.oauthRedirectUrl,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+        queryParams:
+            forceAccountPicker ? const {'prompt': 'select_account'} : null,
+      );
+    } catch (e) {
+      debugPrint('Google sign in error: $e');
       rethrow;
     }
   }
@@ -127,11 +223,39 @@ class SupabaseService {
     if (isOfflineDemoMode) {
       return _mockUsername;
     }
-    // Trong Supabase, username được lưu trong raw_user_meta_data hoặc bảng profiles
-    return client.auth.currentUser?.userMetadata?['name'] ??
-        client.auth.currentUser?.userMetadata?['full_name'] ??
-        client.auth.currentUser?.userMetadata?['username'] ??
-        currentUserEmail?.split('@')[0];
+    // Ưu tiên username đã lưu trong app trước tên mặc định từ Google OAuth
+    final meta = client.auth.currentUser?.userMetadata;
+    final candidates = [
+      meta?['username']?.toString().trim(),
+      meta?['full_name']?.toString().trim(),
+      meta?['name']?.toString().trim(),
+      currentUserEmail?.split('@')[0].trim(),
+    ];
+    for (final c in candidates) {
+      if (c != null && c.isNotEmpty) return c;
+    }
+    return null;
+  }
+
+  /// Lấy username chính thức từ bảng public.profiles để đồng bộ giữa LearnTab và ProfileTab.
+  Future<String?> fetchProfileUsername() async {
+    if (isOfflineDemoMode || !isConfigured) return currentUsername;
+    try {
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return null;
+      final row = await client
+          .from(SupabaseConstants.tableProfiles)
+          .select('username')
+          .eq('id', userId)
+          .maybeSingle();
+      final dbName = row?['username']?.toString().trim();
+      if (dbName != null && dbName.isNotEmpty) {
+        return dbName;
+      }
+    } catch (e) {
+      debugPrint('fetchProfileUsername error: $e');
+    }
+    return null;
   }
 
   // Database Operations - Scores

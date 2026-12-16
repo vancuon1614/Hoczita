@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/google_auth_button.dart';
 import 'register_screen.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,13 +29,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   List<String> _savedEmails = [];
   Map<String, String> _emailToUsername = {};
   Map<String, String> _emailToAvatarPath = {};
+  dynamic _gameActiveNotifier;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        ref.read(isGameActiveProvider.notifier).state = true;
+        _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+        _gameActiveNotifier?.state = true;
       }
     });
     _loadSavedEmails();
@@ -49,7 +52,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    ref.read(isGameActiveProvider.notifier).state = false;
+    final notifier = _gameActiveNotifier;
+    Future.microtask(() {
+      try {
+        notifier?.state = false;
+      } catch (_) {}
+    });
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -165,11 +173,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           final username = authState.username ?? email.split('@')[0];
 
           await _saveEmail(email, username);
+          if (!mounted) return;
 
           messenger.showSnackBar(
             const SnackBar(content: Text('Đăng nhập thành công! 🎉')),
           );
-          navigator.pop(); // Trở về MainScreen
+          if (navigator.canPop()) navigator.pop(); // Trở về MainScreen
         } else {
           final errorMessage = ref.read(authProvider).errorMessage ?? 'Đăng nhập thất bại.';
           _showErrorDialog(errorMessage);
@@ -208,7 +217,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Đã kích hoạt Chế độ Demo Offline! 🚀')),
                 );
-                Navigator.pop(context); // Return to MainScreen
+                if (Navigator.of(this.context).canPop()) {
+                  Navigator.of(this.context).pop(); // Return to MainScreen
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -426,10 +437,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  Future<void> _handleGoogleSignIn() async {
+    final ok = await ref.read(authProvider.notifier).signInWithGoogle();
+    if (!mounted) return;
+    if (!ok) {
+      final errorMessage =
+          ref.read(authProvider).errorMessage ?? 'Đăng nhập Google thất bại.';
+      _showErrorDialog(errorMessage);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final isLoading = authState.status == AuthStatus.authenticating;
+
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.status != AuthStatus.authenticated &&
+          next.status == AuthStatus.authenticated &&
+          mounted) {
+        final email = next.email;
+        if (email != null && email.isNotEmpty) {
+          _saveEmail(email, next.username ?? email.split('@')[0]);
+        }
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      }
+    });
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -676,11 +711,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    GoogleAuthButton(
+                      label: 'Tiếp tục với Google',
+                      isLoading: isLoading,
+                      onPressed: _handleGoogleSignIn,
+                    ),
                     const SizedBox(height: 24),
 
                     // Register redirect
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text('Chưa có tài khoản? ', style: GoogleFonts.baloo2(color: AppColors.textSecondary)),
                         GestureDetector(

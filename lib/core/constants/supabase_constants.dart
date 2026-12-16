@@ -7,6 +7,9 @@ class SupabaseConstants {
   static const String tableGameScores = 'game_scores';
   static const String tableDailyCheckins = 'daily_checkins';
 
+  // OAuth Deep Link Redirect URL (Android-only, khớp AndroidManifest.xml & Supabase Dashboard)
+  static const String oauthRedirectUrl = 'vn.childstudy.app://login-callback';
+
   // Storage Buckets
   static const String bucketGameAssets = 'game-assets';
   static String getGameAssetUrl(String fileName) =>

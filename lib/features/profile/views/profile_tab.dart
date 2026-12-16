@@ -42,6 +42,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
   void _refreshData() {
     _loadCachedUserData();
     XpService.instance.loadXp();
+    ref.read(authProvider.notifier).refreshProfileName();
     setState(() {
       _leaderboardFuture = _db.getFilteredLeaderboard(
         gameName: _selectedGameFilter,
@@ -877,7 +878,10 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
   }
 
   Widget _buildUserCard(String username, String email) {
-    final String displayName = _cachedName ?? username;
+    final String displayName =
+        (username.trim().isNotEmpty && username != 'Học sinh')
+            ? username
+            : (_cachedName ?? username);
     final String activeAvatar = _cachedAvatar ?? _avatarPath ?? '';
     final ImageProvider? avatarImage = resolveAvatarImage(activeAvatar);
 
