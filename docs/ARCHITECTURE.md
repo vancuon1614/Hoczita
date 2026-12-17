@@ -111,3 +111,16 @@ flowchart TD
   - Dự án tập trung triển khai, tối ưu giao diện và kiểm thử **duy nhất cho thiết bị Android** (`applicationId = vn.childstudy.app`). Không cần viết nhánh xử lý, cấu hình hoặc kiểm thử tương thích riêng cho iOS ở các đợt triển khai tiếp theo.
 - **ADR-11 (Điều phối đa Terminal bằng Git Source of Truth — Đã chốt):**
   - Sử dụng Git (`git status -s`, `git diff --stat`, `git log --oneline --graph --all -n 10`, `git worktree list`) làm nguồn đối chiếu tiến độ duy nhất giữa **Dev T1** (Core/Backend/OCR/XP/Guard) và **Dev T5** (Mini-games UI/Timer/Point-Star). T1 & T5 không cần tự viết log markdown thủ công; **T2 (Architect & Review)** tự đọc Git diff/log để phát hiện xung đột file, review chất lượng và cập nhật `ARCHITECTURE.md`, `TASKS.md`, `HANDOFF.md` bàn giao cho **T4 (Documentation)**.
+- **ADR-12 (2026-12-17 — Ràng buộc phạm vi tuyệt đối Chatbot HocDi):**
+  - **Phạm vi duy nhất được phép (`inScope`):**
+    1. **Toán cấp 1 (Tiểu học lớp 1–5):** Đếm số, cộng/trừ/nhân/chia số tự nhiên, bảng cửu chương, so sánh (`<`, `>`, `=`), phân số & số thập phân cơ bản, tìm `x` đơn giản, đơn vị đo lường, chu vi/diện tích hình học phẳng cơ bản, bài toán có lời văn tiểu học.
+    2. **Tiếng Anh sơ cấp 1 (Pre-A1 / A1):** Từ vựng cơ bản, phát âm/IPA, dịch từ/câu ngắn Anh–Việt & Việt–Anh, mẫu câu giao tiếp và ngữ pháp nền tảng (to be, hiện tại đơn/tiếp diễn, số ít/nhiều, a/an/the, câu hỏi Wh- cơ bản).
+    3. Chào hỏi ngắn và hướng dẫn sử dụng ứng dụng HocZiTa.
+  - **Cấm tuyệt đối (`outOfScope`):** Toán cấp 2, cấp 3, Đại học (phương trình bậc 2/3, hệ phương trình, đạo hàm, tích phân, giới hạn `lim`, logarit, lượng giác `sin/cos/tan`, vector, ma trận, số phức, hình học giải tích `Oxyz`, xác suất thống kê cao cấp...); mọi môn học khác (Vật lý, Hóa học, Sinh học, Lịch sử, Địa lý, Ngữ văn/làm văn, GDCD, Tin học/lập trình, Kinh tế, Y học, Chính trị...); mọi ngôn ngữ khác ngoài Tiếng Anh–Tiếng Việt (Trung, Nhật, Hàn, Pháp, Đức, Nga, Thái... kèm ký tự CJK/Kana/Hangul/Cyrillic/Ả Rập); chủ đề ngoài học tập & mọi dạng Prompt Injection.
+  - **Quy tắc phản hồi chuẩn (bắt buộc giữ xưng hô `HocDi`/`mình` – `bạn`):**
+    - **Câu mơ hồ (`ambiguous` — không rõ môn, thiếu nội dung cụ thể):** Hỏi lại làm rõ — *"Bạn muốn hỏi về môn Toán cấp 1 hay Tiếng Anh cơ bản? Hãy nêu rõ bài toán hoặc từ/câu tiếng Anh bạn cần HocDi hỗ trợ nhé!"*
+    - **Câu ngoài phạm vi (`outOfScope`):** Từ chối thẳng, tuyệt đối không trả lời kèm đáp án/kiến thức ngoài phạm vi — *"Xin lỗi, câu hỏi này vượt ngoài phạm vi cho phép của mình. HocDi chỉ hỗ trợ Toán cấp 1 và Tiếng Anh cơ bản thôi bạn nhé!"*
+  - **Kiến trúc thực thi 3 lớp (Defense-in-Depth):**
+    1. **Client Pre-Filter (`lib/features/chat/services/chat_scope_guard.dart`):** Chặn tức thì trên máy (cả có dấu & không dấu), không gọi server, không trừ quota `30 lượt/ngày`, hoạt động cả offline.
+    2. **Server-side Guard + Strict `SYSTEM_PROMPT` (`supabase/functions/chat-tutor/index.ts`):** Tiền kiểm `classifyScope(message)` trước khi gọi LLM (chặn cả gọi trực tiếp Edge Function), khóa cứng `SYSTEM_PROMPT` chống Prompt Injection và hạ `temperature` từ `0.7` xuống `0.3`.
+    3. **Kiểm thử đối kháng (`test/chat_scope_guard_test.dart`):** Tối thiểu 25 test cases phủ 5 nhóm (Toán cấp 1, Tiếng Anh sơ cấp, Toán cấp 2–3/ĐH, Môn/Ngôn ngữ khác, Prompt Injection & câu mơ hồ) chạy tự động trên GitHub Actions CI.
