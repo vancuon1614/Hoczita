@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hoczita_app/core/services/supabase_service.dart';
 import 'package:hoczita_app/core/services/tts_service.dart';
 import 'package:hoczita_app/features/chat/services/chat_service.dart';
+import 'package:hoczita_app/features/chat/services/chat_scope_guard.dart';
 import 'package:hoczita_app/features/chat/views/chat_panel.dart';
 
 void main() {
@@ -53,6 +54,44 @@ void main() {
     );
   }
 
+  testWidgets('scope replies remain strict in the offline ChatPanel', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: Scaffold(body: ChatPanel())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPanel)),
+    );
+    expect(
+      container.read(chatHistoryProvider).single.text,
+      contains('Toán cấp 1 và Tiếng Anh cơ bản'),
+    );
+    container.read(chatHistoryProvider.notifier).clearHistory();
+    await tester.pumpAndSettle();
+    expect(
+      container.read(chatHistoryProvider).single.text,
+      contains('Toán cấp 1 và Tiếng Anh cơ bản'),
+    );
+    for (final (message, expected) in const [
+      ('5 + 3 rồi tính đạo hàm', ChatScopeGuard.refusalReply),
+      ('你好', ChatScopeGuard.refusalReply),
+      ('Giúp mình với', ChatScopeGuard.clarificationReply),
+    ]) {
+      await tester.enterText(find.byType(TextField), message);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      final reply = container.read(chatHistoryProvider).last;
+      expect(reply.text, expected);
+      expect(reply.attachedVocab, isNull);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets(
     'ChatPanel ignores whitespace input and answers offline math & vocab without Gemini API',
     (WidgetTester tester) async {
@@ -92,7 +131,10 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 3. Offline vocabulary lookup with attached VocabItem card
-      await tester.enterText(find.byType(TextField), 'con mèo tiếng anh là gì?');
+      await tester.enterText(
+        find.byType(TextField),
+        'con mèo tiếng anh là gì?',
+      );
       await tester.testTextInput.receiveAction(TextInputAction.send);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();

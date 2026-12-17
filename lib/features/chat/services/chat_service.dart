@@ -7,6 +7,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/vocab_sync_service.dart';
 import '../../../core/providers/chat_context_provider.dart';
 import '../../game/constants/game_content.dart';
+import 'chat_scope_guard.dart';
 
 class ChatReplyResult {
   final String text;
@@ -40,7 +41,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
     return [
       ChatMessage(
         id: 'welcome',
-        text: 'Chào bạn! Mình là HocDi 🤖 - trợ lý học tập thông minh và là người bạn đồng hành của bạn. Bạn có thắc mắc về từ vựng, tiếng Anh, toán học hay bài tập, cứ hỏi HocDi nhé! 🌟',
+        text: 'Chào bạn! Mình là HocDi, hỗ trợ Toán cấp 1 và Tiếng Anh cơ bản. Bạn hãy nêu bài toán lớp 1–5 hoặc từ/câu tiếng Anh cần hỗ trợ nhé!',
         isUser: false,
         timestamp: DateTime.now(),
       ),
@@ -55,7 +56,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
     state = [
       ChatMessage(
         id: 'welcome',
-        text: 'Chào bạn! Mình là HocDi 🤖 - trợ lý học tập thông minh và là người bạn đồng hành của bạn. Bạn có thắc mắc về từ vựng, tiếng Anh, toán học hay bài tập, cứ hỏi HocDi nhé! 🌟',
+        text: 'Chào bạn! Mình là HocDi, hỗ trợ Toán cấp 1 và Tiếng Anh cơ bản. Bạn hãy nêu bài toán lớp 1–5 hoặc từ/câu tiếng Anh cần hỗ trợ nhé!',
         isUser: false,
         timestamp: DateTime.now(),
       ),
@@ -415,6 +416,13 @@ class ChatService {
     if (status == 200 && data is Map<String, dynamic>) {
       final reply = data['reply'] as String?;
       if (reply != null &&
+          (reply == ChatScopeGuard.refusalReply ||
+           reply == ChatScopeGuard.clarificationReply ||
+           ChatScopeGuard.classify(reply) == ChatScope.outOfScope)) {
+        return ChatReplyResult(text: reply == ChatScopeGuard.clarificationReply
+            ? ChatScopeGuard.clarificationReply : ChatScopeGuard.refusalReply);
+      }
+      if (reply != null &&
           reply.trim().isNotEmpty &&
           !reply.contains('bận xíu') &&
           !reply.contains('chưa hiểu câu hỏi') &&
@@ -435,6 +443,8 @@ class ChatService {
     ChatContext? context,
     List<ChatMessage> history = const [],
   }) async {
+    final scopeReply = ChatScopeGuard.replyFor(message);
+    if (scopeReply != null) return ChatReplyResult(text: scopeReply);
     final supabase = SupabaseService.instance;
     String? userId;
     if (supabase.isOfflineDemoMode || !supabase.isConfigured) {
@@ -1117,6 +1127,8 @@ class ChatService {
 
   /// Phản hồi sư phạm ảo thông minh, luôn đưa ra định nghĩa và ví dụ minh họa sinh động
   Future<ChatReplyResult> _generateSmartPedagogicalReply(String rawMessage, ChatContext? context) async {
+    final scopeReply = ChatScopeGuard.replyFor(rawMessage);
+    if (scopeReply != null) return ChatReplyResult(text: scopeReply);
     final lowerRaw = rawMessage.toLowerCase().trim();
     final unaccented = normalizeCommonTypos(removeDiacritics(lowerRaw));
     final restoredMessage = restoreVietnameseAccents(rawMessage);
@@ -1331,7 +1343,7 @@ class ChatService {
     // 7. CHÀO HỎI & CẢM ƠN
     if (unaccented.contains('chao') || unaccented.contains('hello') || unaccented.contains('hi hocdi') || unaccented.contains('xin chao')) {
       return const ChatReplyResult(
-        text: 'Chào bạn! HocDi rất vui được đồng hành cùng bạn hôm nay. Bạn muốn tra cứu nghĩa tiếng Anh của từ nào, giải bài toán hay cần HocDi đưa ra ví dụ minh họa nè? 🌈🤖',
+        text: 'Chào bạn! HocDi hỗ trợ Toán cấp 1 và Tiếng Anh cơ bản. Bạn muốn hỏi bài toán lớp 1–5 hay từ/câu tiếng Anh nào?',
       );
     }
 
