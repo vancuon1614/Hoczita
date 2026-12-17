@@ -320,19 +320,14 @@ class _MultiplicationTableGameScreenState
         ),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(
-              'Chơi tiếp',
-              style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
-            ),
+            child: const Text('Chơi tiếp'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: Text(
-              'Thoát ra',
-              style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
-            ),
+            child: const Text('Thoát ra'),
           ),
         ],
       ),

@@ -152,6 +152,11 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
       }
     });
 
+    LearningProgressService.instance.recordTopicAttempt(
+      subject: 'math_counting',
+      topic: 'Đếm số',
+      isCorrect: isCorrect,
+    );
     _animController.forward(from: 0.0);
 
     Future.delayed(const Duration(milliseconds: 650), () {
@@ -208,26 +213,17 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
         ),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Tiếp tục',
-              style: GoogleFonts.baloo2(color: AppColors.textSecondary),
-            ),
+            child: const Text('Tiếp tục'),
           ),
           ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // exit screen
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00629D),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(
-              'Thoát ra',
-              style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
-            ),
+            child: const Text('Thoát ra'),
           ),
         ],
       ),

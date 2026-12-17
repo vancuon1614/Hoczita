@@ -391,19 +391,20 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
         content: Text('Tiến trình chơi hiện tại của bạn sẽ không được lưu lại.'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () {
               Navigator.pop(context);
               _stopwatch.start();
             },
             child: Text('Chơi tiếp'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               _gameActiveNotifier?.state = false;
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // quit game screen
             },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: Text('Thoát'),
           ),
         ],

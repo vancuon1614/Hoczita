@@ -314,16 +314,17 @@ class _DailyCheckinGameScreenState extends ConsumerState<DailyCheckinGameScreen>
         ),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: Text('Giải tiếp', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+            child: const Text('Giải tiếp'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               Navigator.pop(context);
               Navigator.pop(context);
             },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: Text('Thoát', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+            child: const Text('Thoát'),
           ),
         ],
       ),

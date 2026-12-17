@@ -8,3 +8,10 @@ Vai tro: lead = T2 Architect & Review (chi huy). Worker: dev1 (T1), dev2 (T5), u
 6. Khi nhan [BAO CAO]: lead doc, ghi nhan vao board.md va TASKS.md, quyet dinh, roi giao viec tiep bang: herdr agent prompt <ten> "[GIAO VIEC tu lead] <viec>".
 7. Khong build APK, khong git push, tru khi lead giao ro.
 8. Tin ngan gon, moi tin mot y.
+
+## Kiểm thử và báo cáo về T2
+
+- GitHub Actions chạy phân tích mã và bộ test Flutter trên các PR vào `main`. Báo T2 mọi kết quả đã kết thúc, gồm thành công, thất bại và hủy. Báo cáo ghi PR hoặc commit, kết quả từng bước kiểm tra, số test nếu có trong log và link lần chạy.
+- T3 kiểm tra trên Android khi PR thay đổi giao diện hoặc luồng tương tác. T3 báo T2 kết quả đạt hoặc lỗi, kèm thiết bị, kích thước màn hình, cỡ chữ và ảnh khi cần để tái hiện.
+- T2 tổng hợp hai kết quả để quyết định bước tiếp theo. Báo cáo tự động chỉ cung cấp kết quả kiểm thử.
+- Trên máy chạy Herdr, chạy `pwsh -NoProfile -File scripts/report_flutter_ci.ps1 -Preview` để xem trước. Task Scheduler `HocZiTa Flutter CI to T2` gọi cùng lệnh bỏ `-Preview` mỗi 5 phút dưới cùng tài khoản và mức quyền với Herdr. Nếu chưa gửi được, báo cáo lưu ở `.agent/inbox/ci.md` và được thử gửi lại lần sau.

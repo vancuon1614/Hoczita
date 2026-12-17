@@ -269,12 +269,13 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
         content: const Text('Your current game progress will not be saved.'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Keep Playing'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Quit'),
           ),
         ],

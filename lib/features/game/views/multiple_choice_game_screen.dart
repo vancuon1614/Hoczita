@@ -1700,12 +1700,13 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
             : 'Tiến trình chơi và điểm số của lượt này sẽ không được lưu lại.'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context, false),
             child: Text(isEng ? 'Keep Playing' : 'Chơi tiếp'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: Text(isEng ? 'Quit' : 'Thoát'),
           ),
         ],

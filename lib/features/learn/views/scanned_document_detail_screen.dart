@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../game/views/custom_ocr_game_hub_screen.dart';
 import '../models/custom_flashcard.dart';
 import '../models/scanned_document.dart';
 import '../services/custom_flashcard_service.dart';
 import '../services/scanned_document_service.dart';
 import 'create_flashcards_from_doc_screen.dart';
+import 'math_document_screen.dart';
 
 class ScannedDocumentDetailScreen extends StatefulWidget {
   final ScannedDocument document;
@@ -27,6 +29,37 @@ class ScannedDocumentDetailScreen extends StatefulWidget {
 
 class _ScannedDocumentDetailScreenState
     extends State<ScannedDocumentDetailScreen> {
+  bool _dueOnly = false;
+  final Set<String> _reviewingCardIds = {};
+
+  Future<void> _reviewCard(CustomFlashcard card, bool remembered) async {
+    if (_reviewingCardIds.contains(card.id)) return;
+    setState(() => _reviewingCardIds.add(card.id));
+    try {
+      final updated = await CustomFlashcardService.instance.recordReviewResult(
+        card.id,
+        remembered: remembered,
+      );
+      if (mounted) {
+        setState(
+          () => _savedCards = _savedCards
+              .map((item) => item.id == card.id ? updated : item)
+              .toList(),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa thể lưu kết quả ôn. Hãy thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reviewingCardIds.remove(card.id));
+    }
+  }
+
   static const _previewLines = 4;
   static const _previewCardCount = 10;
   bool _isTextExpanded = false;
@@ -41,6 +74,7 @@ class _ScannedDocumentDetailScreenState
   @override
   void initState() {
     super.initState();
+    if (widget.document.isMath) return;
     _loadSignedUrl();
     _loadSavedCards();
   }
@@ -106,16 +140,14 @@ class _ScannedDocumentDetailScreenState
         content: Text('Bạn có chắc muốn xóa thẻ "${card.word}" không?'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Huỷ'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
+            child: const Text('Xác nhận'),
           ),
         ],
       ),
@@ -183,18 +215,17 @@ class _ScannedDocumentDetailScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Xoá tài liệu?'),
-        content: Text(
-          'Bạn có chắc muốn xoá "${widget.document.title}" khỏi kho tài liệu không?',
-        ),
+        content: const Text('Bạn có chắc muốn xoá file này không?'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Huỷ'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xoá', style: TextStyle(color: Colors.white)),
+            child: const Text('Xác nhận'),
           ),
         ],
       ),
@@ -242,7 +273,11 @@ class _ScannedDocumentDetailScreenState
   @override
   Widget build(BuildContext context) {
     final doc = widget.document;
-    final hiddenCardCount = _savedCards.length - _previewCardCount;
+    if (doc.isMath) return MathDocumentScreen(document: doc);
+    final visibleCards = _dueOnly
+        ? _savedCards.where((card) => card.needsReview(DateTime.now())).toList()
+        : _savedCards;
+    final hiddenCardCount = visibleCards.length - _previewCardCount;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
@@ -392,11 +427,19 @@ class _ScannedDocumentDetailScreenState
                       ],
                     ),
                     const SizedBox(height: 10),
+                    FilterChip(
+                      label: const Text('Cần ôn hôm nay'),
+                      selected: _dueOnly,
+                      onSelected: (value) => setState(() => _dueOnly = value),
+                    ),
+                    if (visibleCards.isEmpty)
+                      const Text('Không có thẻ cần ôn hôm nay.'),
                     ...(_areCardsExpanded
-                            ? _savedCards
-                            : _savedCards.take(_previewCardCount))
+                            ? visibleCards
+                            : visibleCards.take(_previewCardCount))
                         .map(
                           (card) => Container(
+                            key: ValueKey('saved-flashcard-${card.id}'),
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -444,7 +487,10 @@ class _ScannedDocumentDetailScreenState
                                         size: 18,
                                         color: Color(0xFF475569),
                                       ),
-                                      onPressed: () => _editCard(card),
+                                      onPressed:
+                                          _reviewingCardIds.contains(card.id)
+                                          ? null
+                                          : () => _editCard(card),
                                     ),
                                     IconButton(
                                       tooltip: 'Xóa thẻ',
@@ -453,11 +499,35 @@ class _ScannedDocumentDetailScreenState
                                         size: 18,
                                         color: Colors.redAccent,
                                       ),
-                                      onPressed: () => _deleteCard(card),
+                                      onPressed:
+                                          _reviewingCardIds.contains(card.id)
+                                          ? null
+                                          : () => _deleteCard(card),
                                     ),
                                   ],
                                 ),
                                 _buildCardThumbnail(card),
+                                Text(card.masteryLabel),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    OutlinedButton(
+                                      onPressed:
+                                          _reviewingCardIds.contains(card.id)
+                                          ? null
+                                          : () => _reviewCard(card, false),
+                                      child: const Text('Cần ôn lại'),
+                                    ),
+                                    FilledButton(
+                                      onPressed:
+                                          _reviewingCardIds.contains(card.id)
+                                          ? null
+                                          : () => _reviewCard(card, true),
+                                      child: const Text('Đã thuộc'),
+                                    ),
+                                  ],
+                                ),
                                 if (card.note.isNotEmpty) ...[
                                   const SizedBox(height: 4),
                                   Text(
@@ -506,6 +576,7 @@ class _ScannedDocumentDetailScreenState
                               documentTitle: doc.title,
                               cards: _savedCards,
                               subject: doc.subject,
+                              dueOnly: _dueOnly,
                             ),
                           ),
                         );

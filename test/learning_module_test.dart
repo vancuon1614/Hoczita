@@ -42,23 +42,26 @@ void main() {
       );
     });
 
-    test('increments progressVersion and updates today math progress', () async {
-      SupabaseService.instance.enableOfflineDemoMode();
-      final before = LearningProgressService.instance.progressVersion.value;
+    test(
+      'increments progressVersion and updates today math progress',
+      () async {
+        SupabaseService.instance.enableOfflineDemoMode();
+        final before = LearningProgressService.instance.progressVersion.value;
 
-      await LearningProgressService.instance.recordMathCorrect(
-        subject: 'math_counting',
-      );
-      final progress =
-          await LearningProgressService.instance.getMathTodayProgress();
+        await LearningProgressService.instance.recordMathCorrect(
+          subject: 'math_counting',
+        );
+        final progress = await LearningProgressService.instance
+            .getMathTodayProgress();
 
-      expect(
-        LearningProgressService.instance.progressVersion.value,
-        greaterThan(before),
-      );
-      expect(progress['count'], 1);
-      expect(progress['percent'], 5);
-    });
+        expect(
+          LearningProgressService.instance.progressVersion.value,
+          greaterThan(before),
+        );
+        expect(progress['count'], 1);
+        expect(progress['percent'], 5);
+      },
+    );
   });
 
   group('BUG-L04: User-scoped cache isolation', () {
@@ -86,10 +89,7 @@ void main() {
       expect(prefs.containsKey('hoczita_user_xp'), isFalse);
       expect(prefs.getInt('hoczita_user_xp_demo'), greaterThanOrEqualTo(40));
       expect(prefs.containsKey('hoczita_scanned_documents_cache'), isFalse);
-      expect(
-        prefs.containsKey('hoczita_scanned_documents_cache_demo'),
-        isTrue,
-      );
+      expect(prefs.containsKey('hoczita_scanned_documents_cache_demo'), isTrue);
     });
   });
 
@@ -120,12 +120,15 @@ void main() {
       );
     });
 
-    test('extractCandidateWords deduplicates and strips numbers/punctuation', () {
-      final words = CustomFlashcardService.instance.extractCandidateWords(
-        'Apple, apple! 123 Banana? a Cat.',
-      );
-      expect(words, ['Apple', 'Banana', 'Cat']);
-    });
+    test(
+      'extractCandidateWords deduplicates and strips numbers/punctuation',
+      () {
+        final words = CustomFlashcardService.instance.extractCandidateWords(
+          'Apple, apple! 123 Banana? a Cat.',
+        );
+        expect(words, ['Apple', 'Banana', 'Cat']);
+      },
+    );
 
     test('saveFlashcards persists custom note and example locally', () async {
       final saved = await CustomFlashcardService.instance.saveFlashcards(
@@ -139,12 +142,15 @@ void main() {
       expect(saved.first.note, 'Tính từ (adj), dùng cho người hoặc hệ thống');
       expect(saved.first.example, 'Children are very resilient.');
 
-      final reloaded =
-          await CustomFlashcardService.instance.getFlashcardsByDocument('doc_123');
+      final reloaded = await CustomFlashcardService.instance
+          .getFlashcardsByDocument('doc_123');
       expect(reloaded.length, 1);
       expect(reloaded.first.word, 'Resilient');
       expect(reloaded.first.meaning, 'Kiên cường');
-      expect(reloaded.first.note, 'Tính từ (adj), dùng cho người hoặc hệ thống');
+      expect(
+        reloaded.first.note,
+        'Tính từ (adj), dùng cho người hoặc hệ thống',
+      );
       expect(reloaded.first.example, 'Children are very resilient.');
 
       // Saving the same word again (case-insensitive) must be blocked as duplicate
@@ -162,15 +168,15 @@ void main() {
         note: 'Cập nhật ghi chú',
         example: 'Updated example.',
       );
-      final afterEdit =
-          await CustomFlashcardService.instance.getFlashcardsByDocument('doc_123');
+      final afterEdit = await CustomFlashcardService.instance
+          .getFlashcardsByDocument('doc_123');
       expect(afterEdit.first.meaning, 'Bền bỉ');
       expect(afterEdit.first.note, 'Cập nhật ghi chú');
 
       // Delete card
       await CustomFlashcardService.instance.deleteFlashcard(afterEdit.first);
-      final afterDelete =
-          await CustomFlashcardService.instance.getFlashcardsByDocument('doc_123');
+      final afterDelete = await CustomFlashcardService.instance
+          .getFlashcardsByDocument('doc_123');
       expect(afterDelete, isEmpty);
     });
   });
@@ -180,42 +186,43 @@ void main() {
       tester,
     ) async {
       SupabaseService.instance.enableOfflineDemoMode();
-      await tester.pumpWidget(
-        const MaterialApp(home: RandomFlashcardScreen()),
-      );
+      await tester.pumpWidget(const MaterialApp(home: RandomFlashcardScreen()));
       expect(tester.takeException(), isNull);
     });
 
-    test('animal topic deals all unique words without repeats in a full cycle', () {
-      final animalPool = GameContent.allVocab
-          .where((w) => w.category.toLowerCase() == 'animal')
-          .toList();
-      final deckQueue = <VocabItem>[];
-      final drawn = <VocabItem>[];
-      final rand = Random(42);
+    test(
+      'animal topic deals all unique words without repeats in a full cycle',
+      () {
+        final animalPool = GameContent.allVocab
+            .where((w) => w.category.toLowerCase() == 'animal')
+            .toList();
+        final deckQueue = <VocabItem>[];
+        final drawn = <VocabItem>[];
+        final rand = Random(42);
 
-      RandomFlashcardScreen.drawNextCards(
-        pool: animalPool,
-        deckQueue: deckQueue,
-        destination: drawn,
-        count: animalPool.length,
-        random: rand,
-      );
+        RandomFlashcardScreen.drawNextCards(
+          pool: animalPool,
+          deckQueue: deckQueue,
+          destination: drawn,
+          count: animalPool.length,
+          random: rand,
+        );
 
-      expect(drawn.length, animalPool.length);
-      expect(drawn.map((e) => e.en).toSet().length, animalPool.length);
+        expect(drawn.length, animalPool.length);
+        expect(drawn.map((e) => e.en).toSet().length, animalPool.length);
 
-      // Draw next cycle and verify no back-to-back duplicate at boundary
-      final lastOfFirstCycle = drawn.last.en;
-      RandomFlashcardScreen.drawNextCards(
-        pool: animalPool,
-        deckQueue: deckQueue,
-        destination: drawn,
-        count: animalPool.length,
-        random: rand,
-      );
-      expect(drawn[animalPool.length].en, isNot(lastOfFirstCycle));
-    });
+        // Draw next cycle and verify no back-to-back duplicate at boundary
+        final lastOfFirstCycle = drawn.last.en;
+        RandomFlashcardScreen.drawNextCards(
+          pool: animalPool,
+          deckQueue: deckQueue,
+          destination: drawn,
+          count: animalPool.length,
+          random: rand,
+        );
+        expect(drawn[animalPool.length].en, isNot(lastOfFirstCycle));
+      },
+    );
   });
 
   group('BUG-L14: LearningDashboardScreen demo mode stats', () {
@@ -228,6 +235,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0 (0.0⭐)'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.textContaining('⭐)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.textContaining('⭐)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

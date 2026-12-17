@@ -9,6 +9,19 @@ class CustomFlashcard {
   final String? imagePath;
   final String? localImagePath;
   final DateTime createdAt;
+  final int masteryLevel;
+  final int reviewCount;
+  final DateTime? nextReviewAt;
+  final DateTime? lastReviewedAt;
+
+  bool needsReview(DateTime now) =>
+      nextReviewAt == null ||
+      nextReviewAt!.toLocal().isBefore(
+        DateTime(now.year, now.month, now.day + 1),
+      );
+
+  String get masteryLabel =>
+      const ['Mới', 'Cần ôn', 'Khá nhớ', 'Đã thuộc'][masteryLevel.clamp(0, 3)];
 
   const CustomFlashcard({
     required this.id,
@@ -21,6 +34,10 @@ class CustomFlashcard {
     this.imagePath,
     this.localImagePath,
     required this.createdAt,
+    this.masteryLevel = 0,
+    this.reviewCount = 0,
+    this.nextReviewAt,
+    this.lastReviewedAt,
   });
 
   CustomFlashcard copyWith({
@@ -31,6 +48,10 @@ class CustomFlashcard {
     String? imagePath,
     String? localImagePath,
     bool clearImage = false,
+    int? masteryLevel,
+    int? reviewCount,
+    DateTime? nextReviewAt,
+    DateTime? lastReviewedAt,
   }) {
     return CustomFlashcard(
       id: id,
@@ -41,9 +62,14 @@ class CustomFlashcard {
       note: note ?? this.note,
       example: example ?? this.example,
       imagePath: clearImage ? null : (imagePath ?? this.imagePath),
-      localImagePath:
-          clearImage ? null : (localImagePath ?? this.localImagePath),
+      localImagePath: clearImage
+          ? null
+          : (localImagePath ?? this.localImagePath),
       createdAt: createdAt,
+      masteryLevel: masteryLevel ?? this.masteryLevel,
+      reviewCount: reviewCount ?? this.reviewCount,
+      nextReviewAt: nextReviewAt ?? this.nextReviewAt,
+      lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
     );
   }
 
@@ -58,6 +84,15 @@ class CustomFlashcard {
       example: json['example']?.toString() ?? '',
       imagePath: json['image_path']?.toString(),
       localImagePath: json['local_image_path']?.toString(),
+      masteryLevel: ((json['mastery_level'] as num?)?.toInt() ?? 0).clamp(0, 3),
+      reviewCount: ((json['review_count'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        1 << 31,
+      ),
+      nextReviewAt: DateTime.tryParse(json['next_review_at']?.toString() ?? ''),
+      lastReviewedAt: DateTime.tryParse(
+        json['last_reviewed_at']?.toString() ?? '',
+      ),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -76,6 +111,10 @@ class CustomFlashcard {
       'image_path': imagePath,
       'local_image_path': localImagePath,
       'created_at': createdAt.toIso8601String(),
+      'mastery_level': masteryLevel,
+      'review_count': reviewCount,
+      'next_review_at': nextReviewAt?.toIso8601String(),
+      'last_reviewed_at': lastReviewedAt?.toIso8601String(),
     };
   }
 }

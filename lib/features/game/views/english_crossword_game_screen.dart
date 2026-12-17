@@ -409,16 +409,17 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
         content: const Text('Are you sure you want to quit? Current game progress and score will not be saved.'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
             child: const Text('Keep Playing'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               _gameActiveNotifier?.state = false;
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // quit game screen
             },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Quit'),
           ),
         ],

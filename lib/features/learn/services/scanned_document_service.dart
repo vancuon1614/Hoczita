@@ -20,6 +20,7 @@ class ScannedDocumentService {
 
   static const _cacheKey = 'hoczita_scanned_documents_cache';
   static const _bucketName = 'scanned-docs';
+  static int _localIdCounter = 0;
   Future<void> _saveQueue = Future<void>.value();
   static final _uuidRegex = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -115,7 +116,7 @@ class ScannedDocumentService {
     }
     final supabase = SupabaseService.instance;
     final now = DateTime.now();
-    final localId = 'doc_${now.microsecondsSinceEpoch}';
+    final localId = 'doc_${now.microsecondsSinceEpoch}_${_localIdCounter++}';
     String userId = 'demo_student';
     String? remoteImagePath;
 
@@ -194,6 +195,8 @@ class ScannedDocumentService {
   }
 
   Future<void> deleteDocument(ScannedDocument doc) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('${_scopedCacheKey()}_math_work_${doc.id}');
     final cached = await _loadCache();
     cached.removeWhere((d) => d.id == doc.id);
     await _saveCache(cached);
@@ -233,6 +236,21 @@ class ScannedDocumentService {
     } catch (e) {
       debugPrint('getSignedImageUrl error: $e');
       return null;
+    }
+  }
+
+  // Bài làm lưu trên thiết bị, tách theo tài khoản như cache tài liệu.
+  Future<String> getMathWork(ScannedDocument doc) async {
+    final key = '${_scopedCacheKey()}_math_work_${doc.id}';
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(key) ?? '';
+  }
+
+  Future<void> saveMathWork(ScannedDocument doc, String work) async {
+    final key = '${_scopedCacheKey()}_math_work_${doc.id}';
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(key, work)) {
+      throw StateError('Chưa thể lưu bài làm trên thiết bị.');
     }
   }
 

@@ -14,6 +14,110 @@ class CustomFlashcardService {
 
   static const _cacheKey = 'hoczita_custom_flashcards_cache';
   static const _bucketName = 'scanned-docs';
+  final ValueNotifier<int> reviewVersion = ValueNotifier(0);
+  Future<void> _reviewWrites = Future.value();
+
+  /// A conservative offline suggestion, never a replacement for checking OCR.
+  /// Only integer arithmetic and one comparison blank are accepted.
+  static String? suggestMathAnswer(String line) {
+    var input = line.trim();
+    if (input.isEmpty ||
+        input.length > 240 ||
+        input.contains(RegExp(r'[\r\n]'))) {
+      return null;
+    }
+    input = input
+        .replaceAll(RegExp('[xX×]'), '*')
+        .replaceAll(RegExp('[÷:]'), '/')
+        .replaceAll(RegExp('[−–]'), '-')
+        .replaceAll(RegExp(r'\.\s*\.\s*\.'), '…');
+    // An unanswered result is allowed; a supplied equality is not reinterpreted.
+    input = input.replaceFirst(RegExp(r'=\s*(?:\?|…)?\s*$'), '').trim();
+    try {
+      final comparison = RegExp(r'^([^?…]+)[?…]([^?…]+)$').firstMatch(input);
+      if (comparison != null) {
+        final left = _IntegerMathParser(comparison[1]!).parse();
+        final right = _IntegerMathParser(comparison[2]!).parse();
+        return left < right
+            ? '<'
+            : left > right
+            ? '>'
+            : '=';
+      }
+      final parser = _IntegerMathParser(input);
+      final result = parser.parse();
+      return parser.hasOperation ? result.toString() : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<List<CustomFlashcard>> _withReviews(
+    List<CustomFlashcard> cards,
+    String key,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final reviews =
+        jsonDecode(prefs.getString('${key}_srs') ?? '{}')
+            as Map<String, dynamic>;
+    return cards
+        .map(
+          (card) => CustomFlashcard.fromJson({
+            ...card.toJson(),
+            ...?reviews[card.id] as Map<String, dynamic>?,
+          }),
+        )
+        .toList();
+  }
+
+  Future<CustomFlashcard> recordReviewResult(
+    String cardId, {
+    required bool remembered,
+    DateTime? now,
+  }) {
+    final key = _scopedCacheKey();
+    final operation = _reviewWrites.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(key) ?? '[]';
+      final cards = (jsonDecode(raw) as List)
+          .map(
+            (row) => CustomFlashcard.fromJson(Map<String, dynamic>.from(row)),
+          )
+          .toList();
+      final current = (await _withReviews(
+        cards,
+        key,
+      )).firstWhere((card) => card.id == cardId);
+      final date = now ?? DateTime.now();
+      final level = remembered ? (current.masteryLevel + 1).clamp(1, 3) : 1;
+      final next = remembered
+          ? Duration(days: const [0, 1, 3, 7][level])
+          : const Duration(hours: 4);
+      final updated = current.copyWith(
+        masteryLevel: level,
+        reviewCount: current.reviewCount + 1,
+        lastReviewedAt: date,
+        nextReviewAt: date.add(next),
+      );
+      final reviews =
+          jsonDecode(prefs.getString('${key}_srs') ?? '{}')
+              as Map<String, dynamic>;
+      reviews[cardId] = {
+        'mastery_level': level,
+        'review_count': updated.reviewCount,
+        'last_reviewed_at': date.toIso8601String(),
+        'next_review_at': updated.nextReviewAt!.toIso8601String(),
+      };
+      await prefs.setString('${key}_srs', jsonEncode(reviews));
+      reviewVersion.value++;
+      return updated;
+    });
+    _reviewWrites = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
 
   String _scopedCacheKey() {
     final supabase = SupabaseService.instance;
@@ -74,6 +178,7 @@ class CustomFlashcardService {
   }
 
   Future<List<CustomFlashcard>> getAllFlashcards() async {
+    final key = _scopedCacheKey();
     final supabase = SupabaseService.instance;
     if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
       try {
@@ -90,14 +195,15 @@ class CustomFlashcardService {
                 (e) => CustomFlashcard.fromJson(Map<String, dynamic>.from(e)),
               )
               .toList();
+          if (_scopedCacheKey() != key) return [];
           await _saveCache(list);
-          return list;
+          return await _withReviews(list, key);
         }
       } catch (e) {
         debugPrint('CustomFlashcardService.getAllFlashcards error: $e');
       }
     }
-    return _loadCache();
+    return _withReviews(await _loadCache(), key);
   }
 
   Future<List<CustomFlashcard>> getFlashcardsByDocument(
@@ -362,5 +468,80 @@ class CustomFlashcardService {
       _scopedCacheKey(),
       jsonEncode(cards.map((e) => e.toJson()).toList()),
     );
+  }
+}
+
+/// Small integer-only grammar: sums, products, signed numbers and parentheses.
+/// BigInt avoids overflow; every division must be exact, including intermediate ones.
+class _IntegerMathParser {
+  _IntegerMathParser(String input) {
+    final token = RegExp(r'\d+|[()+\-*/]');
+    if (input.replaceAll(token, '').trim().isNotEmpty) {
+      throw const FormatException('Unsupported expression');
+    }
+    _tokens = token.allMatches(input).map((match) => match[0]!).toList();
+  }
+
+  late final List<String> _tokens;
+  int _position = 0;
+  bool hasOperation = false;
+
+  String? get _next => _position < _tokens.length ? _tokens[_position] : null;
+
+  BigInt parse() {
+    final value = _sum();
+    if (_position != _tokens.length) {
+      throw const FormatException('Extra tokens');
+    }
+    return value;
+  }
+
+  BigInt _sum() {
+    var value = _product();
+    while (_next == '+' || _next == '-') {
+      final op = _tokens[_position++];
+      hasOperation = true;
+      final right = _product();
+      value = op == '+' ? value + right : value - right;
+    }
+    return value;
+  }
+
+  BigInt _product() {
+    var value = _factor();
+    while (_next == '*' || _next == '/') {
+      final op = _tokens[_position++];
+      hasOperation = true;
+      final right = _factor();
+      if (op == '*') {
+        value *= right;
+      } else {
+        if (right == BigInt.zero || value.remainder(right) != BigInt.zero) {
+          throw const FormatException('Division must be exact and nonzero');
+        }
+        value ~/= right;
+      }
+    }
+    return value;
+  }
+
+  BigInt _factor() {
+    final token = _next;
+    if (token == null) throw const FormatException('Missing operand');
+    _position++;
+    if (token == '+' || token == '-') {
+      final value = _factor();
+      return token == '-' ? -value : value;
+    }
+    if (token == '(') {
+      final value = _sum();
+      if (_next != ')') throw const FormatException('Unclosed parentheses');
+      _position++;
+      return value;
+    }
+    if (!RegExp(r'^\d+$').hasMatch(token)) {
+      throw const FormatException('Expected integer');
+    }
+    return BigInt.parse(token);
   }
 }

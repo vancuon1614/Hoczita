@@ -101,6 +101,21 @@ class AppColors {
 }
 
 class AppTheme {
+  static ButtonStyle get dialogCancelStyle => TextButton.styleFrom(
+    foregroundColor: AppColors.textSecondary,
+    minimumSize: const Size(64, 48),
+    textStyle: GoogleFonts.baloo2(fontSize: 14, fontWeight: FontWeight.w500),
+  );
+
+  static ButtonStyle get dialogConfirmStyle => ElevatedButton.styleFrom(
+    backgroundColor: AppColors.primary,
+    foregroundColor: AppColors.surface,
+    minimumSize: const Size(80, 48),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    textStyle: GoogleFonts.baloo2(fontSize: 14, fontWeight: FontWeight.w700),
+  );
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,

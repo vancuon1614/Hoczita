@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
@@ -945,33 +946,31 @@ class _MathBubblesGameScreenState extends ConsumerState<MathBubblesGameScreen>
               style: GoogleFonts.baloo2(color: MathBubblesColors.textSecondary, fontSize: 15),
             ),
             const SizedBox(height: 20),
-            _build3DButton(
-              label: 'Tiếp Tục Chơi',
-              color: MathBubblesColors.primaryButton,
-              onTap: () {
+            ElevatedButton(
+              style: AppTheme.dialogConfirmStyle,
+              onPressed: () {
                 Navigator.pop(ctx);
                 _focusNode.requestFocus();
               },
-            ),
-            const SizedBox(height: 12),
-            _build3DButton(
-              label: 'Chơi Lại',
-              color: MathBubblesColors.secondaryBlue,
-              onTap: () {
-                Navigator.pop(ctx);
-                _startGame();
-              },
+              child: const Text('Tiếp Tục Chơi'),
             ),
             const SizedBox(height: 12),
             TextButton(
+              style: AppTheme.dialogCancelStyle,
+              onPressed: () {
+                Navigator.pop(ctx);
+                _startGame();
+              },
+              child: const Text('Chơi Lại'),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              style: AppTheme.dialogCancelStyle,
               onPressed: () {
                 Navigator.pop(ctx);
                 setState(() => _screenState = 0);
               },
-              child: Text(
-                'Thoát Về Trang Chủ',
-                style: GoogleFonts.baloo2(color: MathBubblesColors.textSecondary, fontSize: 14),
-              ),
+              child: const Text('Thoát Về Trang Chủ'),
             ),
           ],
         ),

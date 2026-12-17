@@ -1,0 +1,1 @@
+- [49239144712/1] [BAO CAO tu ci] Flutter CI #1, attempt 1, PR #1: failure. Analyze: success, Run tests: failure https://github.com/vancuon1614/Hoczita/actions/runs/49239144712

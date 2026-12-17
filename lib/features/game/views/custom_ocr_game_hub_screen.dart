@@ -5,6 +5,7 @@ import '../../../core/services/xp_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../learn/models/custom_flashcard.dart';
+import '../../learn/services/custom_flashcard_service.dart';
 
 Widget _ocrResultDialog(BuildContext context, String description) {
   return AlertDialog(
@@ -85,7 +86,7 @@ Widget _ocrResultDialog(BuildContext context, String description) {
   );
 }
 
-class CustomOcrGameHubScreen extends StatelessWidget {
+class CustomOcrGameHubScreen extends StatefulWidget {
   final String documentTitle;
   final List<CustomFlashcard> cards;
   final String subject;
@@ -95,7 +96,46 @@ class CustomOcrGameHubScreen extends StatelessWidget {
     required this.documentTitle,
     required this.cards,
     this.subject = 'Tiếng Anh',
+    this.dueOnly = false,
   });
+  final bool dueOnly;
+
+  @override
+  State<CustomOcrGameHubScreen> createState() => _CustomOcrGameHubScreenState();
+}
+
+class _CustomOcrGameHubScreenState extends State<CustomOcrGameHubScreen> {
+  late List<CustomFlashcard> _cards = widget.cards;
+  late bool _dueOnly = widget.dueOnly;
+  String get subject => widget.subject;
+  String get documentTitle => widget.documentTitle;
+  List<CustomFlashcard> get cards => _dueOnly
+      ? _cards.where((card) => card.needsReview(DateTime.now())).toList()
+      : _cards;
+
+  @override
+  void initState() {
+    super.initState();
+    CustomFlashcardService.instance.reviewVersion.addListener(_refreshReviews);
+    _refreshReviews();
+  }
+
+  Future<void> _refreshReviews() async {
+    final latest = await CustomFlashcardService.instance.getAllFlashcards();
+    if (!mounted) return;
+    final byId = {for (final card in latest) card.id: card};
+    setState(
+      () => _cards = _cards.map((card) => byId[card.id] ?? card).toList(),
+    );
+  }
+
+  @override
+  void dispose() {
+    CustomFlashcardService.instance.reviewVersion.removeListener(
+      _refreshReviews,
+    );
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +166,11 @@ class CustomOcrGameHubScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          FilterChip(
+            label: const Text('Cần ôn hôm nay'),
+            selected: _dueOnly,
+            onSelected: (value) => setState(() => _dueOnly = value),
+          ),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -190,15 +235,17 @@ class CustomOcrGameHubScreen extends StatelessWidget {
               color: AppColors.primary,
               title: '1. Ôn thẻ nhanh (Flashcard)',
               subtitle: 'Lật thẻ nhanh, nghe phát âm và ghi nhớ nghĩa',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => _OcrFlashcardSpeedRunScreen(
-                    cards: cards,
-                    isEnglish: isEnglish,
-                  ),
-                ),
-              ),
+              onTap: cards.isEmpty
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _OcrFlashcardSpeedRunScreen(
+                          cards: cards,
+                          isEnglish: isEnglish,
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: 12),
             _GameOptionCard(
@@ -208,12 +255,14 @@ class CustomOcrGameHubScreen extends StatelessWidget {
               subtitle: isEnglish
                   ? 'Ghép cặp từ tiếng Anh với nghĩa tiếng Việt tương ứng'
                   : 'Ghép nội dung với lời giải hoặc giải thích tương ứng',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => _OcrMemoryMatchScreen(cards: cards),
-                ),
-              ),
+              onTap: cards.isEmpty
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _OcrMemoryMatchScreen(cards: cards),
+                      ),
+                    ),
             ),
             if (isEnglish && scrambleCards.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -328,6 +377,35 @@ class _OcrFlashcardSpeedRunScreenState
   int _index = 0;
   bool _showMeaning = false;
   bool _isCompleting = false;
+  bool _isReviewing = false;
+  final Map<String, CustomFlashcard> _reviewed = {};
+
+  Future<void> _review(CustomFlashcard card, bool remembered) async {
+    if (_isReviewing) return;
+    setState(() => _isReviewing = true);
+    try {
+      final updated = await CustomFlashcardService.instance.recordReviewResult(
+        card.id,
+        remembered: remembered,
+      );
+      if (mounted) {
+        setState(() {
+          _reviewed[card.id] = updated;
+          _showMeaning = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa thể lưu kết quả ôn. Hãy thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isReviewing = false);
+    }
+  }
 
   Future<void> _next() async {
     if (_isCompleting) return;
@@ -351,7 +429,8 @@ class _OcrFlashcardSpeedRunScreenState
 
   @override
   Widget build(BuildContext context) {
-    final card = widget.cards[_index];
+    final original = widget.cards[_index];
+    final card = _reviewed[original.id] ?? original;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -436,6 +515,11 @@ class _OcrFlashcardSpeedRunScreenState
                       ],
                       const SizedBox(height: 16),
                       Text(
+                        card.masteryLabel,
+                        style: const TextStyle(color: AppColors.primary),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
                         widget.isEnglish
                             ? (_showMeaning
                                   ? 'Nhấn để xem từ'
@@ -451,6 +535,22 @@ class _OcrFlashcardSpeedRunScreenState
               ),
             ),
             const SizedBox(height: 24),
+            if (_showMeaning)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: _isReviewing ? null : () => _review(card, false),
+                    child: const Text('Cần ôn lại'),
+                  ),
+                  FilledButton(
+                    onPressed: _isReviewing ? null : () => _review(card, true),
+                    child: const Text('Đã thuộc'),
+                  ),
+                ],
+              ),
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 16,

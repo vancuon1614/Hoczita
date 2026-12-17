@@ -145,6 +145,11 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       _isAnswering = true;
     });
 
+    LearningProgressService.instance.recordTopicAttempt(
+      subject: 'math_ops',
+      topic: _currentQuestionData.operator == '+' ? 'Cộng' : 'Trừ',
+      isCorrect: isCorrect,
+    );
     _animController.forward(from: 0.0);
 
     if (isCorrect) {
@@ -204,20 +209,17 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
         ),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: Text('Luyện tiếp', style: GoogleFonts.baloo2(color: AppColors.textSecondary)),
+            child: const Text('Luyện tiếp'),
           ),
           ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // exit screen
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00629D),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text('Thoát ra', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+            child: const Text('Thoát ra'),
           ),
         ],
       ),

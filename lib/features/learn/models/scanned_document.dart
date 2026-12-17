@@ -1,4 +1,5 @@
 class ScannedDocument {
+  bool get isMath => subject.trim() == 'Toán học';
   final String id;
   final String userId;
   final String title;

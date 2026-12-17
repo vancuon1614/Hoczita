@@ -13,6 +13,7 @@ import '../services/scanned_document_service.dart';
 import 'scanned_documents_screen.dart';
 import 'create_flashcards_from_doc_screen.dart';
 import 'ocr_image_options_screen.dart';
+import 'math_document_screen.dart';
 
 /// Màn hình Quét Tài Liệu Học Tập (OCR) kết nối với TTS và Trợ lý AI.
 class OcrStudyScannerScreen extends StatefulWidget {
@@ -95,14 +96,15 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          CreateFlashcardsFromDocScreen(document: savedDoc),
+                      builder: (_) => savedDoc.isMath
+                          ? MathDocumentScreen(document: savedDoc)
+                          : CreateFlashcardsFromDocScreen(document: savedDoc),
                     ),
                   );
                 },
-                child: const Text(
-                  'Tạo Flashcard',
-                  style: TextStyle(
+                child: Text(
+                  savedDoc.isMath ? 'Làm bài Toán' : 'Tạo Flashcard',
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF0047AB),
                   ),

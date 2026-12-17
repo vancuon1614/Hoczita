@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/scanned_document.dart';
 import '../services/custom_flashcard_service.dart';
 import '../../game/views/custom_ocr_game_hub_screen.dart';
+import 'math_document_screen.dart';
 
 class CreateFlashcardsFromDocScreen extends StatefulWidget {
   final ScannedDocument document;
@@ -32,6 +33,10 @@ class _CreateFlashcardsFromDocScreenState
   @override
   void initState() {
     super.initState();
+    if (widget.document.isMath) {
+      _candidates = [];
+      return;
+    }
     _candidates = CustomFlashcardService.instance.extractCandidateWords(
       widget.document.rawText,
       subject: widget.document.subject,
@@ -231,6 +236,9 @@ class _CreateFlashcardsFromDocScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.document.isMath) {
+      return MathDocumentScreen(document: widget.document);
+    }
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(

@@ -192,25 +192,27 @@ class _TopicSelectionSheetState extends State<TopicSelectionSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Khám Phá Từ Vựng 🎨',
-                      style: GoogleFonts.baloo2(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1E293B),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Khám Phá Từ Vựng 🎨',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1E293B),
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Chọn chủ đề bạn muốn luyện tập hôm nay nha!',
-                      style: GoogleFonts.baloo2(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
+                      Text(
+                        'Chọn chủ đề bạn muốn luyện tập hôm nay nha!',
+                        style: GoogleFonts.baloo2(
+                          fontSize: 13,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),

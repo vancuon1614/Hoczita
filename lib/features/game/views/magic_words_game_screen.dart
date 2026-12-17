@@ -294,13 +294,12 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
         ),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Keep Playing',
-              style: GoogleFonts.baloo2(fontWeight: FontWeight.w600),
-            ),
+            child: const Text('Keep Playing'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               _timer?.cancel();
               _gameActiveNotifier?.state = false;
@@ -310,11 +309,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
               });
               _loadHighestStars();
             },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: Text(
-              'Quit',
-              style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
-            ),
+            child: const Text('Quit'),
           ),
         ],
       ),
@@ -2228,10 +2223,12 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
             content: Text(GameStrings.hintWarningMessage.replaceAll('{remainingAfterUse}', '1')),
             actions: [
               TextButton(
+                style: AppTheme.dialogCancelStyle,
                 onPressed: () => Navigator.pop(ctx, false),
                 child: Text(GameStrings.cancel),
               ),
-              TextButton(
+              ElevatedButton(
+                style: AppTheme.dialogConfirmStyle,
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(GameStrings.confirm),
               ),
@@ -2299,10 +2296,12 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
                content: Text(GameStrings.hintWarningMessage.replaceAll('{remainingAfterUse}', '1')),
                actions: [
                  TextButton(
+                   style: AppTheme.dialogCancelStyle,
                    onPressed: () => Navigator.pop(ctx, false),
                    child: Text(GameStrings.cancel)
                  ),
-                 TextButton(
+                 ElevatedButton(
+                   style: AppTheme.dialogConfirmStyle,
                    onPressed: () => Navigator.pop(ctx, true),
                    child: Text(GameStrings.confirm)
                  )

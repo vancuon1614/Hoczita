@@ -23,45 +23,41 @@ void main() {
     }
   });
 
-  testWidgets('math flashcards keep expression and require a manual solution', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CreateFlashcardsFromDocScreen(
-          document: ScannedDocument(
-            id: 'math-test',
-            userId: 'demo',
-            title: 'Phép nhân',
-            subject: 'Toán học',
-            rawText: '2,5 × 4 = ?',
-            createdAt: DateTime(2026),
+  testWidgets(
+    'math documents open a worksheet instead of creating flashcards',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreateFlashcardsFromDocScreen(
+            document: ScannedDocument(
+              id: 'math-test',
+              userId: 'demo',
+              title: 'Phép nhân',
+              subject: 'Toán học',
+              rawText: '2,5 × 4 = ?',
+              createdAt: DateTime(2026),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('2,5 × 4 = ?'), findsOneWidget);
-    expect(find.text('Dịch nghĩa'), findsNothing);
-    expect(find.text('Lời giải / Giải thích'), findsOneWidget);
-    final save = find.text('Lưu 1 thẻ & Chơi Game (+10 XP)');
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    expect(find.byType(CustomOcrGameHubScreen), findsNothing);
-    expect(
-      find.text('Hãy nhập lời giải hoặc giải thích cho từng nội dung đã chọn.'),
-      findsOneWidget,
-    );
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '10');
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    expect(find.byType(CustomOcrGameHubScreen), findsOneWidget);
-    expect(find.text('3. Sắp xếp chữ cái'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2,5 × 4 = ?'), findsOneWidget);
+      expect(find.text('Dịch nghĩa'), findsNothing);
+      expect(find.text('Bài làm của em'), findsOneWidget);
+      expect(find.text('Tạo Flashcard từ OCR'), findsNothing);
+      final save = find.byKey(const Key('save-math-work'));
+      await tester.ensureVisible(save);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(find.byType(CustomOcrGameHubScreen), findsNothing);
+      await tester.enterText(find.byType(TextField).first, '10');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomOcrGameHubScreen), findsNothing);
+      expect(find.text('Đã lưu bài làm trên thiết bị.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('science game hub offers matching without spelling a sentence', (
     tester,

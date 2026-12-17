@@ -652,18 +652,19 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
         content: const Text('Your current game progress will not be saved.'),
         actions: [
           TextButton(
+            style: AppTheme.dialogCancelStyle,
             onPressed: () {
               Navigator.pop(context); // Close dialog
               _stopwatch.start(); // Resume timer
             },
             child: const Text('Keep Playing'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: AppTheme.dialogConfirmStyle,
             onPressed: () {
               Navigator.pop(context); // Close dialog
               Navigator.pop(context); // Quit game
             },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Quit'),
           ),
         ],
