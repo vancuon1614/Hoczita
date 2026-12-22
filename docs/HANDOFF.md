@@ -116,3 +116,70 @@ Trước khi báo hoàn thành mỗi giai đoạn, Developer cần đính kèm b
 
 - Đã khôi phục giao diện trước đợt đồng bộ ở Word Scramble, trắc nghiệm, So Sánh, Bảng Cửu Chương, OCR Flashcard Speed Run và OCR Word Scramble. Đã gỡ widget bố cục chung.
 - Toàn bộ 40 ca Flutter đạt. Phân tích tĩnh các tệp Dart đã hoàn tác không phát hiện lỗi. Chưa kiểm tra trên thiết bị thật.
+
+---
+
+## Bàn giao `T-65` cho `dev1` (T1) — 2026-12-20 (`DONE` — `T3` QA PASS)
+
+- **Phạm vi file (`Allowed Files`):** `lib/features/chat/views/chat_panel.dart`, `lib/features/chat/services/chat_service.dart`, `test/chat_offline_ui_test.dart`, `test/chat_service_and_markdown_test.dart`.
+- **Không đụng:** `lib/features/chat/services/chat_scope_guard.dart`, `supabase/functions/chat-tutor/index.ts`, mọi file ngoài *Allowed Files*.
+- **Lưu ý gốc lỗi:**
+  1. Ở `chat_panel.dart:203-211`, chip `'📖 Nghĩa từ con mèo là gì?'` thiếu từ khóa `'tiếng Anh'` nên `ChatScopeGuard.classify()` trả `ambiguous` (như ảnh chụp thực tế); chip `'✨ Gửi lời động viên'` không thuộc phạm vi `ADR-12`; chủ dự án yêu cầu **bỏ `'Phép cộng là gì?'`**. Chuẩn hóa thành: `'Nghĩa từ con mèo trong tiếng Anh'`, `'Từ vựng tiếng Anh chủ đề vũ trụ'`, `'Động vật dưới biển bằng tiếng Anh'`, `'5 + 3 bằng mấy?'` (sạch emoji, 100% `inScope`) và truyền `isQuickSuggestion: true` vào `ChatService.sendMessage(...)` để chip luôn được trả lời thẳng.
+  2. Ở `chat_service.dart:80-81`, `topicWarning` dùng giọng gắt kèm `!!` (`"Xin vui lòng nghiêm túc..."`). Cần viết lại lịch sự, nhẹ nhàng cả `topicWarning` lẫn `lockedReply` khi người dùng hỏi xen kẽ nhiều chủ đề.
+  3. Lưu ngày hiển thị thanh gợi ý (`YYYY-MM-DD`, local) trong `SharedPreferences` theo `userId` (`chat_suggestions_last_shown_date_v1:<userId>`) để chỉ hiện ở lần mở đầu tiên mỗi ngày (giữ hiển thị hết phiên đầu tiên đó, ẩn từ lần mở tiếp theo trong ngày, sang ngày mới hiện lại).
+  4. Xóa emoji thừa trong chip gợi ý, `_getContextDisplayName` (`📚`) và thông báo lỗi mạng (`🔄`).
+- **Kiểm tra:** `flutter analyze --no-pub lib test` (`0 issues`), `flutter test --no-pub` (PASS 100%, kèm test mới cho các ca trên), `git diff --check`. Không build APK, không `git push`.
+- **Kết quả chốt (2026-12-21):** `dev1` hoàn tất đúng 4 *Allowed Files* (`analyze 0`, full `515/515 PASS`, targeted `123/123 PASS`, hash guard/server nguyên); `T2` dọn 2 dòng trailing whitespace `docs/TEAM_WORKFLOW.md` (`git diff --check` exit 0); `T3` QA độc lập **PASS** (`304/304` targeted).
+
+---
+
+## Bàn giao `T-66` cho `dev1` (T1) — 2026-12-21 (`IN_REVIEW`)
+
+- **Phạm vi file (`Allowed Files`):** `lib/features/learn/models/math_evaluation.dart` (mới), `lib/features/learn/services/math_evaluation_service.dart` (mới), `lib/features/learn/views/math_document_screen.dart`, `supabase/functions/math-evaluate/index.ts` (mới), `supabase/migrations/20261221_math_eval_quota.sql` (tùy chọn local), `test/math_document_test.dart`, `test/math_evaluation_service_test.dart` (mới), `test/ocr_math_auto_answer_test.dart` (chỉ sửa case route Toán theo T-66; giữ nguyên unit parser).
+- **Không đụng:** `lib/features/chat/services/chat_scope_guard.dart`, `supabase/functions/chat-tutor/index.ts`, mọi file ngoài *Allowed Files*.
+- **Thiết kế chính:** Tách Edge Function `math-evaluate` riêng để bảo toàn `chat-tutor` & `ADR-12`. Local-first (bộ tính đơn giản 0 token) → cache `SharedPreferences` theo `userId` + hash `(rawText, studentWork)` → gọi `math-evaluate` (`Gemini` chính → API dự phòng OpenAI-compatible chỉ khi lỗi/hết quota; prompt gọn JSON, `maxOutputTokens` thấp để tiết kiệm `7.5M` token). Tách `suggestMathAnswer` khỏi ô `Bài làm` khi chưa lưu.
+- **Giới hạn:** Không build APK, không deploy, không chạy migration live, không commit/push.
+- **Kiểm tra:** `flutter analyze --no-pub lib test` (`0 issues`), `flutter test --no-pub` (PASS 100% kèm test mới `T-66`), `git diff --check` exit 0.
+- **Trạng thái hiện tại:** Code/test riêng của `T-66` xong 8 *Allowed Files* (`20/20` widget + `41` mock + `168` `ADR-12` PASS, `analyze 0`, hash guard/`chat-tutor` nguyên). Đang chờ `dev2` (`wA:p5`) ổn định `learning_dashboard_screen.dart` (2 warning `unused_element`: `_scheduleControl` L1047, `_StatTile` L2099) & `test/learning_goal_weakness_test.dart:212` để `T3` chốt full suite.
+
+---
+
+## Bàn giao `T-67` cho `dev1` (T1) — 2026-12-21 (`DONE` — `T3` QA PASS)
+
+- **Phạm vi file (`Allowed Files`):** `lib/features/game/views/multiplication_table_game_screen.dart`, `test/multiplication_table_screen_test.dart` (mới).
+- **Lỗi gốc:** Dòng `1260-1266` hiển thị `q.formulaHeader` thay vì `q.questionText` cho mức Dễ/Trung bình, làm mất phép tính thực tế.
+- **Yêu cầu:** Hiển thị đúng `q.questionText` cho Dễ/TB (có thể giữ `q.formulaHeader` làm nhãn phụ nhỏ), giữ hướng dẫn TB ngắn gọn, không emoji nhãn độ khó, WCAG 2.1 AA, không overflow `360×640`/`390×844` (textScale `1.0`/`1.3`). Thêm widget regression 3 mức độ.
+- **Kiểm tra:** Scoped `flutter analyze` (`0 issues`), `flutter test --no-pub test/multiplication_question_generator_test.dart test/multiplication_table_screen_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push.
+- **Kết quả chốt (2026-12-21):** `dev1` hoàn tất 2 *Allowed Files* (`analyze 0`, `16/16 PASS`, scoped diff exit 0); `T3` QA độc lập **PASS** (`304/304` targeted, không overflow `360×640`/`390×844` scale `1.0/1.3`, minHeight `48dp`, WCAG 2.1 AA).
+
+---
+
+## Bàn giao `T-68` cho `dev1` (T1) — 2026-12-21 (`DONE` — `T3` QA PASS)
+
+- **Phạm vi file (`Allowed Files`):** `lib/features/game/utils/game_rating_logic.dart`, `lib/features/game/views/english_crossword_game_screen.dart`, `lib/features/game/views/math_crossword_game_screen.dart`, `lib/features/game/views/magic_words_game_screen.dart`, `lib/features/game/views/memory_match_game_screen.dart`, `lib/features/game/views/game_tab.dart`, `test/game_rating_logic_test.dart`.
+- **Quy tắc tính sao mini-game không có 10 câu:**
+  - Crossword (Toán/Anh) & Magic Words → `resolveWendStarRating(wrongAttempts, hintUsedCount)` (sửa `||` → `&&`: 3⭐ khi sai `<= 1` và gợi ý `== 0`; 2⭐ khi sai `<= 4` và gợi ý `<= 1`; hoàn thành còn lại 1⭐).
+  - Memory Match → `resolveMemoryMatchStarRating(pairCount, wrongFlips)` (3⭐ khi sai `<= (pairCount * 0.5).floor()`; 2⭐ khi sai `<= (pairCount * 1.25).floor()`; hoàn thành còn lại 1⭐).
+- **Sửa `GameTab`:** Tách `multiplication_table` khỏi `math_ops` (`M02`), bỏ fallback `sudoku_medium` sang `sudoku_easy`/`M05`, chuẩn hóa `getModeStars`.
+- **Kiểm tra:** Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/game_rating_logic_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push.
+- **Kết quả chốt (2026-12-21):** `dev1` hoàn tất 9 *Allowed Files* (thêm 2 caller `multiplication_table_game_screen.dart` & `multiple_choice_game_screen.dart` được `T2` duyệt; bỏ qua mã `M02` cũ theo chỉ đạo chủ dự án). `T3` QA độc lập **PASS** (`analyze 0` trên 9 file, `60/60 PASS` = `48/48` + `12/12`, scoped diff exit 0).
+
+---
+
+## Bàn giao `T-69` cho `dev1` (T1) — 2026-12-21 (`DONE` — `T3` QA PASS)
+
+- **Đầu vào:** `C:/Users/nguye/Downloads/onthe.html` (nền `#F4F9FC`, Cobalt `#0047AB`, thanh tiến độ, thẻ lớn bo góc, badge trạng thái, *Cần ôn lại* / *Đã thuộc* ngang bằng, *Thẻ tiếp* full width).
+- **Allowed Files:** `lib/features/learn/views/widgets/custom_flashcard_image.dart` (mới), `lib/features/learn/views/scanned_document_detail_screen.dart`, `lib/features/game/views/custom_ocr_game_hub_screen.dart`, `test/custom_ocr_game_hub_test.dart`, `test/custom_flashcard_image_test.dart` (mới).
+- **Yêu cầu:** Giữ font `Baloo 2`, tiến độ theo số thẻ thực (không cố định `5`), dùng chung `custom_flashcard_image.dart` (`BoxFit.contain`, local → Storage, loading/error gọn, không emoji thừa), giữ SRS/XP/route, WCAG 2.1 AA, không overflow `360×640`/`390×844` (textScale `1.0`/`1.3`). Chưa mở `custom_flashcard_service.dart`.
+- **Kiểm tra:** Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/custom_ocr_game_hub_test.dart test/custom_flashcard_image_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push.
+- **Kết quả chốt (2026-12-21):** `dev1` hoàn tất đúng 5 *Allowed Files* (hoàn trả case Memory Match về nguyên bản HEAD, không sửa `_OcrMemoryMatchScreen`). `T3` QA độc lập **PASS** (`analyze 0` trên 5 file, `16/16` test `T-69` PASS, scoped diff exit 0; ghi nhận riêng 1 fail cũ Memory Match ngoài phạm vi).
+
+---
+
+## Bàn giao `T-70` cho `dev1` (T1) — 2026-12-22 (`DONE` — `T3` QA PASS)
+
+- **Đầu vào:** `C:/Users/nguye/AppData/Local/Temp/codex-clipboard-t4M7hq.png`.
+- **Allowed Files:** `lib/features/game/views/daily_checkin_game_screen.dart`, `test/daily_checkin_game_screen_test.dart` (mới).
+- **Yêu cầu:** Bỏ *Gợi ý*; current streak qua `CheckinLogic.calculateStreak(checkedDates, today)` (`ref.watch(checkinProvider)`, không lấy `best`); icon lửa + toàn bộ chữ/số streak màu đỏ; giữ `GameCountUpTimer`; palette pastel local trong view + chip queen/streak + dock 2 nút Undo/Reset. Không sửa provider/backend/generator/logic/lưu điểm.
+- **Kiểm tra:** Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/daily_checkin_game_screen_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push.
+- **Kết quả chốt (2026-12-22):** `dev1` hoàn tất đúng 2 *Allowed Files* (`analyze 0`, `8/8 PASS`, SHA256 generator/model/provider/checkin_logic giữ nguyên). `T3` QA độc lập **PASS** (`0` analyze issues, `8/8 PASS`, `git diff --check` exit 0).

@@ -286,7 +286,7 @@ class _MultiplicationTableGameScreenState
 
     try {
       await GameScoreSyncService.instance.saveScoreParallel(
-        gameCodeOrName: 'M02',
+        gameCodeOrName: 'multiplication_table',
         level: levelStr,
         score: _score,
         stars: _stars,
@@ -1078,6 +1078,7 @@ class _MultiplicationTableGameScreenState
                             Flexible(
                               child: Text(
                                 'Bảng Cửu Chương',
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.baloo2(
                                   color: Colors.white,
@@ -1214,7 +1215,9 @@ class _MultiplicationTableGameScreenState
                       child: Text(
                         q.level == MultiplicationLevel.hard
                             ? 'Giải bài toán sau:'
-                            : 'Tính kết quả phép nhân sau:',
+                            : q.level == MultiplicationLevel.medium
+                                ? 'Tìm số thiếu:'
+                                : 'Tính kết quả:',
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -1231,9 +1234,9 @@ class _MultiplicationTableGameScreenState
                         padding: const EdgeInsets.only(right: 6),
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                             horizontal: 18,
-                            vertical: 16,
+                            vertical: isCompactHeight ? 8 : 16,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.background,
@@ -1245,6 +1248,7 @@ class _MultiplicationTableGameScreenState
                               ? SingleChildScrollView(
                                   child: Text(
                                     q.questionText,
+                                    key: const Key('multiplication-question-text'),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.baloo2(
                                       fontSize: 20,
@@ -1257,9 +1261,8 @@ class _MultiplicationTableGameScreenState
                               : FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    q.formulaHeader.isNotEmpty
-                                        ? q.formulaHeader
-                                        : '${q.factorA} × ${q.factorB} = ?',
+                                    q.questionText,
+                                    key: const Key('multiplication-question-text'),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.baloo2(
                                       fontSize: 44,
@@ -1280,7 +1283,7 @@ class _MultiplicationTableGameScreenState
 
             // 3. Soft Cobalt-Light 2x2 Answer Grid (text căn giữa mỗi khung)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(isCompactHeight ? 8 : 12),
               decoration: BoxDecoration(
                 color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(22),
@@ -1300,7 +1303,7 @@ class _MultiplicationTableGameScreenState
                   ),
                   const SizedBox(height: 10),
                   for (int row = 0; row < 2; row++) ...[
-                    if (row > 0) const SizedBox(height: 10),
+                    if (row > 0) SizedBox(height: isCompactHeight ? 8 : 10),
                     Row(
                       children: [
                         for (int col = 0; col < 2; col++) ...[
@@ -1325,9 +1328,10 @@ class _MultiplicationTableGameScreenState
                                   borderRadius: BorderRadius.circular(16),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 140),
-                                    padding: const EdgeInsets.symmetric(
+                                    constraints: const BoxConstraints(minHeight: 48),
+                                    padding: EdgeInsets.symmetric(
                                       horizontal: 10,
-                                      vertical: 12,
+                                      vertical: isCompactHeight ? 8 : 12,
                                     ),
                                     decoration: BoxDecoration(
                                       color: isSelected
@@ -1463,7 +1467,7 @@ class _MultiplicationTableGameScreenState
             constraints: const BoxConstraints(maxWidth: 448),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isCompactHeight = constraints.maxHeight < 600;
+                final isCompactHeight = constraints.maxHeight <= 600;
                 if (isCompactHeight) {
                   return SingleChildScrollView(
                     child: SizedBox(
@@ -1496,19 +1500,25 @@ class _MultiplicationTableGameScreenState
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 11,
                 color: AppColors.textSecondary,
               ),
             ),
-            Text(
-              value,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],

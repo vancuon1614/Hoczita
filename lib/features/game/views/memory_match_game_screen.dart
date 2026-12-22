@@ -10,6 +10,7 @@ import '../../../core/services/tts_service.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../constants/game_content.dart';
+import '../utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'common/mini_game_rank_banner.dart';
 
@@ -55,6 +56,10 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
 
   int _matchedPairsCount = 0;
   int _score = 0;
+  int _wrongFlips = 0;
+  int get _earnedStars => resolveMemoryMatchStarRating(
+    pairCount: _cards.length ~/ 2, wrongFlips: _wrongFlips,
+  );
   bool _isGameOver = false;
   bool _isSavingScore = false;
 
@@ -94,6 +99,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
     _singleCardAutoCloseTimer = null;
     _matchedPairsCount = 0;
     _score = 0;
+    _wrongFlips = 0;
     _firstCardIndex = null;
     _secondCardIndex = null;
     _isGameOver = false;
@@ -209,6 +215,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
       }
     } else {
       // Not a match, flip back after 1 second
+      _wrongFlips++;
       Future.delayed(const Duration(milliseconds: 1000), () {
         if (!mounted) return;
         setState(() {
@@ -223,6 +230,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
   }
 
   void _endGameAndSaveScore() async {
+    if (_isGameOver) return;
     _stopwatch.stop();
     _timer?.cancel();
     _secondsElapsed = _stopwatch.elapsed.inSeconds;
@@ -247,10 +255,10 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
 
     try {
       await GameScoreSyncService.instance.saveScoreParallel(
-        gameCodeOrName: 'E02',
+        gameCodeOrName: 'memory_match',
         level: '1',
         score: finalScore,
-        stars: 0,
+        stars: _earnedStars,
         durationSeconds: _secondsElapsed,
         memberName: memberName,
       );
@@ -648,8 +656,8 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Quit Game?'),
-        content: const Text('Your current game progress will not be saved.'),
+        title: const Text('Thoát Trò Chơi?'),
+        content: const Text('Tiến trình chơi hiện tại của bạn sẽ không được lưu lại.'),
         actions: [
           TextButton(
             style: AppTheme.dialogCancelStyle,
@@ -657,7 +665,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
               Navigator.pop(context); // Close dialog
               _stopwatch.start(); // Resume timer
             },
-            child: const Text('Keep Playing'),
+            child: const Text('Chơi tiếp'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
@@ -665,7 +673,7 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
               Navigator.pop(context); // Close dialog
               Navigator.pop(context); // Quit game
             },
-            child: const Text('Quit'),
+            child: const Text('Thoát'),
           ),
         ],
       ),
@@ -722,6 +730,11 @@ class _MemoryMatchGameScreenState extends ConsumerState<MemoryMatchGameScreen> {
                   fontSize: 16,
                   color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
+              ),
+              Text(
+                'Stars: $_earnedStars / 3',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
               ),
               const SizedBox(height: 24),
 

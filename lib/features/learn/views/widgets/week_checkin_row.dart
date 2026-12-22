@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,18 +9,17 @@ import 'month_checkin_sheet.dart';
 class WeekCheckinRow extends ConsumerStatefulWidget {
   final VoidCallback onPlayGame;
 
-  const WeekCheckinRow({
-    super.key,
-    required this.onPlayGame,
-  });
+  const WeekCheckinRow({super.key, required this.onPlayGame});
 
   @override
   ConsumerState<WeekCheckinRow> createState() => _WeekCheckinRowState();
 }
 
-class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTickerProviderStateMixin {
+class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
+  Timer? _reminderTimer;
   late DateTime _today;
   late List<DateTime> _weekDays;
 
@@ -27,6 +27,13 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
   void initState() {
     super.initState();
     _initData();
+    _reminderTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      final previousDay = _today;
+      setState(_initData);
+      if (!CheckinLogic.isSameDay(previousDay, _today)) {
+        ref.read(checkinProvider.notifier).refreshStatus();
+      }
+    });
 
     _pulseController = AnimationController(
       vsync: this,
@@ -52,6 +59,7 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
 
   @override
   void dispose() {
+    _reminderTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -73,344 +81,173 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
   Widget build(BuildContext context) {
     final checkinState = ref.watch(checkinProvider);
     final hasCheckedIn = checkinState.hasCheckedInToday;
-    final streak = CheckinLogic.calculateStreak(checkinState.checkedDates, _today);
-
-    return AnimatedBuilder(
-      animation: _pulseAnimation,
-      builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF4F6EA0).withValues(alpha: !hasCheckedIn ? 0.16 : 0.08),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF4F6EA0).withValues(alpha: !hasCheckedIn ? 0.10 : 0.06),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-                spreadRadius: -4,
-              ),
-              BoxShadow(
-                color: const Color(0xFF4F6EA0).withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-                spreadRadius: -2,
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        );
-      },
-      child: Column(
-        children: [
-          // 1. Reminder Banner (Chỉ hiển thị khi CHƯA điểm danh; khi đã điểm danh xong thì ẩn đi theo yêu cầu)
-          if (!hasCheckedIn)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(22),
-                  topRight: Radius.circular(22),
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: const Color(0xFF3B82F6).withValues(alpha: 0.12),
-                    width: 1,
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.notifications_active_rounded,
-                    color: Color(0xFF1E60D0),
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "🎯 Đừng quên 'check-in' lớp học hôm nay nhé!",
-                      style: GoogleFonts.baloo2(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1E40AF),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          // 2. Body
-          Padding(
-            padding: const EdgeInsets.all(18.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Điểm Danh Hôm Nay',
-                      style: GoogleFonts.baloo2(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF191C1E),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => _showMonthSheet(checkinState.checkedDates, hasCheckedIn),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF2F4F7),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFE0E3E6)),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Tháng ${_today.month}',
-                              style: GoogleFonts.baloo2(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF3F4852),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.calendar_month_rounded, color: Color(0xFF6F7883), size: 16),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                // 2. Rank Notice đặt ngay dưới chữ "Điểm Danh Hôm Nay"
-                if (hasCheckedIn) ...[
-                  const SizedBox(height: 12),
-                  _buildTodayRankNotice(checkinState),
-                ],
-                const SizedBox(height: 18),
-                // 3. Weekly Tracker
-                GestureDetector(
-                  onTap: () => _showMonthSheet(checkinState.checkedDates, hasCheckedIn),
-                  behavior: HitTestBehavior.opaque,
-                  child: _buildWeeklyTracker(checkinState.checkedDates),
-                ),
-                const SizedBox(height: 18),
-                // 4. Streak Box
-                _buildStreakBox(checkinState, streak),
-                // 5. Tactile 3D Action Button (chỉ hiển thị khi chưa điểm danh)
-                if (!hasCheckedIn) ...[
-                  const SizedBox(height: 18),
-                  _buildPlayGameButton(checkinState),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+    final reminder = CheckinLogic.reminder(
+      now: DateTime.now(),
+      checkedDates: checkinState.checkedDates,
+      completed: hasCheckedIn,
     );
-  }
-
-  /// Banner xếp hạng đặt ngay dưới chữ "Điểm Danh Hôm Nay" (không có chữ duy trì chuỗi)
-  Widget _buildTodayRankNotice(CheckinState checkinState) {
-    final rank = checkinState.todayRank;
-    String rankMsg;
-    IconData rankIcon;
-    Color bgColor = const Color(0xFFECFDF5);
-    Color borderColor = const Color(0xFFA7F3D0);
-    Color textColor = const Color(0xFF065F46);
-    Color iconColor = const Color(0xFF047857);
-
-    if (rank == 1) {
-      rankMsg = '👑 Chúc mừng bạn đang đứng đầu bảng!';
-      rankIcon = Icons.emoji_events_rounded;
-    } else if (rank == 2 || rank == 3) {
-      rankMsg = '✨ TUYỆT VỜI! BẠN ĐÃ VÀO TOP 3!';
-      rankIcon = Icons.military_tech_rounded;
-    } else if (rank != null && rank <= 10) {
-      rankMsg = '🎯 Top 10 xuất sắc!';
-      rankIcon = Icons.stars_rounded;
-    } else if (rank != null && rank > 10) {
-      // Thông báo khi out top 10 theo yêu cầu người dùng
-      rankMsg = '🔥 CỐ LÊN! BẠN ĐANG TIẾN RẤT GẦN CÁC TOP ĐẦU.';
-      rankIcon = Icons.local_fire_department_rounded;
-      bgColor = const Color(0xFFFFF7ED);
-      borderColor = const Color(0xFFFED7AA);
-      textColor = const Color(0xFFC2410C);
-      iconColor = const Color(0xFFEA580C);
-    } else {
-      rankMsg = '🎉 Bạn đã hoàn thành điểm danh hôm nay!';
-      rankIcon = Icons.check_circle_rounded;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor, width: 1.5),
-      ),
-      child: Row(
-        children: [
-          Icon(rankIcon, color: iconColor, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              rankMsg,
-              style: GoogleFonts.baloo2(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final streak = CheckinLogic.calculateStreak(
+      checkinState.checkedDates,
+      _today,
     );
-  }
 
-  Widget _buildStreakBox(CheckinState checkinState, int streak) {
-    final hasCheckedIn = checkinState.hasCheckedInToday;
-
-    if (!hasCheckedIn) {
-      if (streak > 0) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF8F0),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFDE68A)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '⚠️ Chuỗi $streak ngày sắp bị mất nếu không điểm danh hôm nay!',
-                  style: GoogleFonts.baloo2(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFFB45309),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      } else {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F5FF),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFCCE0FF)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.rocket_launch_rounded, color: Color(0xFF0047AB), size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '🚀 Hãy điểm danh hôm nay để bắt đầu chuỗi học tập mới!',
-                  style: GoogleFonts.baloo2(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF003882),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    } else {
-      // Chuỗi nằm ở notice bên dưới đúng như yêu cầu:
-      // "Bạn đã điểm danh hôm nay, hãy giữ vững phong độ với chuỗi x nhé !!!"
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFECFDF5),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFA7F3D0)),
-        ),
-        child: Row(
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.local_fire_department_rounded, color: Color(0xFF059669), size: 22),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                '🔥 Bạn đã điểm danh hôm nay, hãy giữ vững phong độ với chuỗi ${streak > 0 ? streak : 1} ngày nhé !!!',
-                style: GoogleFonts.baloo2(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF065F46),
-                ),
+            InkWell(
+              onTap: () =>
+                  _showMonthSheet(checkinState.checkedDates, hasCheckedIn),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Thử thách điểm danh',
+                            style: GoogleFonts.baloo2(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Chuỗi $streak ngày',
+                          style: GoogleFonts.baloo2(
+                            fontSize: 14,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Tooltip(
+                          message: 'Xem lịch điểm danh',
+                          child: SizedBox(
+                            height: 48,
+                            child: Icon(
+                              Icons.calendar_month_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      reminder.message,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                  _buildWeeklyTracker(checkinState.checkedDates),
+                ],
               ),
             ),
+            const SizedBox(height: 8),
+            if (hasCheckedIn)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  disabledBackgroundColor: const Color(0xFF16A34A),
+                  disabledForegroundColor: Colors.white,
+                ),
+                onPressed: null,
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text(
+                  'Hoàn thành thử thách',
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: const Color(0xFF0047AB),
+                ),
+                onPressed: widget.onPlayGame,
+                icon: const Icon(Icons.sports_esports_rounded),
+                label: const Text(
+                  'Bắt đầu thử thách',
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
         ),
-      );
-    }
+      ),
+    );
   }
 
   Widget _buildWeeklyTracker(Set<DateTime> checkedDates) {
     List<Widget> children = [];
     final labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-    
+
     for (int i = 0; i < 7; i++) {
-      DayCellState state = CheckinLogic.resolveState(_weekDays[i], _today, checkedDates);
-      children.add(_buildDayCell(labels[i], state));
-      if (i < 6) {
-        children.add(_buildLine(state));
-      }
+      DayCellState state = CheckinLogic.resolveState(
+        _weekDays[i],
+        _today,
+        checkedDates,
+      );
+      children.add(Expanded(child: _buildDayCell(labels[i], state)));
     }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: children,
-    );
-  }
-
-  Widget _buildLine(DayCellState state) {
-    bool isDone = state == DayCellState.checkedIn || state == DayCellState.todayDone;
-    return Expanded(
-      child: Container(
-        height: 4,
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(
-          color: isDone ? const Color(0xFF00B460).withValues(alpha: 0.6) : const Color(0xFFE0E3E6),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
+    return Row(children: children);
   }
 
   Widget _buildDayCell(String label, DayCellState state) {
     bool shouldPulse = CheckinLogic.shouldPulse(state);
-    
+
     Widget innerCell;
     switch (state) {
       case DayCellState.checkedIn:
-        innerCell = _buildCircle(const Color(0xFF00B460), Icons.check_rounded, Colors.white);
+        innerCell = _buildCircle(
+          const Color(0xFF047857),
+          Icons.check_rounded,
+          Colors.white,
+        );
         break;
       case DayCellState.todayDone:
-        innerCell = _buildCircle(const Color(0xFF00B460), Icons.check_rounded, Colors.white);
+        innerCell = _buildCircle(
+          const Color(0xFF047857),
+          Icons.check_rounded,
+          Colors.white,
+        );
         break;
       case DayCellState.missed:
-        innerCell = _buildCircle(const Color(0xFFE0E3E6), Icons.close_rounded, const Color(0xFF6F7883));
+        innerCell = _buildCircle(
+          const Color(0xFFE0E3E6),
+          Icons.close_rounded,
+          const Color(0xFF526077),
+        );
         break;
       case DayCellState.todayPending:
-        innerCell = _buildCircle(Colors.white, Icons.star_rounded, const Color(0xFF1E60D0), border: const Color(0xFF1E60D0));
+        innerCell = _buildCircle(
+          Colors.white,
+          Icons.star_rounded,
+          const Color(0xFFF59E0B),
+          border: const Color(0xFFF59E0B),
+        );
         break;
       case DayCellState.future:
-        innerCell = _buildCircle(const Color(0xFFF2F4F7), Icons.lock_outline_rounded, const Color(0xFFBEC7D4));
+        innerCell = _buildCircle(
+          const Color(0xFFF2F4F7),
+          Icons.lock_outline_rounded,
+          const Color(0xFFBEC7D4),
+        );
         break;
     }
 
@@ -422,10 +259,10 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1E60D0).withValues(alpha: 0.25),
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
                 blurRadius: 10,
                 offset: const Offset(0, 2),
-              )
+              ),
             ],
           ),
           child: innerCell,
@@ -434,26 +271,29 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
     }
 
     // Label styling
-    String displayLabel = label;
+
     Color labelColor = const Color(0xFF3F4852);
     if (state == DayCellState.todayPending) {
-      labelColor = const Color(0xFF1E60D0);
-      displayLabel = 'Hôm nay';
+      labelColor = const Color(0xFFF59E0B);
     } else if (state == DayCellState.todayDone) {
-      labelColor = const Color(0xFF00B460);
-      displayLabel = 'Hôm nay';
+      labelColor = const Color(0xFF047857);
     } else if (state == DayCellState.future) {
-      labelColor = const Color(0xFF6F7883);
+      labelColor = const Color(0xFF526077);
     }
 
     return Column(
       children: [
-        SizedBox(width: 44, height: 44, child: Center(child: innerCell)),
+        SizedBox(height: 36, child: Center(child: innerCell)),
         const SizedBox(height: 5),
         Text(
-          displayLabel,
+          label,
+          semanticsLabel:
+              state == DayCellState.todayPending ||
+                  state == DayCellState.todayDone
+              ? '$label, hôm nay'
+              : label,
           style: GoogleFonts.baloo2(
-            fontSize: displayLabel == 'Hôm nay' ? 12 : 13.5,
+            fontSize: 13,
             fontWeight: FontWeight.bold,
             color: labelColor,
           ),
@@ -462,118 +302,21 @@ class _WeekCheckinRowState extends ConsumerState<WeekCheckinRow> with SingleTick
     );
   }
 
-  Widget _buildCircle(Color bgColor, IconData icon, Color iconColor, {Color? border}) {
+  Widget _buildCircle(
+    Color bgColor,
+    IconData icon,
+    Color iconColor, {
+    Color? border,
+  }) {
     return Container(
-      width: 40,
-      height: 40,
+      width: 30,
+      height: 30,
       decoration: BoxDecoration(
         color: bgColor,
         shape: BoxShape.circle,
         border: border != null ? Border.all(color: border, width: 2.2) : null,
       ),
       child: Icon(icon, color: iconColor, size: 20),
-    );
-  }
-
-  Widget _buildPlayGameButton(CheckinState checkinState) {
-    final hasCheckedIn = checkinState.hasCheckedInToday;
-
-    if (hasCheckedIn) {
-      return Container(
-        height: 52,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9999),
-          color: const Color(0xFFECFDF5), // Xanh pastel êm dịu, không tương phản gắt
-          border: Border.all(
-            color: const Color(0xFFA7F3D0), // Viền xanh ngọc nhạt hài hoà
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(9999),
-            onTap: () {
-              // Tắt chức năng chơi tiếp để tránh chơi lại nhiều lần sau khi đã điểm danh
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Bạn đã hoàn thành điểm danh hôm nay rồi nhé! Hẹn gặp lại ngày mai ✨',
-                    style: GoogleFonts.baloo2(fontWeight: FontWeight.w600),
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.check_circle_rounded, color: Color(0xFF047857), size: 22),
-                const SizedBox(width: 8),
-                Text(
-                  '🎉 Bạn đã hoàn thành điểm danh hôm nay!',
-                  style: GoogleFonts.baloo2(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF047857), // Màu chữ xanh lục đậm sang trọng, tương phản vừa phải
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1E60D0), Color(0xFF0047AB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0047AB).withValues(alpha: 0.28),
-            offset: const Offset(0, 4),
-            blurRadius: 14,
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: widget.onPlayGame,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.sports_esports_rounded, color: Colors.white, size: 22),
-              const SizedBox(width: 8),
-              Text(
-                'Chơi Game Điểm Danh',
-                style: GoogleFonts.baloo2(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

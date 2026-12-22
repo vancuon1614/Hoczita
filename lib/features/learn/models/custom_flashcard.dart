@@ -13,15 +13,20 @@ class CustomFlashcard {
   final int reviewCount;
   final DateTime? nextReviewAt;
   final DateTime? lastReviewedAt;
+  final bool isUnmastered;
+  final int unmasteredStreak;
+  final String? unmasteredLastCorrectDate;
 
   bool needsReview(DateTime now) =>
+      isUnmastered ||
       nextReviewAt == null ||
       nextReviewAt!.toLocal().isBefore(
         DateTime(now.year, now.month, now.day + 1),
       );
 
-  String get masteryLabel =>
-      const ['Mới', 'Cần ôn', 'Khá nhớ', 'Đã thuộc'][masteryLevel.clamp(0, 3)];
+  String get masteryLabel => isUnmastered
+      ? 'Chưa thuộc'
+      : const ['Mới', 'Cần ôn', 'Khá nhớ', 'Đã thuộc'][masteryLevel.clamp(0, 3)];
 
   const CustomFlashcard({
     required this.id,
@@ -38,6 +43,9 @@ class CustomFlashcard {
     this.reviewCount = 0,
     this.nextReviewAt,
     this.lastReviewedAt,
+    this.isUnmastered = false,
+    this.unmasteredStreak = 0,
+    this.unmasteredLastCorrectDate,
   });
 
   CustomFlashcard copyWith({
@@ -52,6 +60,10 @@ class CustomFlashcard {
     int? reviewCount,
     DateTime? nextReviewAt,
     DateTime? lastReviewedAt,
+    bool? isUnmastered,
+    int? unmasteredStreak,
+    String? unmasteredLastCorrectDate,
+    bool clearUnmasteredDate = false,
   }) {
     return CustomFlashcard(
       id: id,
@@ -70,6 +82,11 @@ class CustomFlashcard {
       reviewCount: reviewCount ?? this.reviewCount,
       nextReviewAt: nextReviewAt ?? this.nextReviewAt,
       lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
+      isUnmastered: isUnmastered ?? this.isUnmastered,
+      unmasteredStreak: unmasteredStreak ?? this.unmasteredStreak,
+      unmasteredLastCorrectDate: clearUnmasteredDate
+          ? null
+          : (unmasteredLastCorrectDate ?? this.unmasteredLastCorrectDate),
     );
   }
 
@@ -93,6 +110,11 @@ class CustomFlashcard {
       lastReviewedAt: DateTime.tryParse(
         json['last_reviewed_at']?.toString() ?? '',
       ),
+      isUnmastered: json['is_unmastered'] == true,
+      unmasteredStreak: ((json['unmastered_streak'] as num?)?.toInt() ?? 0)
+          .clamp(0, 3),
+      unmasteredLastCorrectDate:
+          json['unmastered_last_correct_date']?.toString(),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -115,6 +137,9 @@ class CustomFlashcard {
       'review_count': reviewCount,
       'next_review_at': nextReviewAt?.toIso8601String(),
       'last_reviewed_at': lastReviewedAt?.toIso8601String(),
+      'is_unmastered': isUnmastered,
+      'unmastered_streak': unmasteredStreak,
+      'unmastered_last_correct_date': unmasteredLastCorrectDate,
     };
   }
 }

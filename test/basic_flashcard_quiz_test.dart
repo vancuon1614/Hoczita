@@ -189,7 +189,10 @@ void main() {
           if (i == 0) {
             expect(choices, findsNWidgets(4));
             expect(find.text('Score'), findsNothing);
+            expect(find.text('EXP'), findsOneWidget);
+            expect(find.byKey(const Key('basic-quiz-exp')), findsOneWidget);
             expect(find.text('Hint'), findsNothing);
+            expect(find.byKey(const Key('basic-quiz-next')), findsNothing);
             expect(find.byTooltip('Nghe yêu cầu'), findsOneWidget);
             final options = choices.evaluate().toList();
             expect(
@@ -200,23 +203,7 @@ void main() {
             await tester.pump();
             expect(
               tester.getBottomRight(find.byWidget(options[3].widget)).dy,
-              lessThan(
-                tester.getTopLeft(find.byKey(const Key('basic-quiz-next'))).dy,
-              ),
-            );
-            expect(
-              tester
-                  .getBottomRight(find.byKey(const Key('basic-quiz-next')))
-                  .dy,
               lessThanOrEqualTo(size.height),
-            );
-            expect(
-              tester
-                  .widget<FilledButton>(
-                    find.byKey(const Key('basic-quiz-next')),
-                  )
-                  .onPressed,
-              isNull,
             );
             if (Platform.environment['CAPTURE_ENGLISH_QUIZ'] == '1') {
               await tester.runAsync(() async {
@@ -235,12 +222,6 @@ void main() {
             }
             tester.platformDispatcher.textScaleFactorTestValue = 1.8;
             await tester.pump();
-            expect(
-              tester
-                  .getBottomRight(find.byKey(const Key('basic-quiz-next')))
-                  .dy,
-              lessThanOrEqualTo(size.height),
-            );
             expect(tester.takeException(), isNull);
             tester.platformDispatcher.clearTextScaleFactorTestValue();
             await tester.pump();
@@ -248,11 +229,8 @@ void main() {
           await tester.ensureVisible(find.text(wrong));
           await tester.tap(find.text(wrong));
           await tester.pump();
-          await tester.ensureVisible(
-            find.text(i == 9 ? 'Hoàn thành' : 'Câu tiếp theo'),
-          );
-          await tester.tap(find.text(i == 9 ? 'Hoàn thành' : 'Câu tiếp theo'));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.pump(const Duration(milliseconds: 250));
           if (i < 9) expect(find.text('Chưa thuộc'), findsNothing);
         }
         await tester.runAsync(

@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_heading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -386,7 +387,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             icon: const Icon(Icons.arrow_back_rounded, size: 21),
           ),
         ),
-        title: Text(
+        title: AppHeading(
           'Cập nhật thông tin',
           style: GoogleFonts.baloo2(
             fontSize: 18,

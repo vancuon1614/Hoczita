@@ -15,6 +15,7 @@ import '../../../core/providers/game_interaction_provider.dart';
 import 'common/mini_game_rank_banner.dart';
 import '../models/english_crossword_level.dart';
 import '../utils/english_crossword_generator.dart';
+import '../utils/game_rating_logic.dart';
 
 class EnglishCrosswordCell {
   final int row;
@@ -64,6 +65,9 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
   int _secondsElapsed = 0;
   String _elapsedTimeString = '00:00';
   int _score = 0;
+  int _wrongAttempts = 0;
+  // Revealed cells are part of the puzzle, not hints requested by the player.
+  int get _earnedStars => resolveWendStarRating(_wrongAttempts, 0);
 
   final Set<EnglishCrosswordWord> _correctWords = {};
   final Set<String> _hintCells = {};
@@ -296,7 +300,12 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
       } else {
         // Set value if not locked
         if (!_isCellLocked(_selectedCellRow!, _selectedCellCol!)) {
-          _grid[_selectedCellRow!][_selectedCellCol!].userLetter = key.toUpperCase();
+          final cell = _grid[_selectedCellRow!][_selectedCellCol!];
+          final letter = key.toUpperCase();
+          if (letter != cell.userLetter && letter != cell.correctLetter.toUpperCase()) {
+            _wrongAttempts++;
+          }
+          cell.userLetter = letter;
         }
         
         // Check if any words got completed and corrected
@@ -334,6 +343,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
   }
 
   void _endGameAndSaveScore() async {
+    if (_isGameOver) return;
     _stopwatch.stop();
     _timer?.cancel();
     _secondsElapsed = _stopwatch.elapsed.inSeconds;
@@ -383,10 +393,10 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
       final diffName = _selectedDifficulty?.name ?? 'easy';
       final levelStr = diffName == 'easy' ? '1' : (diffName == 'medium' ? '2' : '3');
       await GameScoreSyncService.instance.saveScoreParallel(
-        gameCodeOrName: 'E04',
+        gameCodeOrName: 'english_crossword_$diffName',
         level: levelStr,
         score: _score,
-        stars: 0,
+        stars: _earnedStars,
         durationSeconds: _secondsElapsed,
       );
       _loadHighestStars();
@@ -405,13 +415,13 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Quit Game?'),
-        content: const Text('Are you sure you want to quit? Current game progress and score will not be saved.'),
+        title: const Text('Thoát Trò Chơi?'),
+        content: const Text('Tiến trình chơi và điểm số của lượt này sẽ không được lưu lại.'),
         actions: [
           TextButton(
             style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep Playing'),
+            child: const Text('Chơi tiếp'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
@@ -420,7 +430,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
               Navigator.pop(context); // close dialog
               Navigator.pop(context); // quit game screen
             },
-            child: const Text('Quit'),
+            child: const Text('Thoát'),
           ),
         ],
       ),
@@ -1003,6 +1013,11 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
                   fontSize: 16,
                   color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
+              ),
+              Text(
+                'Stars: $_earnedStars / 3',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
               ),
               const SizedBox(height: 32),
               Row(
@@ -2110,6 +2125,7 @@ class _EnglishCrosswordGameScreenState extends ConsumerState<EnglishCrosswordGam
       _selectedWord = null;
       _correctWords.clear();
       _hintCells.clear();
+      _wrongAttempts = 0;
     });
 
     _calculateWordNumbers(generatedLevel);

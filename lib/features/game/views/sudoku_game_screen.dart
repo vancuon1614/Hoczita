@@ -80,7 +80,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
     _chatContextNotifier = ref.read(chatContextProvider.notifier);
     _difficulty = widget.initialDifficulty;
-    if (widget.multiplayerService != null && widget.multiplayerService!.currentPuzzle != null) {
+    if (widget.multiplayerService != null &&
+        widget.multiplayerService!.currentPuzzle != null) {
       _puzzle = widget.multiplayerService!.currentPuzzle!;
       _difficulty = widget.multiplayerService!.selectedDifficulty;
     } else {
@@ -115,7 +116,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   void _onMultiplayerUpdate() {
     if (mounted) {
       setState(() {});
-      if (widget.multiplayerService?.opponent?.isFinished == true && !_isGameOver) {
+      if (widget.multiplayerService?.opponent?.isFinished == true &&
+          !_isGameOver) {
         _showGameOverDialog(isWinner: false);
       }
     }
@@ -149,7 +151,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   }
 
   void _changeDifficulty(SudokuDifficulty newDiff) {
-    if (widget.multiplayerService != null && widget.multiplayerService!.mode != MultiplayerMode.solo) {
+    if (widget.multiplayerService != null &&
+        widget.multiplayerService!.mode != MultiplayerMode.solo) {
       return; // Không đổi độ khó giữa trận multiplayer
     }
 
@@ -185,14 +188,16 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
         } else {
           cell.notes.add(num);
         }
-        _undoStack.add(_HistoryStep(
-          row: r,
-          col: c,
-          prevValue: cell.value,
-          prevNotes: prevNotes,
-          newValue: cell.value,
-          newNotes: Set<int>.from(cell.notes),
-        ));
+        _undoStack.add(
+          _HistoryStep(
+            row: r,
+            col: c,
+            prevValue: cell.value,
+            prevNotes: prevNotes,
+            newValue: cell.value,
+            newNotes: Set<int>.from(cell.notes),
+          ),
+        );
       });
       return;
     }
@@ -214,14 +219,16 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
         }
       }
 
-      _undoStack.add(_HistoryStep(
-        row: r,
-        col: c,
-        prevValue: prevVal,
-        prevNotes: prevNotes,
-        newValue: cell.value,
-        newNotes: Set<int>.from(cell.notes),
-      ));
+      _undoStack.add(
+        _HistoryStep(
+          row: r,
+          col: c,
+          prevValue: prevVal,
+          prevNotes: prevNotes,
+          newValue: cell.value,
+          newNotes: Set<int>.from(cell.notes),
+        ),
+      );
 
       _updateConflicts();
       _checkGameWin();
@@ -239,14 +246,16 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     if (cell.value == 0 && cell.notes.isEmpty) return;
 
     setState(() {
-      _undoStack.add(_HistoryStep(
-        row: r,
-        col: c,
-        prevValue: cell.value,
-        prevNotes: Set<int>.from(cell.notes),
-        newValue: 0,
-        newNotes: {},
-      ));
+      _undoStack.add(
+        _HistoryStep(
+          row: r,
+          col: c,
+          prevValue: cell.value,
+          prevNotes: Set<int>.from(cell.notes),
+          newValue: 0,
+          newNotes: {},
+        ),
+      );
       cell.value = 0;
       cell.notes.clear();
       _updateConflicts();
@@ -276,7 +285,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     // Ưu tiên ô đang chọn
     if (_selectedRow != null && _selectedCol != null) {
       final cur = _board[_selectedRow!][_selectedCol!];
-      if (!cur.isClue && cur.value != _puzzle.solution[_selectedRow!][_selectedCol!]) {
+      if (!cur.isClue &&
+          cur.value != _puzzle.solution[_selectedRow!][_selectedCol!]) {
         targetR = _selectedRow;
         targetC = _selectedCol;
       }
@@ -285,7 +295,8 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     if (targetR == null) {
       for (int r = 0; r < 9; r++) {
         for (int c = 0; c < 9; c++) {
-          if (!_board[r][c].isClue && _board[r][c].value != _puzzle.solution[r][c]) {
+          if (!_board[r][c].isClue &&
+              _board[r][c].value != _puzzle.solution[r][c]) {
             targetR = r;
             targetC = c;
             break;
@@ -311,7 +322,10 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   }
 
   void _updateConflicts() {
-    final matrix = List.generate(9, (r) => List.generate(9, (c) => _board[r][c].value));
+    final matrix = List.generate(
+      9,
+      (r) => List.generate(9, (c) => _board[r][c].value),
+    );
     _conflicts = SudokuGenerator.findConflictingCells(matrix);
   }
 
@@ -320,12 +334,17 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     int filled = 0;
     for (int r = 0; r < 9; r++) {
       for (int c = 0; c < 9; c++) {
-        if (!_board[r][c].isClue && _board[r][c].value == _puzzle.solution[r][c]) {
+        if (!_board[r][c].isClue &&
+            _board[r][c].value == _puzzle.solution[r][c]) {
           filled++;
         }
       }
     }
-    widget.multiplayerService!.updatePlayerProgress(filled, _mistakesCount, _isGameOver);
+    widget.multiplayerService!.updatePlayerProgress(
+      filled,
+      _mistakesCount,
+      _isGameOver,
+    );
   }
 
   void _checkGameWin() {
@@ -351,7 +370,10 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
       SudokuDifficulty.hard => 500,
     };
 
-    return (baseScore - (_secondsElapsed ~/ 2) - (_mistakesCount * 15)).clamp(50, 2000);
+    return (baseScore - (_secondsElapsed ~/ 2) - (_mistakesCount * 15)).clamp(
+      50,
+      2000,
+    );
   }
 
   Future<void> _saveScoreToSupabase() async {
@@ -383,24 +405,41 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
       barrierDismissible: false,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           backgroundColor: const Color(0xFFF4F9FC),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 28,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const CircleAvatar(
                 radius: 48,
                 backgroundColor: Color(0xFFFFE9AD),
-                child: Icon(Icons.emoji_events_rounded, size: 48, color: Color(0xFFB77900)),
+                child: Icon(
+                  Icons.emoji_events_rounded,
+                  size: 48,
+                  color: Color(0xFFB77900),
+                ),
               ),
               const SizedBox(height: 20),
               Text(
-                isWinner ? '🎉 XUẤT SẮC!' : '💪 TIẾC QUÁ!',
+                isWinner ? 'XUẤT SẮC!' : 'TIẾC QUÁ!',
+                textAlign: TextAlign.center,
                 style: GoogleFonts.baloo2(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: isWinner ? const Color(0xFF065F46) : const Color(0xFF9A3412),
+                  color: isWinner
+                      ? const Color(0xFF065F46)
+                      : const Color(0xFF9A3412),
                 ),
               ),
               const SizedBox(height: 12),
@@ -415,8 +454,10 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
                 children: [
                   _buildStatPill('Thời gian', _formatDuration(_secondsElapsed)),
                   _buildStatPill('Lỗi', '$_mistakesCount'),
@@ -441,9 +482,15 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                       },
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                      child: Text('Trang Chủ', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+                      child: Text(
+                        'Trang chủ',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -457,9 +504,15 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                      child: Text('Chơi Ván Mới', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+                      child: Text(
+                        'Chơi ván mới',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -474,9 +527,23 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
   Widget _buildStatPill(String title, String val) {
     return Column(
       children: [
-        Text(title, style: GoogleFonts.baloo2(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF334155))),
+        Text(
+          title,
+          style: GoogleFonts.baloo2(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF334155),
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(val, style: GoogleFonts.baloo2(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B))),
+        Text(
+          val,
+          style: GoogleFonts.baloo2(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF1E293B),
+          ),
+        ),
       ],
     );
   }
@@ -502,7 +569,11 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Tạm dừng ván Sudoku?', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+        scrollable: true,
+        title: Text(
+          'Thoát ván Sudoku?',
+          style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+        ),
         content: Text(
           'Tiến trình ván chơi hiện tại sẽ không được lưu.',
           style: GoogleFonts.baloo2(),
@@ -511,7 +582,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
           TextButton(
             style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Giải tiếp'),
+            child: const Text('Tiếp tục chơi'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
@@ -530,7 +601,11 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Làm lại ván mới?', style: GoogleFonts.baloo2(fontWeight: FontWeight.bold)),
+        scrollable: true,
+        title: Text(
+          'Chơi ván mới?',
+          style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
+        ),
         content: Text(
           'Tiến trình hiện tại sẽ bị xóa và tạo đề bài mới.',
           style: GoogleFonts.baloo2(),
@@ -547,7 +622,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
               _changeDifficulty(_difficulty);
             },
             style: AppTheme.dialogConfirmStyle,
-            child: const Text('Làm lại'),
+            child: const Text('Chơi ván mới'),
           ),
         ],
       ),
@@ -556,8 +631,12 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isMultiplayer = widget.multiplayerService != null && widget.multiplayerService!.mode != MultiplayerMode.solo;
-    final selectedNum = (_selectedRow != null && _selectedCol != null) ? _board[_selectedRow!][_selectedCol!].value : 0;
+    final isMultiplayer =
+        widget.multiplayerService != null &&
+        widget.multiplayerService!.mode != MultiplayerMode.solo;
+    final selectedNum = (_selectedRow != null && _selectedCol != null)
+        ? _board[_selectedRow!][_selectedCol!].value
+        : 0;
 
     return PopScope(
       canPop: false,
@@ -618,7 +697,11 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+            tooltip: 'Thoát ván chơi',
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              color: AppColors.textPrimary,
+            ),
             onPressed: _showQuitConfirmation,
           ),
           Expanded(
@@ -627,7 +710,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
               children: [
                 Flexible(
                   child: Text(
-                    isMultiplayer ? 'Đấu Trường Sudoku' : 'Sudoku Trí Tuệ',
+                    isMultiplayer ? 'Đấu trường Sudoku' : 'Sudoku trí tuệ',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.baloo2(
@@ -639,7 +722,10 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(999),
@@ -660,13 +746,22 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
           const GameSoundToggleButton(padding: EdgeInsets.zero, size: 44),
           if (!isMultiplayer)
             IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.textPrimary, size: 24),
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: AppColors.textPrimary,
+                size: 24,
+              ),
               tooltip: 'Làm lại',
               onPressed: _resetGame,
             ),
-          GameCountUpTimer(
-            elapsedSeconds: _secondsElapsed,
-            margin: const EdgeInsets.only(right: 6),
+          Semantics(
+            label:
+                'Thời gian đã chơi: ${_secondsElapsed ~/ 60} phút ${_secondsElapsed % 60} giây',
+            excludeSemantics: true,
+            child: GameCountUpTimer(
+              elapsedSeconds: _secondsElapsed,
+              margin: const EdgeInsets.only(right: 6),
+            ),
           ),
         ],
       ),
@@ -679,11 +774,16 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     int myFilled = 0;
     for (int r = 0; r < 9; r++) {
       for (int c = 0; c < 9; c++) {
-        if (!_board[r][c].isClue && _board[r][c].value == _puzzle.solution[r][c]) myFilled++;
+        if (!_board[r][c].isClue &&
+            _board[r][c].value == _puzzle.solution[r][c]) {
+          myFilled++;
+        }
       }
     }
     final totalToFill = 81 - _puzzle.clueCount;
-    final myProgress = totalToFill == 0 ? 0.0 : (myFilled / totalToFill).clamp(0.0, 1.0);
+    final myProgress = totalToFill == 0
+        ? 0.0
+        : (myFilled / totalToFill).clamp(0.0, 1.0);
     final opProgress = opponent?.progressPercent ?? 0.0;
 
     return Container(
@@ -699,10 +799,25 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Bạn: ${(myProgress * 100).toInt()}%',
-                  style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.primary)),
-              Text('${opponent?.name ?? "Đối thủ"}: ${(opProgress * 100).toInt()}%',
-                  style: GoogleFonts.baloo2(fontWeight: FontWeight.bold, color: AppColors.accent)),
+              Expanded(
+                child: Text(
+                  'Bạn: ${(myProgress * 100).toInt()}%',
+                  style: GoogleFonts.baloo2(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  '${opponent?.name ?? "Đối thủ"}: ${(opProgress * 100).toInt()}%',
+                  textAlign: TextAlign.end,
+                  style: GoogleFonts.baloo2(
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF9A3412),
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -710,13 +825,19 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
             children: [
               Container(
                 height: 8,
-                decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
               FractionallySizedBox(
                 widthFactor: myProgress,
                 child: Container(
                   height: 8,
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
             ],
@@ -744,7 +865,9 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: isThickBottom ? AppColors.textPrimary : AppColors.border,
+                    color: isThickBottom
+                        ? AppColors.textPrimary
+                        : AppColors.border,
                     width: isThickBottom ? 2.5 : 1.0,
                   ),
                 ),
@@ -757,7 +880,9 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
                       decoration: BoxDecoration(
                         border: Border(
                           right: BorderSide(
-                            color: isThickRight ? AppColors.textPrimary : AppColors.border,
+                            color: isThickRight
+                                ? AppColors.textPrimary
+                                : AppColors.border,
                             width: isThickRight ? 2.5 : 1.0,
                           ),
                         ),
@@ -778,43 +903,65 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     final cell = _board[r][c];
     final isSelected = (_selectedRow == r && _selectedCol == c);
     final isSameNumber = (selectedNum != 0 && cell.value == selectedNum);
-    final isRelated = (_selectedRow == r || _selectedCol == c ||
-        (_selectedRow != null && _selectedCol != null && (_selectedRow! ~/ 3 == r ~/ 3) && (_selectedCol! ~/ 3 == c ~/ 3)));
+    final isRelated =
+        (_selectedRow == r ||
+        _selectedCol == c ||
+        (_selectedRow != null &&
+            _selectedCol != null &&
+            (_selectedRow! ~/ 3 == r ~/ 3) &&
+            (_selectedCol! ~/ 3 == c ~/ 3)));
     final hasConflict = _conflicts.contains(r * 9 + c);
 
     Color bgColor = Colors.white;
     if (hasConflict) {
-      bgColor = AppColors.error.withValues(alpha: 0.12); // Đỏ nhạt khi lỗi trùng
+      bgColor = AppColors.error.withValues(
+        alpha: 0.12,
+      ); // Đỏ nhạt khi lỗi trùng
     } else if (isSelected) {
       bgColor = AppColors.primaryLight; // Xanh lam nhạt khi đang chọn
     } else if (isSameNumber) {
-      bgColor = AppColors.primary.withValues(alpha: 0.12); // Xanh highlight cùng số
+      bgColor = AppColors.primary.withValues(
+        alpha: 0.12,
+      ); // Xanh highlight cùng số
     } else if (isRelated) {
       bgColor = AppColors.background; // Rất nhạt cho hàng/cột/khối
     }
 
     Color textColor = AppColors.textPrimary; // Đen navy sâu cho đề bài
     if (hasConflict) {
-      textColor = AppColors.error;
+      textColor = const Color(0xFFBE123C);
     } else if (!cell.isClue && cell.value != 0) {
       textColor = AppColors.secondary; // Xanh dương cho người chơi điền
     }
 
-    return InkWell(
+    final notes = cell.notes.toList()..sort();
+    return Semantics(
+      label: 'Hàng ${r + 1}, cột ${c + 1}',
+      value: cell.value != 0
+          ? '${cell.isClue ? "Số cho sẵn" : "Số đã điền"}: ${cell.value}${hasConflict ? ", trùng số" : ""}'
+          : (notes.isEmpty ? 'Ô trống' : 'Ghi chú: ${notes.join(", ")}'),
+      selected: isSelected,
+      button: true,
+      excludeSemantics: true,
       onTap: () => _selectCell(r, c),
-      child: Container(
-        color: bgColor,
-        alignment: Alignment.center,
-        child: cell.value != 0
-            ? Text(
-                '${cell.value}',
-                style: GoogleFonts.baloo2(
-                  fontSize: 24,
-                  fontWeight: cell.isClue ? FontWeight.w600 : FontWeight.w700,
-                  color: textColor,
-                ),
-              )
-            : (cell.notes.isNotEmpty ? _buildNotesGrid(cell.notes) : const SizedBox.shrink()),
+      child: InkWell(
+        onTap: () => _selectCell(r, c),
+        child: Container(
+          color: bgColor,
+          alignment: Alignment.center,
+          child: cell.value != 0
+              ? Text(
+                  '${cell.value}',
+                  style: GoogleFonts.baloo2(
+                    fontSize: 24,
+                    fontWeight: cell.isClue ? FontWeight.w600 : FontWeight.w700,
+                    color: textColor,
+                  ),
+                )
+              : (cell.notes.isNotEmpty
+                    ? _buildNotesGrid(cell.notes)
+                    : const SizedBox.shrink()),
+        ),
       ),
     );
   }
@@ -869,6 +1016,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
             child: _buildActionButton(
               icon: Icons.edit_note_rounded,
               label: 'Ghi chú',
+              toggled: _notesMode,
               isActive: _notesMode,
               onTap: () {
                 setState(() {
@@ -882,6 +1030,7 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
               icon: Icons.lightbulb_outline_rounded,
               label: 'Gợi ý',
               badge: '$_hintsRemaining',
+              semanticsLabel: 'Gợi ý, còn $_hintsRemaining lượt',
               onTap: _hintsRemaining > 0 ? _useHint : null,
             ),
           ),
@@ -896,62 +1045,85 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
     VoidCallback? onTap,
     bool isActive = false,
     String? badge,
+    String? semanticsLabel,
+    bool? toggled,
   }) {
     final enabled = onTap != null;
     final color = isActive
         ? AppColors.primary
         : (enabled ? AppColors.textPrimary : Colors.grey.shade400);
 
-    return InkWell(
+    return Semantics(
+      label: semanticsLabel ?? label,
+      button: true,
+      enabled: enabled,
+      toggled: toggled,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: semanticsLabel ?? label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: isActive ? AppColors.primaryLight : Colors.grey.shade100,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: color, size: 24),
-                ),
-                if (badge != null)
-                  Positioned(
-                    top: -4,
-                    right: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.error,
+                        color: isActive
+                            ? AppColors.primaryLight
+                            : Colors.grey.shade100,
                         shape: BoxShape.circle,
                       ),
-                      child: Text(
-                        badge,
-                        style: GoogleFonts.baloo2(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
+                      child: Icon(icon, color: color, size: 24),
                     ),
+                    if (badge != null)
+                      Positioned(
+                        top: -4,
+                        right: -4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFBE123C),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            badge,
+                            style: GoogleFonts.baloo2(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.baloo2(
+                    fontSize: 12.5,
+                    fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                    color: color,
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.baloo2(
-                fontSize: 12.5,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: color,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -971,37 +1143,49 @@ class _SudokuGameScreenState extends ConsumerState<SudokuGameScreen> {
           return Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2.0),
-              child: InkWell(
+              child: Semantics(
+                label: 'Điền số $num',
+                value: isCompleted ? 'Đã đủ 9 ô' : 'Đã điền $count trên 9 ô',
+                button: true,
+                enabled: !isCompleted,
+                excludeSemantics: true,
                 onTap: isCompleted ? null : () => _onNumberInput(num),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: isCompleted ? Colors.black.withValues(alpha: 0.04) : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isCompleted ? Colors.transparent : AppColors.border,
-                      width: 1.2,
-                    ),
-                    boxShadow: isCompleted
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '$num',
-                    style: GoogleFonts.baloo2(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                child: InkWell(
+                  onTap: isCompleted ? null : () => _onNumberInput(num),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    height: 52,
+                    decoration: BoxDecoration(
                       color: isCompleted
-                          ? AppColors.textSecondary.withValues(alpha: 0.4)
-                          : AppColors.textPrimary,
+                          ? Colors.black.withValues(alpha: 0.04)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isCompleted
+                            ? Colors.transparent
+                            : AppColors.border,
+                        width: 1.2,
+                      ),
+                      boxShadow: isCompleted
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$num',
+                      style: GoogleFonts.baloo2(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: isCompleted
+                            ? AppColors.textSecondary.withValues(alpha: 0.4)
+                            : AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),

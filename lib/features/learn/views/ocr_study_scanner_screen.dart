@@ -230,7 +230,7 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi quét OCR: $e')));
+      ).showSnackBar(SnackBar(content: Text('Lỗi quét tài liệu: $e')));
     } finally {
       if (mounted) setState(() => _isScanning = false);
     }
@@ -288,7 +288,7 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Đã sao chép văn bản OCR')));
+    ).showSnackBar(const SnackBar(content: Text('Đã sao chép văn bản đã quét')));
   }
 
   @override
@@ -309,7 +309,7 @@ class _OcrStudyScannerScreenState extends State<OcrStudyScannerScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Quét Tài Liệu Học Tập (OCR)',
+          'Quét Tài Liệu Học Tập',
           style: GoogleFonts.baloo2(
             fontSize: 19,
             fontWeight: FontWeight.bold,

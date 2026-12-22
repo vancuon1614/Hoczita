@@ -11,6 +11,7 @@ import '../services/custom_flashcard_service.dart';
 import '../services/scanned_document_service.dart';
 import 'create_flashcards_from_doc_screen.dart';
 import 'math_document_screen.dart';
+import 'widgets/custom_flashcard_image.dart';
 
 class ScannedDocumentDetailScreen extends StatefulWidget {
   final ScannedDocument document;
@@ -29,7 +30,7 @@ class ScannedDocumentDetailScreen extends StatefulWidget {
 
 class _ScannedDocumentDetailScreenState
     extends State<ScannedDocumentDetailScreen> {
-  bool _dueOnly = false;
+  final bool _dueOnly = false;
   final Set<String> _reviewingCardIds = {};
 
   Future<void> _reviewCard(CustomFlashcard card, bool remembered) async {
@@ -60,14 +61,9 @@ class _ScannedDocumentDetailScreenState
     }
   }
 
-  static const _previewLines = 4;
-  static const _previewCardCount = 10;
-  bool _isTextExpanded = false;
-  bool _areCardsExpanded = false;
   String? _signedUrl;
   bool _isDeleting = false;
   List<CustomFlashcard> _savedCards = [];
-  final Map<String, String> _cardImageUrls = {};
   final ImagePicker _picker = ImagePicker();
   bool _isLoadingCards = true;
 
@@ -88,18 +84,6 @@ class _ScannedDocumentDetailScreenState
       _savedCards = cards;
       _isLoadingCards = false;
     });
-    for (final c in cards) {
-      if (c.imagePath != null &&
-          c.imagePath!.isNotEmpty &&
-          !_cardImageUrls.containsKey(c.id)) {
-        final url = await ScannedDocumentService.instance.getSignedImageUrl(
-          c.imagePath,
-        );
-        if (mounted && url != null) {
-          setState(() => _cardImageUrls[c.id] = url);
-        }
-      }
-    }
   }
 
   Future<void> _editCard(CustomFlashcard card) async {
@@ -128,7 +112,6 @@ class _ScannedDocumentDetailScreenState
       newImageFile: result.newImage,
       clearImage: result.clearImage,
     );
-    _cardImageUrls.remove(card.id);
     await _loadSavedCards();
   }
 
@@ -154,43 +137,18 @@ class _ScannedDocumentDetailScreenState
     );
     if (confirm != true || !mounted) return;
     await CustomFlashcardService.instance.deleteFlashcard(card);
-    _cardImageUrls.remove(card.id);
     await _loadSavedCards();
   }
 
   Widget _buildCardThumbnail(CustomFlashcard card) {
-    final localPath = card.localImagePath;
-    if (localPath != null && File(localPath).existsSync()) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Image.file(
-            File(localPath),
-            height: 110,
-            width: double.infinity,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
+    if ((card.localImagePath?.trim().isEmpty ?? true) &&
+        (card.imagePath?.trim().isEmpty ?? true)) {
+      return const SizedBox.shrink();
     }
-    final signed = _cardImageUrls[card.id];
-    if (signed != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: CachedNetworkImage(
-            imageUrl: signed,
-            height: 110,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorWidget: (_, _, _) => const SizedBox.shrink(),
-          ),
-        ),
-      );
-    }
-    return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: CustomFlashcardImage(key: ValueKey(card.id), card: card),
+    );
   }
 
   @override
@@ -277,17 +235,17 @@ class _ScannedDocumentDetailScreenState
     final visibleCards = _dueOnly
         ? _savedCards.where((card) => card.needsReview(DateTime.now())).toList()
         : _savedCards;
-    final hiddenCardCount = visibleCards.length - _previewCardCount;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: const Color(0xFFF4F9FC),
       appBar: AppBar(
+        centerTitle: true,
         title: Text(
           doc.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
           ),
         ),
         backgroundColor: const Color(0xFF0047AB),
@@ -310,264 +268,224 @@ class _ScannedDocumentDetailScreenState
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildImagePreview(),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Chip(
-                        label: Text(doc.subject),
-                        backgroundColor: Colors.blue.shade50,
-                        labelStyle: const TextStyle(
-                          color: Color(0xFF0047AB),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton.filledTonal(
-                        tooltip: 'Nghe phát âm',
-                        onPressed: () => doc.subject == 'Tiếng Anh'
-                            ? TtsService.instance.speakEnglish(doc.rawText)
-                            : TtsService.instance.speakVietnamese(doc.rawText),
-                        icon: const Icon(Icons.volume_up_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final style = DefaultTextStyle.of(
-                        context,
-                      ).style.merge(const TextStyle(fontSize: 15, height: 1.5));
-                      final painter = TextPainter(
-                        text: TextSpan(text: doc.rawText, style: style),
-                        textDirection: Directionality.of(context),
-                        textScaler: MediaQuery.textScalerOf(context),
-                        locale: Localizations.maybeLocaleOf(context),
-                        maxLines: _previewLines,
-                        ellipsis: '…',
-                      )..layout(maxWidth: constraints.maxWidth);
-                      final hasMore = painter.didExceedMaxLines;
-                      painter.dispose();
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      body: Column(
+        children: [
+          Expanded(
+            child: _isLoadingCards
+                ? const Center(child: CircularProgressIndicator())
+                : visibleCards.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_isTextExpanded || !hasMore)
-                            SelectableText(doc.rawText, style: style)
+                          _buildImagePreview(),
+                          if (_dueOnly && _savedCards.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 12),
+                              child: Text('Không có thẻ cần ôn hôm nay.'),
+                            )
                           else
-                            Text(
-                              doc.rawText,
-                              style: style,
-                              maxLines: _previewLines,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          if (hasMore)
-                            TextButton(
-                              onPressed: () => setState(
-                                () => _isTextExpanded = !_isTextExpanded,
-                              ),
+                            const Padding(
+                              padding: EdgeInsets.only(top: 12),
                               child: Text(
-                                _isTextExpanded
-                                    ? 'Thu gọn văn bản'
-                                    : 'Xem toàn bộ văn bản',
+                                'Chưa có Flashcard nào trong tài liệu này.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: Color(0xFF475569),
+                                ),
                               ),
                             ),
                         ],
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    itemCount: visibleCards.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final card = visibleCards[index];
+                      final isBusy = _reviewingCardIds.contains(card.id);
+                      return Container(
+                        key: ValueKey('saved-flashcard-${card.id}'),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 8, 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0D002D77),
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${card.word} — ${card.meaning}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 16,
+                                      color: Color(0xFF1A1B22),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Nghe từ này',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.volume_up_rounded,
+                                    size: 20,
+                                    color: Color(0xFF0047AB),
+                                  ),
+                                  onPressed: () => doc.subject == 'Tiếng Anh'
+                                      ? TtsService.instance.speakEnglish(
+                                          card.word,
+                                        )
+                                      : TtsService.instance.speakVietnamese(
+                                          card.word,
+                                        ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Chỉnh sửa thẻ',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 20,
+                                    color: Color(0xFF475569),
+                                  ),
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => _editCard(card),
+                                ),
+                                IconButton(
+                                  tooltip: 'Xóa thẻ',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => _deleteCard(card),
+                                ),
+                              ],
+                            ),
+                            _buildCardThumbnail(card),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2, bottom: 10),
+                              child: Text(
+                                card.masteryLabel,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton(
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => _reviewCard(card, false),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF1A1B22),
+                                    side: const BorderSide(
+                                      color: Color(0xFFDDE2EB),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 10,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: const Text(
+                                    'Cần ôn lại',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                FilledButton(
+                                  onPressed: (isBusy || card.isUnmastered)
+                                      ? null
+                                      : () => _reviewCard(card, true),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0047AB),
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor: const Color(
+                                      0xFFE2E8F0,
+                                    ),
+                                    disabledForegroundColor: const Color(
+                                      0xFF94A3B8,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 10,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: const Text(
+                                    'Đã thuộc',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (card.note.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Ghi chú: ${card.note}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ],
+                            if (card.example.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Ví dụ: ${card.example}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontStyle: FontStyle.italic,
+                                  color: Color(0xFF334155),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       );
                     },
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            if (!_isLoadingCards && _savedCards.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.blue.shade100),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.style_rounded,
-                          color: Color(0xFF0047AB),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Flashcard đã lưu (${_savedCards.length})',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0047AB),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    FilterChip(
-                      label: const Text('Cần ôn hôm nay'),
-                      selected: _dueOnly,
-                      onSelected: (value) => setState(() => _dueOnly = value),
-                    ),
-                    if (visibleCards.isEmpty)
-                      const Text('Không có thẻ cần ôn hôm nay.'),
-                    ...(_areCardsExpanded
-                            ? visibleCards
-                            : visibleCards.take(_previewCardCount))
-                        .map(
-                          (card) => Container(
-                            key: ValueKey('saved-flashcard-${card.id}'),
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${card.word} — ${card.meaning}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14.5,
-                                          color: Color(0xFF1E293B),
-                                        ),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Nghe từ này',
-                                      icon: const Icon(
-                                        Icons.volume_up_rounded,
-                                        size: 18,
-                                        color: Color(0xFF0047AB),
-                                      ),
-                                      onPressed: () =>
-                                          doc.subject == 'Tiếng Anh'
-                                          ? TtsService.instance.speakEnglish(
-                                              card.word,
-                                            )
-                                          : TtsService.instance.speakVietnamese(
-                                              card.word,
-                                            ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Chỉnh sửa thẻ',
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 18,
-                                        color: Color(0xFF475569),
-                                      ),
-                                      onPressed:
-                                          _reviewingCardIds.contains(card.id)
-                                          ? null
-                                          : () => _editCard(card),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Xóa thẻ',
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 18,
-                                        color: Colors.redAccent,
-                                      ),
-                                      onPressed:
-                                          _reviewingCardIds.contains(card.id)
-                                          ? null
-                                          : () => _deleteCard(card),
-                                    ),
-                                  ],
-                                ),
-                                _buildCardThumbnail(card),
-                                Text(card.masteryLabel),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    OutlinedButton(
-                                      onPressed:
-                                          _reviewingCardIds.contains(card.id)
-                                          ? null
-                                          : () => _reviewCard(card, false),
-                                      child: const Text('Cần ôn lại'),
-                                    ),
-                                    FilledButton(
-                                      onPressed:
-                                          _reviewingCardIds.contains(card.id)
-                                          ? null
-                                          : () => _reviewCard(card, true),
-                                      child: const Text('Đã thuộc'),
-                                    ),
-                                  ],
-                                ),
-                                if (card.note.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Ghi chú: ${card.note}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ],
-                                if (card.example.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Ví dụ: ${card.example}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontStyle: FontStyle.italic,
-                                      color: Color(0xFF334155),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                    if (hiddenCardCount > 0)
-                      Center(
-                        child: TextButton(
-                          onPressed: () => setState(
-                            () => _areCardsExpanded = !_areCardsExpanded,
-                          ),
-                          child: Text(
-                            _areCardsExpanded
-                                ? 'Thu gọn danh sách thẻ'
-                                : 'Xem thêm $hiddenCardCount thẻ',
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    ElevatedButton.icon(
+          ),
+          // Thanh nút cố định dưới đáy
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_savedCards.isNotEmpty) ...[
+                    FilledButton.icon(
                       onPressed: () {
                         Navigator.push(
                           context,
@@ -581,56 +499,59 @@ class _ScannedDocumentDetailScreenState
                           ),
                         );
                       },
-                      icon: const Icon(Icons.sports_esports_rounded),
+                      icon: const Icon(Icons.sports_esports_rounded, size: 20),
                       label: Text(
-                        'Ôn & Chơi lại ${_savedCards.length} Flashcard',
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                        'Ôn lại ${_savedCards.length} Flashcard này',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0047AB),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: const StadiumBorder(),
+                      ),
                     ),
+                    const SizedBox(height: 10),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            ElevatedButton.icon(
-              onPressed: () async {
-                if (widget.onCreateFlashcards != null) {
-                  await widget.onCreateFlashcards!(doc);
-                } else {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          CreateFlashcardsFromDocScreen(document: doc),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      if (widget.onCreateFlashcards != null) {
+                        await widget.onCreateFlashcards!(doc);
+                      } else {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                CreateFlashcardsFromDocScreen(document: doc),
+                          ),
+                        );
+                      }
+                      _loadSavedCards();
+                    },
+                    icon: const Icon(Icons.library_add_outlined, size: 20),
+                    label: const Text(
+                      'Tạo thêm thẻ Flashcard',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  );
-                }
-                _loadSavedCards();
-              },
-              icon: const Icon(Icons.style_rounded),
-              label: Text(
-                _savedCards.isEmpty
-                    ? 'Tạo Flashcard & Chơi Game từ tài liệu này'
-                    : 'Thêm Flashcard mới từ tài liệu này',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0047AB),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE8F0FE),
+                      foregroundColor: const Color(0xFF0047AB),
+                      side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

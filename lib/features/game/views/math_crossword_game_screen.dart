@@ -11,6 +11,7 @@ import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
 import 'common/mini_game_rank_banner.dart';
 import '../utils/math_crossword_generator.dart' as gen;
+import '../utils/game_rating_logic.dart';
 
 enum CellType { empty, number, operator, equals }
 
@@ -97,6 +98,9 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
   int _secondsElapsed = 0;
   String _elapsedTimeString = '00:00';
   int _score = 0;
+  int _wrongAttempts = 0;
+  // Locked clues are supplied by the puzzle, not requested hints.
+  int get _earnedStars => resolveWendStarRating(_wrongAttempts, 0);
   
   int _easyStars = 0;
   int _mediumStars = 0;
@@ -150,6 +154,7 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
       _isPlaying = true;
       _isGameOver = false;
       _isSavingScore = false;
+      _wrongAttempts = 0;
       _selectedCellRow = null;
       _selectedCellCol = null;
       _secondsElapsed = 0;
@@ -280,8 +285,10 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
   }
 
   void _inputDigit(String key) {
+    if (_isGameOver) return;
     if (_selectedCellRow == null || _selectedCellCol == null) return;
     final cell = _grid[_selectedCellRow!][_selectedCellCol!];
+    final previous = cell.userVal;
     setState(() {
       if (key == 'backspace') {
         if (cell.userVal.isNotEmpty) {
@@ -300,10 +307,17 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
         }
       }
     });
+    // A valid prefix (e.g. 1 while entering 12) is not a wrong attempt.
+    if (key != 'backspace' && cell.userVal != previous &&
+        cell.userVal.isNotEmpty && cell.userVal != '-' &&
+        !cell.correctVal.startsWith(cell.userVal)) {
+      _wrongAttempts++;
+    }
     _checkWinState();
   }
 
   void _endGameAndSaveScore() async {
+    if (_isGameOver) return;
     _stopwatch.stop();
     _timer?.cancel();
     _secondsElapsed = _stopwatch.elapsed.inSeconds;
@@ -364,10 +378,10 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
     try {
       final levelStr = _selectedDifficulty == 5 ? '1' : (_selectedDifficulty == 10 ? '2' : '3');
       await GameScoreSyncService.instance.saveScoreParallel(
-        gameCodeOrName: 'M04',
+        gameCodeOrName: 'math_crossword_${_selectedDifficulty == 5 ? 'easy' : (_selectedDifficulty == 10 ? 'medium' : 'hard')}',
         level: levelStr,
         score: _score,
-        stars: 0,
+        stars: _earnedStars,
         durationSeconds: _secondsElapsed,
       );
       _loadHighestStars();
@@ -1567,6 +1581,11 @@ class _MathCrosswordGameScreenState extends ConsumerState<MathCrosswordGameScree
                   fontSize: 16,
                   color: Color.lerp(AppColors.textSecondary, Colors.black, 0.3)!,
                 ),
+              ),
+              Text(
+                'Số sao: $_earnedStars / 3',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
               ),
               const SizedBox(height: 32),
 

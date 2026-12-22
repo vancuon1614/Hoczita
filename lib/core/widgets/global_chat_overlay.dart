@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'hocdi_avatar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/chat/views/chat_panel.dart';
@@ -16,14 +18,15 @@ class GlobalChatOverlay extends ConsumerStatefulWidget {
 }
 
 class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Offset _position = const Offset(300, 500); // vị trí mặc định ban đầu
   bool _initializedPosition = false;
   bool _isDragging = false;
   bool _isPanelOpen = false;
 
   late AnimationController _attentionController;
-  late Animation<double> _attentionScale;
+  bool _sleeping = false;
+  bool _reduceMotion = false;
   Timer? _attentionTimer;
 
   @override
@@ -31,34 +34,48 @@ class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
     super.initState();
     _attentionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 3200),
     );
-    _attentionScale = Tween<double>(begin: 1.0, end: 1.15).animate(
-      CurvedAnimation(parent: _attentionController, curve: Curves.easeInOut),
-    );
-    _scheduleAttentionPulse();
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
+    _recordActivity();
   }
 
-  void _scheduleAttentionPulse() {
+  bool _onKey(KeyEvent event) {
+    _recordActivity();
+    return false;
+  }
+
+  void _recordActivity() {
     _attentionTimer?.cancel();
-    _attentionTimer = Timer(const Duration(seconds: 45), () {
-      if (!mounted) return;
-      if (_isDragging || _isPanelOpen) {
-        _scheduleAttentionPulse();
-        return;
-      }
-      _attentionController.forward().then((_) {
-        if (mounted) {
-          _attentionController.reverse();
-          _scheduleAttentionPulse();
-        }
-      });
+    if (_sleeping && mounted) setState(() => _sleeping = false);
+    _attentionTimer = Timer(const Duration(seconds: 30), () {
+      if (mounted) setState(() => _sleeping = true);
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_reduceMotion) _attentionController.repeat(reverse: true);
+    } else {
+      if (state == AppLifecycleState.paused) {
+        _attentionTimer?.cancel();
+        setState(() => _sleeping = true);
+      }
+      _attentionController.stop();
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _attentionController.stop();
+    } else if (!_attentionController.isAnimating) {
+      _attentionController.repeat(reverse: true);
+    }
     if (!_initializedPosition) {
       final size = MediaQuery.of(context).size;
       // Vị trí mặc định: sát cạnh phải, ngay phía trên bottom navigation bar
@@ -69,6 +86,8 @@ class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _attentionTimer?.cancel();
     _attentionController.dispose();
     super.dispose();
@@ -85,6 +104,7 @@ class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
   }
 
   void _openPanel() async {
+    _recordActivity();
     final navContext = rootNavigatorKey.currentContext;
     if (navContext == null) return;
 
@@ -105,7 +125,8 @@ class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     // AI chatbot chỉ được xuất hiện khi người dùng đã đăng nhập thành công
-    final isLoggedIn = authState.status == AuthStatus.authenticated && authState.email != null;
+    final isLoggedIn =
+        authState.status == AuthStatus.authenticated && authState.email != null;
     final isDraggingInGame = ref.watch(isGameDraggingProvider);
     final isGameActive = ref.watch(isGameActiveProvider);
     final isSuppressed = isDraggingInGame || isGameActive;
@@ -113,122 +134,86 @@ class _GlobalChatOverlayState extends ConsumerState<GlobalChatOverlay>
     final isPanelOpenGlobal = ref.watch(isChatPanelOpenProvider);
     final isPanelOpen = _isPanelOpen || isPanelOpenGlobal;
     final screenSize = MediaQuery.of(context).size;
+    final animate =
+        isLoggedIn && !isPanelOpen && !isSuppressed && !_reduceMotion;
+    if (animate && !_attentionController.isAnimating) {
+      _attentionController.repeat(reverse: true);
+    } else if (!animate && _attentionController.isAnimating) {
+      _attentionController.stop();
+    }
 
-    return Stack(
-      children: [
-        widget.child,
-        if (isLoggedIn && !isPanelOpen)
-          AnimatedPositioned(
-            duration: _isDragging
-                ? Duration.zero
-                : const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-            left: _position.dx,
-            top: _position.dy,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 200),
-              opacity: isSuppressed ? 0.0 : 1.0,
-              child: IgnorePointer(
-                ignoring: isSuppressed, // ẩn hoàn toàn và không nhận chạm khi đang thao tác mini-game
-                child: GestureDetector(
-                  onPanStart: (_) => setState(() => _isDragging = true),
-                  onPanUpdate: (details) {
-                    setState(() {
-                      _position += details.delta;
-                    });
-                  },
-                  onPanEnd: (_) {
-                    setState(() => _isDragging = false);
-                    _snapToEdge(screenSize);
-                  },
-                  onTap: _openPanel,
-                  child: ScaleTransition(
-                    scale: _attentionScale,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Avatar bong bóng với hình Designer.png
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                            border: Border.all(
-                              color: const Color(0xFF0047AB), // Cobalt Blue
-                              width: 2.2,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x330047AB),
-                                blurRadius: 10,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'ImageFolder/Designer.png',
-                              width: 58,
-                              height: 58,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                        // Badge nhãn "HocDi"
-                        Positioned(
-                          bottom: -6,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0047AB),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white, width: 1.5),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Colors.black26,
-                                    blurRadius: 3,
-                                    offset: Offset(0, 1),
-                                  ),
-                                ],
-                              ),
-                              child: const Text(
-                                'HocDi',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _recordActivity(),
+      onPointerMove: (event) {
+        if (event.down) _recordActivity();
+      },
+      onPointerSignal: (_) => _recordActivity(),
+      child: Stack(
+        children: [
+          widget.child,
+          if (isLoggedIn && !isPanelOpen)
+            AnimatedPositioned(
+              duration: _isDragging
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              left: _position.dx,
+              top: _position.dy,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: isSuppressed ? 0.0 : 1.0,
+                child: IgnorePointer(
+                  ignoring:
+                      isSuppressed, // ẩn hoàn toàn và không nhận chạm khi đang thao tác mini-game
+                  child: GestureDetector(
+                    onPanStart: (_) => setState(() => _isDragging = true),
+                    onPanUpdate: (details) {
+                      setState(() {
+                        _position += details.delta;
+                      });
+                    },
+                    onPanEnd: (_) {
+                      setState(() => _isDragging = false);
+                      _snapToEdge(screenSize);
+                    },
+                    onTap: _openPanel,
+                    child: Semantics(
+                      button: true,
+                      label: 'Mở trò chuyện với HocDi',
+                      value: _sleeping ? 'Đang ngủ' : 'Đang suy ngẫm',
+                      onTap: _openPanel,
+                      child: ExcludeSemantics(
+                        child: SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: TickerMode(
+                            enabled: !isSuppressed,
+                            child: AnimatedBuilder(
+                              animation: _attentionController,
+                              builder: (context, _) => HocdiAvatar(
+                                key: ValueKey(
+                                  _sleeping
+                                      ? 'hocdi-sleeping'
+                                      : 'hocdi-thinking',
                                 ),
+                                sleeping: _sleeping,
+                                phase: _reduceMotion
+                                    ? 0.5
+                                    : _attentionController.value,
+                                hasHint: hasHint,
                               ),
                             ),
                           ),
                         ),
-                        // Badge chấm đỏ nếu có gợi ý mới
-                        if (hasHint)
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: Container(
-                              width: 14,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

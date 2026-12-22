@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_heading.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -378,7 +379,7 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
             onPressed: () => Navigator.pop(context),
           ),
         ),
-        title: Text(
+        title: AppHeading(
           'Thông tin tài khoản',
           style: GoogleFonts.baloo2(
             fontSize: 18,

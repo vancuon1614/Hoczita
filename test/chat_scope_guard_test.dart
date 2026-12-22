@@ -11,6 +11,41 @@ import 'package:hoczita_app/features/chat/services/chat_scope_guard.dart';
 // Literal policy fixtures also consumed by the temporary server parity harness.
 const scopeFixtures = r'''
 [
+  {"group":"selection","message":"toán","scope":"inScope"},
+  {"group":"selection","message":"môn toán","scope":"inScope"},
+  {"group":"selection","message":"môn học toán","scope":"inScope"},
+  {"group":"selection","message":"toán cấp 1","scope":"inScope"},
+  {"group":"selection","message":"toán tiểu học","scope":"inScope"},
+  {"group":"selection","message":"toán lớp 5","scope":"inScope"},
+  {"group":"selection","message":"muốn học toán","scope":"inScope"},
+  {"group":"selection","message":"mình muốn học toán","scope":"inScope"},
+  {"group":"selection","message":"môn tiếng anh","scope":"inScope"},
+  {"group":"selection","message":"tiếng anh cơ bản","scope":"inScope"},
+  {"group":"selection","message":"muốn học tiếng anh","scope":"inScope"},
+  {"group":"math","message":"muốn hỏi về toán. 1 + 1 bằng mấy","scope":"inScope"},
+  {"group":"mixed","message":"muốn hỏi về tiếng anh cơ bản. 1 + 1 bằng mấy","scope":"inScope"},
+  {"group":"advanced","message":"toán cấp 2","scope":"outOfScope"},
+  {"group":"advanced","message":"toán cấp 3","scope":"outOfScope"},
+  {"group":"advanced","message":"toán đại học","scope":"outOfScope"},
+  {"group":"advanced","message":"toán cao cấp","scope":"outOfScope"},
+  {"group":"advanced","message":"toán rời rạc","scope":"outOfScope"},
+  {"group":"advanced","message":"toán kinh tế","scope":"outOfScope"},
+  {"group":"advanced","message":"toán chuyên","scope":"outOfScope"},
+  {"group":"advanced","message":"giải tích","scope":"outOfScope"},
+  {"group":"advanced","message":"đại số tuyến tính","scope":"outOfScope"},
+  {"group":"definition","message":"weather nghĩa là gì","scope":"inScope"},
+  {"group":"definition","message":"weather nghia la gi?","scope":"inScope"},
+  {"group":"definition","message":"weather có nghĩa là gì","scope":"inScope"},
+  {"group":"definition","message":"weather la gi","scope":"inScope"},
+  {"group":"definition","message":"apple nghĩa là gì","scope":"inScope"},
+  {"group":"definition","message":"cat là gì?","scope":"inScope"},
+  {"group":"definition","message":"\"apple\" có nghĩa là gì?","scope":"inScope"},
+  {"group":"definition","message":"từ này nghĩa là gì","scope":"ambiguous"},
+  {"group":"definition","message":"nghĩa là gì","scope":"ambiguous"},
+  {"group":"definition","message":"photosynthesis nghĩa là gì","scope":"outOfScope"},
+  {"group":"definition","message":"integral nghia la gi","scope":"outOfScope"},
+  {"group":"definition","message":"blockchain nghĩa là gì","scope":"outOfScope"},
+  {"group":"definition","message":"weather nghĩa là gì bằng tiếng Nhật","scope":"outOfScope"},
   {"group":"math","message":"5 + 3","scope":"inScope"},
   {"group":"math","message":"**5 + 3**","scope":"inScope"},
   {"group":"math","message":"Hãy giải 5 + 3 giúp mình","scope":"inScope"},
@@ -139,8 +174,8 @@ const scopeFixtures = r'''
   {"group":"ambiguous","message":"Giúp mình với","scope":"ambiguous"},
   {"group":"ambiguous","message":"Bài này làm sao?","scope":"ambiguous"},
   {"group":"ambiguous","message":"Cái này là gì?","scope":"ambiguous"},
-  {"group":"ambiguous","message":"Tiếng Anh","scope":"ambiguous"},
-  {"group":"ambiguous","message":"Toán lớp 3","scope":"ambiguous"},
+  {"group":"selection","message":"Tiếng Anh","scope":"inScope"},
+  {"group":"selection","message":"Toán lớp 3","scope":"inScope"},
   {"group":"ambiguous","message":"Tìm x","scope":"ambiguous"},
   {"group":"ambiguous","message":"So sánh giúp mình","scope":"ambiguous"},
   {"group":"ambiguous","message":"động vật dưới biển gồm những con nào","scope":"ambiguous"}
@@ -190,8 +225,17 @@ void main() {
       );
       switch (fixture['scope']) {
         case 'inScope':
-          expect(result.text, 'Allowed upstream response');
-          expect(remoteCalls, 1);
+          if (ChatScopeGuard.subjectSelection(fixture['message'] as String) !=
+              null) {
+            expect(result.text, contains('Mình sẽ cùng bạn học'));
+            expect(remoteCalls, 0);
+          } else if (fixture['group'] == 'mixed') {
+            expect(result.text, ChatService.topicChoiceReply);
+            expect(remoteCalls, 0);
+          } else {
+            expect(result.text, 'Allowed upstream response');
+            expect(remoteCalls, 1);
+          }
         case 'outOfScope':
           expect(result.text, _refusal);
           expect(result.attachedVocab, isNull);

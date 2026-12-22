@@ -1,7 +1,4 @@
-enum GameType {
-  zip,
-  wend,
-}
+enum GameType { zip, wend }
 
 class ZipStarThresholds {
   static const double parTimeMultiplier3Star = 1.0;
@@ -16,33 +13,62 @@ class WendStarThresholds {
   static const int maxHintFor2Star = 1;
 }
 
-int resolveZipStarRating(Duration elapsedTime, Duration parTime, int hintUsedCount) {
+int resolveZipStarRating(
+  Duration elapsedTime,
+  Duration parTime,
+  int hintUsedCount,
+) {
   int stars = 1;
   if (elapsedTime <= parTime * ZipStarThresholds.parTimeMultiplier3Star) {
     stars = 3;
-  } else if (elapsedTime <= parTime * ZipStarThresholds.parTimeMultiplier2Star) {
+  } else if (elapsedTime <=
+      parTime * ZipStarThresholds.parTimeMultiplier2Star) {
     stars = 2;
   }
-  
+
   if (hintUsedCount > ZipStarThresholds.maxHintFor3Star) {
     stars = (stars - 1).clamp(1, 3);
   }
-  
+
   return stars;
 }
 
 int resolveWendStarRating(int wrongAttempts, int hintUsedCount) {
-  if (wrongAttempts <= WendStarThresholds.maxWrongFor3Star && 
+  if (wrongAttempts <= WendStarThresholds.maxWrongFor3Star &&
       hintUsedCount <= WendStarThresholds.maxHintFor3Star) {
     return 3;
   }
-  
-  if (wrongAttempts <= WendStarThresholds.maxWrongFor2Star || 
+
+  if (wrongAttempts <= WendStarThresholds.maxWrongFor2Star &&
       hintUsedCount <= WendStarThresholds.maxHintFor2Star) {
     return 2;
   }
-  
+
   return 1;
+}
+
+/// Completed Memory Match rounds earn 1–3 stars by mismatched pair attempts.
+int resolveMemoryMatchStarRating({
+  required int pairCount,
+  required int wrongFlips,
+}) {
+  if (pairCount <= 0) return 1;
+  if (wrongFlips <= (pairCount * 0.5).floor()) return 3;
+  if (wrongFlips <= (pairCount * 1.25).floor()) return 2;
+  return 1;
+}
+
+/// A single three-star badge shows the best result, not modes mastered.
+/// Match a complete key or its mode suffix; never a shared registry alias.
+int resolveGameModeStarRating(Map<String, int> starsByGame, String baseName) {
+  var best = 0;
+  for (final entry in starsByGame.entries) {
+    if (entry.key == baseName || entry.key.startsWith('${baseName}_')) {
+      final stars = entry.value.clamp(0, 3);
+      if (stars > best) best = stars;
+    }
+  }
+  return best;
 }
 
 String resolveReportTitle(int starCount) {
@@ -83,7 +109,10 @@ class QuestionGameScoringConfig {
 
   int get maxTotalScore => pointsPerCorrect * 10 + maxSpeedBonus;
 
-  static QuestionGameScoringConfig forGame(String gameName, {String level = '1'}) {
+  static QuestionGameScoringConfig forGame(
+    String gameName, {
+    String level = '1',
+  }) {
     final normalized = gameName.trim().toLowerCase();
     switch (normalized) {
       case 'counting':
@@ -186,7 +215,9 @@ QuestionGameResult calculateQuestionGameResult({
 
   final maxThreeStarTime = (config.parTimeSeconds * 1.2).round();
   int stars = 0;
-  if (safeCorrect >= 9 && !autoEndedByIdle && clampedDuration <= maxThreeStarTime) {
+  if (safeCorrect >= 9 &&
+      !autoEndedByIdle &&
+      clampedDuration <= maxThreeStarTime) {
     stars = 3;
   } else if (safeCorrect >= 7) {
     stars = 2;

@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'package:hoczita_app/core/widgets/global_chat_overlay.dart';
+import 'package:hoczita_app/features/auth/providers/auth_provider.dart';
+import 'package:hoczita_app/features/learn/views/widgets/week_checkin_row.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -19,6 +22,18 @@ import 'package:hoczita_app/features/learn/services/study_schedule_service.dart'
 import 'package:hoczita_app/features/learn/models/study_schedule.dart';
 import 'package:hoczita_app/features/learn/views/widgets/study_schedule_sheet.dart';
 import 'package:hoczita_app/features/learn/views/topic_selection_sheet.dart';
+
+class _TestAuth extends AuthNotifier {
+  _TestAuth(this.signedIn);
+  final bool signedIn;
+
+  @override
+  AuthState build() => AuthState(
+    status: signedIn ? AuthStatus.authenticated : AuthStatus.unauthenticated,
+    username: signedIn ? 'Nguyễn Minh Anh' : null,
+    email: signedIn ? 'test@example.org' : null,
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -91,10 +106,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(Scaffold), findsOneWidget);
-        expect(find.text('Kế hoạch & Tiến độ học tập'), findsOneWidget);
+        expect(find.text('2 môn học'), findsNothing);
         final plan = find.byKey(const Key('study-plan-card'));
         expect(plan, findsOneWidget);
-        final heading = find.text('Kế hoạch & Tiến độ học tập');
+        final heading = find.descendant(
+          of: find.byKey(const Key('journey-today')),
+          matching: find.text('Mục tiêu hôm nay'),
+        );
         expect(find.descendant(of: plan, matching: heading), findsNothing);
         expect(
           tester.getBottomLeft(heading).dy,
@@ -126,7 +144,7 @@ void main() {
             of: plan,
             matching: find.byType(LinearProgressIndicator),
           ),
-          findsNWidgets(2),
+          findsNothing,
         );
         expect(find.byKey(const Key('journey-continue')), findsOneWidget);
         expect(
@@ -163,15 +181,21 @@ void main() {
         Navigator.of(tester.element(lastChoice)).pop();
         await tester.pumpAndSettle();
 
-        for (final label in ['Bài học Toán', 'Bài học Tiếng Anh']) {
-          await tester.ensureVisible(find.text(label));
-          await tester.tap(find.text(label));
+        for (final subject in ['subject-math', 'subject-english']) {
+          final header = find
+              .descendant(
+                of: find.byKey(Key(subject)),
+                matching: find.byType(InkWell),
+              )
+              .first;
+          await tester.ensureVisible(header);
+          await tester.tap(header);
           await tester.pumpAndSettle();
         }
         expect(find.text('Làm quen với số'), findsOneWidget);
         expect(find.text('Nhìn hình, đoán tên'), findsOneWidget);
 
-        expect(find.text('Thống kê học tập'), findsNothing);
+        expect(find.text('THỐNG KÊ HOẠT ĐỘNG'), findsNothing);
         expect(find.text('Xem thống kê học tập'), findsNothing);
         expect(find.text('Tài liệu đã quét'), findsNothing);
         expect(tester.takeException(), isNull);
@@ -193,7 +217,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Chưa bật nhắc học'), findsOneWidget);
+    expect(find.text('Lịch học: Chưa bật nhắc học'), findsOneWidget);
     await tester.tap(find.byKey(const Key('study-plan-schedule')));
     await tester.pumpAndSettle();
     expect(find.byType(StudyScheduleSheet), findsOneWidget);
@@ -216,7 +240,7 @@ void main() {
     );
     StudyScheduleService.instance.version.value++;
     await tester.pumpAndSettle();
-    expect(find.text('Tiếng Anh lúc 23:59'), findsOneWidget);
+    expect(find.text('Lịch học: Tiếng Anh lúc 23:59'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -240,13 +264,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Thống kê học tập'), findsOneWidget);
+    expect(find.text('THỐNG KÊ HOẠT ĐỘNG'), findsOneWidget);
     expect(find.text('Kế hoạch & Tiến độ học tập'), findsNothing);
     expect(find.byKey(const Key('journey-continue')), findsNothing);
     expect(find.text('Tài liệu đã quét'), findsOneWidget);
-    await tester.ensureVisible(
-      find.text('Tài liệu đã quét và lượt chơi mỗi ngày'),
-    );
+    await tester.ensureVisible(find.text('Tài liệu đã quét và lượt chơi'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -265,7 +287,9 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: LearningGoalsCard()),
+            body: SingleChildScrollView(
+              child: LearningGoalsCard(expandLessonsInitially: true),
+            ),
           ),
         ),
       );
@@ -295,49 +319,102 @@ void main() {
     },
   );
 
-  testWidgets(
-    'empty OCR review opens the document library to create learning cards',
-    (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              padding: EdgeInsets.all(20),
-              child: LearningDashboardScreen(embedded: true),
+  for (final size in [const Size(360, 640), const Size(390, 844)]) {
+    for (final scale in [1.0, 1.3]) {
+      for (final signedIn in [false, true]) {
+        testWidgets('LearnTab $size scale $scale signedIn $signedIn', (
+          tester,
+        ) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          if (signedIn) {
+            SharedPreferences.setMockInitialValues({
+              'hoczita_scanned_documents_cache_demo': jsonEncode([
+                {'id': 'doc', 'title': 'Động vật', 'subject': 'Tiếng Anh'},
+              ]),
+              'hoczita_custom_flashcards_cache_demo': jsonEncode([
+                {
+                  'id': 'card',
+                  'document_id': 'doc',
+                  'word': 'cat',
+                  'meaning': 'mèo',
+                  'created_at': '2026-01-01',
+                },
+              ]),
+            });
+          }
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [authProvider.overrideWith(() => _TestAuth(signedIn))],
+              child: MaterialApp(
+                theme: ThemeData(
+                  fontFamily: Platform.environment['LEARNING_PATH_FONT'] != null
+                      ? 'Baloo2_regular'
+                      : null,
+                ),
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: size,
+                    padding: const EdgeInsets.only(top: 24),
+                    textScaler: TextScaler.linear(scale),
+                  ),
+                  child: const GlobalChatOverlay(
+                    child: Scaffold(
+                      body: LearnTab(),
+                      bottomNavigationBar: SizedBox(height: 90),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final review = find.byKey(const Key('journey-due-review'));
-      await tester.ensureVisible(review);
-      await tester.tap(review);
-      await tester.pumpAndSettle();
-      expect(find.byType(ScannedDocumentsScreen), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'LearnTab prioritizes scanning and the document library before the study plan',
-    (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LearnTab())),
-      );
-      // Điểm danh có animation lặp; kiểm tra sau các frame tải dữ liệu.
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        tester.getTopLeft(find.text('Quét Tài Liệu Học Tập (OCR)')).dy,
-        lessThan(tester.getTopLeft(find.text('Kế hoạch & Tiến độ học tập')).dy),
-      );
-      final library = find.text('Kho tài liệu học tập');
-      await tester.ensureVisible(library);
-      await tester.tap(library);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ScannedDocumentsScreen), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+          );
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.pump(const Duration(milliseconds: 500));
+          final start = find.byKey(const Key('journey-continue'));
+          final library = find.text('Kho tài liệu');
+          final review = find.byKey(const Key('journey-due-review'));
+          expect(library, findsOneWidget);
+          expect(
+            find.byType(WeekCheckinRow),
+            signedIn ? findsOneWidget : findsNothing,
+          );
+          expect(start.hitTestable(), findsOneWidget);
+          expect(tester.getRect(start).bottom, lessThan(size.height - 180));
+          expect(
+            tester.getRect(start).bottom,
+            lessThan(tester.getRect(library).top),
+          );
+          for (final control in [
+            start,
+            find.byKey(const Key('study-plan-schedule')),
+          ]) {
+            expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
+          }
+          expect(tester.takeException(), isNull);
+          if (signedIn) {
+            expect(find.text('1 thẻ cần ôn hôm nay'), findsOneWidget);
+            expect(
+              tester.getRect(review).bottom,
+              lessThan(tester.getRect(library).top),
+            );
+            await tester.ensureVisible(review);
+            await tester.tap(review);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            expect(find.text('Động vật'), findsOneWidget);
+          } else {
+            expect(review, findsNothing);
+            await tester.ensureVisible(library);
+            await tester.tap(library);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            expect(find.byType(ScannedDocumentsScreen), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
 }

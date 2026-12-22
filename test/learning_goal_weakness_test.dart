@@ -78,9 +78,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: LearningGoalsCard())),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: LearningGoalsCard(expandLessonsInitially: true),
+          ),
+        ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('edit-daily-goals')));
+    await tester.tap(find.byKey(const Key('edit-daily-goals')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-math-goal')));
     await tester.pumpAndSettle();
@@ -104,7 +111,11 @@ void main() {
     });
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: LearningGoalsCard())),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: LearningGoalsCard(expandLessonsInitially: true),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -125,7 +136,9 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: LearningGoalsCard()),
+            body: SingleChildScrollView(
+              child: LearningGoalsCard(expandLessonsInitially: true),
+            ),
           ),
         ),
       );
@@ -140,7 +153,11 @@ void main() {
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: LearningGoalsCard())),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: LearningGoalsCard(expandLessonsInitially: true),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -171,10 +188,15 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: LearningGoalsCard()),
+            body: SingleChildScrollView(
+              child: LearningGoalsCard(expandLessonsInitially: true),
+            ),
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('edit-daily-goals')));
+      await tester.tap(find.byKey(const Key('edit-daily-goals')));
       await tester.pumpAndSettle();
       final englishGoal = find.byKey(const Key('edit-english-goal'));
       expect(englishGoal, findsOneWidget);
@@ -202,15 +224,17 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: LearningGoalsCard()),
+            body: SingleChildScrollView(
+              child: LearningGoalsCard(expandLessonsInitially: true),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('1/10 từ đúng'), findsOneWidget);
       expect(find.text('Chủ đề Tiếng Anh cần cải thiện'), findsOneWidget);
-      expect(find.text('Ôn Động Vật'), findsOneWidget);
-      expect(find.text('1/3 từ đúng'), findsOneWidget);
+      expect(find.text('Động Vật'), findsOneWidget);
+      expect(find.text('1/3 từ'), findsOneWidget);
       await tester.runAsync(() async {
         await service.recordBasicVocabQuizResults({
           'Dog': true,

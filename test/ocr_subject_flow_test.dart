@@ -115,7 +115,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tính nhanh'), findsOneWidget);
+    expect(find.text('Tính nhanh'), findsWidgets);
     expect(find.text('So sánh'), findsOneWidget);
     expect(find.text('2. Ghép cặp từ vựng'), findsNothing);
     await tester.tap(find.text('Bảng cửu chương'));

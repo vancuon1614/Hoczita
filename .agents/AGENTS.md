@@ -1,5 +1,9 @@
 # Rules & Guidelines
 
+- **[CẤU HÌNH MẶC ĐỊNH CHO LEAD (`T2`)] Luồng điều phối & Skill cốt lõi:**
+  - **Luồng chuẩn:** `project-planning` *(quyết định có chia được không)* → `dispatching-parallel-agents` *(giao việc nếu có `>= 2` task độc lập)* → `verification-before-completion` *(kiểm tra khi gộp)*.
+  - **Các skill khác** (`code-review` gồm kiểm tra độ đơn giản, `security-review`, `software-architecture`, `accessibility-review`, `git-workflow`, `software-testing`, v.v.): gọi theo đúng loại thay đổi.
+  - **Nguồn chính cho mẫu giao việc & điều phối song song:** [`.agents/skills/dispatching-parallel-agents/SKILL.md`](.agents/skills/dispatching-parallel-agents/SKILL.md) (mẫu 4 dòng, giữ nguyên *Allowed Files*, tiêu chí đạt và lệnh test; rút gọn phần lặp).
 - **Yêu cầu build APK:** Chỉ thực hiện biên dịch/build file APK khi có yêu cầu trực tiếp từ người dùng. Không tự động build sau mỗi lần sửa code trừ khi được yêu cầu.
 - **Yêu cầu push Git:** Chỉ thực hiện push code lên git khi người dùng có ghi chú rõ ràng yêu cầu: "hãy push lên git". Không tự động push sau mỗi lần sửa code hoặc commit.
 - **Giao diện độ khó Mini-game:** Tuyệt đối không gắn các icon/emoji không cần thiết (như 🌱, ⚡, 👑, v.v.) tại các mức độ (dễ, trung bình, khó / khởi động, tập trung, thử thách) trong các mini-games. Giữ nhãn tab và chế độ độ khó ở dạng văn bản tinh tế, chuyên nghiệp.
@@ -9,3 +13,11 @@
     - **Terminal nhận việc (`T1`, `T3`, `T4`, `T5`):** Tự động đọc `.agent/board.md`, lấy đúng danh sách task & *Allowed Files* của mình rồi **thực thi thẳng từ đầu đến cuối** (chạy `flutter analyze` / `flutter test` nghiệm thu), không dừng lại hỏi xác nhận trừ khi thiếu thông tin nghiêm trọng hoặc bị chặn bởi quyền hệ thống.
   - Luôn tuân thủ song song: **Android-only**, **chỉ sửa file trong *Allowed Files***, **không tự build APK**, **không tự `git push`**.
 - **Ràng buộc phạm vi Chatbot HocDi (`ADR-12`):** Chatbot chỉ được phép trả lời **Toán cấp 1 (Tiểu học lớp 1–5)** và **Tiếng Anh sơ cấp 1 (Pre-A1/A1)** cùng chào hỏi/hướng dẫn dùng ứng dụng. Tuyệt đối không nới lỏng rào chắn 3 lớp (`ChatScopeGuard` ở Client, Server Guard + Strict `SYSTEM_PROMPT` ở `supabase/functions/chat-tutor/index.ts`, và bộ test đối kháng); câu mơ hồ phải hỏi lại rõ môn Toán hay Tiếng Anh, câu ngoài phạm vi phải từ chối bằng mẫu chuẩn và tuyệt đối không trả lời kèm đáp án ngoài phạm vi.
+- **Quy ước tên gọi dự án (Bảo mật tên riêng nội bộ):** Tên riêng nội bộ (trùng tên thư mục gốc dự án) chỉ duy nhất chủ dự án được biết. Mọi agent, mọi terminal (`T1–T6`), mọi tin nhắn trao đổi giữa các agent, cũng như mọi tài liệu/báo cáo/slide/văn bản hướng ra ngoài **tuyệt đối không sử dụng hay nhắc tới tên riêng nội bộ đó** — chỉ được gọi bằng tên chính thức: **"XÂY DỰNG ỨNG DỤNG QUẢN LÝ HỌC TẬP TÍCH HỢP CÔNG NGHỆ OCR VÀ TRÒ CHƠI HÓA"** (hoặc gọi gọn là *"ứng dụng quản lý học tập tích hợp công nghệ OCR và trò chơi hóa"* / *"ứng dụng"*). Ngoại lệ duy nhất là đường dẫn hệ thống/git kỹ thuật khi bắt buộc phải thao tác file/lệnh máy tính (không tự ý đổi tên thư mục vật lý hay URL repo nếu chưa có lệnh riêng).
+- **Quy định lưu trữ & đặt tên hình ảnh báo cáo:**
+  - Mọi hình ảnh chụp từ ứng dụng và các hình ảnh liên quan phải lưu tại: `C:\Personal\Bản báo cáo\2. BAO CAO TOT NGHIEP\File nộp\img doantn\`.
+  - Mọi hình ảnh sơ đồ do agent tự tạo/vẽ (Use Case, Class Diagram, ERD, kiến trúc, biểu đồ…) phải đặt trong **1 thư mục con bên trong nó**: `C:\Personal\Bản báo cáo\2. BAO CAO TOT NGHIEP\File nộp\img doantn\sodo_agent\`.
+  - Mỗi file ảnh phải đặt tên rõ nghĩa theo đúng chức năng/màn hình (ví dụ `login.png` hoặc `dangnhap.png`, `usecase.png`, `class_diagram.png`, `erd.png`; tuyệt đối không chứa tên riêng nội bộ).
+- **Cập nhật file tóm tắt dự án ngoài repo:** Nguồn tóm tắt duy nhất cho agent mới nằm tại `C:\Users\nguye\.agents\quy-trinh-agent\project-brief-ung-dung-ocr.md`. Mỗi khi `T2` đóng một đợt task lớn hoặc thay đổi kiến trúc/tiến độ đáng kể, phải cập nhật ngắn gọn mục Tiến độ/Còn lại trong file đó (không tạo thêm file brief mới trong repo).
+
+- **Đồng bộ thiết kế hình ảnh và icon:** Trước khi thêm hoặc thay hình ảnh/icon, đối chiếu các vị trí dùng cùng chức năng và giữ thống nhất hình dáng, bảng màu, kiểu nét. HocDi dùng chung `lib/core/widgets/hocdi_avatar.dart` ở nút nổi, đầu khung chat, avatar tin nhắn và thẻ giới thiệu; không tạo biến thể hình dáng riêng lẻ.

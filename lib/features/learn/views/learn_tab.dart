@@ -1,4 +1,6 @@
+import '../../../core/widgets/hocdi_avatar.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/services/supabase_service.dart';
@@ -28,7 +30,7 @@ class LearnTab extends ConsumerWidget {
     final isLoggedIn = authState.status == AuthStatus.authenticated;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F9FD),
+      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,7 +54,7 @@ class LearnTab extends ConsumerWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0047AB).withValues(alpha: 0.35),
+                    color: const Color(0xFF0047AB).withValues(alpha: 0.12),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -87,7 +89,7 @@ class LearnTab extends ConsumerWidget {
                   SafeArea(
                     bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 26),
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
                       child: _buildGreetingHeader(
                         context,
                         username,
@@ -101,47 +103,29 @@ class LearnTab extends ConsumerWidget {
 
             // 2. MAIN CONTENT (BELOW HEADER)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // DAILY CHECK-IN CARD (Reminder State)
-                  if (isLoggedIn) ...[
-                    _buildCheckinCard(context, ref),
-                    const SizedBox(height: 24),
-                  ],
-
-                  _buildOcrScannerCard(context),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ScannedDocumentsScreen(),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
+                  LearningDashboardScreen(
+                    key: ValueKey('journey_${authState.email}'),
+                    embedded: true,
+                    studyTools: Column(
                       children: [
-                        Icon(Icons.folder_copy_outlined, size: 20),
-                        SizedBox(width: 8),
-                        Flexible(child: Text('Kho tài liệu học tập')),
+                        _buildDocumentTools(context),
+                        if (isLoggedIn) ...[
+                          const SizedBox(height: 12),
+                          _buildCheckinCard(context, ref),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  LearningDashboardScreen(
-                    key: ValueKey('journey_${authState.email}'),
-                    embedded: true,
-                  ),
-                  const SizedBox(height: 24),
-
                   // HOCDI AI COMPANION CARD
                   if (isLoggedIn) ...[
                     _buildHocDiCard(context, ref),
-                    const SizedBox(height: 16),
                   ],
 
-                  const SizedBox(height: 48),
                 ],
               ),
             ),
@@ -171,7 +155,11 @@ class LearnTab extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                greetingPrefix,
+                MediaQuery.textScalerOf(context).scale(15) > 18
+                    ? 'Xin chào,'
+                    : greetingPrefix,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.baloo2(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -252,83 +240,61 @@ class LearnTab extends ConsumerWidget {
   }
 
   /// HocDi AI Assistant Companion Card
-  Widget _buildOcrScannerCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFDBEAFE), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const OcrStudyScannerScreen()),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.document_scanner_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Quét Tài Liệu Học Tập (OCR)',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF191C1E),
-                        ),
-                      ),
-                      Text(
-                        'Lưu đề Toán để làm bài, tạo thẻ Tiếng Anh để ôn tập.',
-                        style: GoogleFonts.baloo2(
-                          fontSize: 12.5,
-                          color: const Color(0xFF64748B),
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 16,
-                  color: Color(0xFF2563EB),
-                ),
-              ],
+  Widget _buildDocumentTools(BuildContext context) {
+    Widget action(IconData icon, String label, Widget screen) {
+      return Expanded(
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: const Color(0xFF0047AB),
+            minimumSize: const Size(48, 72),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => screen),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.baloo2(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
+      );
+    }
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFDBEAFE)),
+      ),
+      child: Row(
+        children: [
+          action(
+            Icons.document_scanner_rounded,
+            'Quét tài liệu',
+            const OcrStudyScannerScreen(),
+          ),
+          Container(width: 1, height: 40, color: const Color(0xFFDBEAFE)),
+          action(
+            Icons.folder_open_rounded,
+            'Kho tài liệu',
+            const ScannedDocumentsScreen(),
+          ),
+        ],
       ),
     );
   }
@@ -337,15 +303,15 @@ class LearnTab extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.white, Color(0xFFF5F3FF)],
+          colors: [Colors.white, AppColors.background],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
+            color: AppColors.primary.withValues(alpha: 0.03),
             blurRadius: 20,
             offset: const Offset(0, 8),
             spreadRadius: -2,
@@ -358,31 +324,14 @@ class LearnTab extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFEFF6FF),
-                  border: Border.all(
-                    color: const Color(0xFF1E60D0).withValues(alpha: 0.25),
-                    width: 2.0,
-                  ),
-                ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'ImageFolder/Designer.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
+              const HocdiAvatar(size: 48),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'HocDi - Trợ Lý Học Tập 🤖',
+                      'HocDi - Trợ Lý Học Tập',
                       style: GoogleFonts.baloo2(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -430,7 +379,7 @@ class LearnTab extends ConsumerWidget {
           const SizedBox(height: 14),
           // Modern Action Button to open ChatPanel
           Container(
-            height: 48,
+            constraints: const BoxConstraints(minHeight: 48),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(9999),
               gradient: const LinearGradient(
@@ -464,12 +413,15 @@ class LearnTab extends ConsumerWidget {
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Trò chuyện cùng HocDi ngay',
-                      style: GoogleFonts.baloo2(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    Flexible(
+                      child: Text(
+                        'Trò chuyện với HocDi',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.baloo2(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -585,7 +537,8 @@ class _HeaderScoreBadgeState extends State<_HeaderScoreBadge> {
               ),
               const SizedBox(width: 6),
               Text(
-                '$points Điểm',
+                '$points',
+                semanticsLabel: '$points điểm',
                 style: GoogleFonts.baloo2(
                   color: const Color(0xFFB45309),
                   fontWeight: FontWeight.bold,

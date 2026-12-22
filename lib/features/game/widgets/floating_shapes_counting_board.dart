@@ -3,12 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 enum CountingShapeKind {
-  yellowStar('ngôi sao vàng', Color(0xFFF59E0B)),
-  blueCircle('hình tròn xanh', Color(0xFF1D4ED8)),
-  redTriangle('hình tam giác đỏ', Color(0xFFEF4444)),
-  blueSquare('hình vuông xanh', Color(0xFF1D4ED8)),
-  yellowCircle('hình tròn vàng', Color(0xFFFACC15)),
-  redDiamond('hình thoi đỏ', Color(0xFFEF4444));
+  yellowStar('ngôi sao', Color(0xFFF59E0B)),
+  blueCircle('hình tròn', Color(0xFF1D4ED8)),
+  redTriangle('hình tam giác', Color(0xFFEF4444)),
+  blueSquare('hình vuông', Color(0xFF1D4ED8)),
+  yellowCircle('hình tròn', Color(0xFFFACC15)),
+  redDiamond('hình thoi', Color(0xFFEF4444));
 
   final String viName;
   final Color color;

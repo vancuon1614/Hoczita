@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -11,6 +12,8 @@ import 'package:hoczita_app/core/theme/app_theme.dart';
 import 'package:hoczita_app/features/learn/models/scanned_document.dart';
 import 'package:hoczita_app/features/learn/services/scanned_document_service.dart';
 import 'package:hoczita_app/features/learn/services/custom_flashcard_service.dart';
+import 'package:hoczita_app/features/learn/services/math_evaluation_service.dart';
+import 'package:hoczita_app/features/learn/models/math_evaluation.dart';
 import 'package:hoczita_app/features/learn/views/learning_dashboard_screen.dart';
 import 'package:hoczita_app/features/learn/views/math_document_screen.dart';
 import 'package:hoczita_app/features/learn/views/scanned_document_detail_screen.dart';
@@ -43,6 +46,180 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     SupabaseService.instance.enableOfflineDemoMode();
   });
+
+  testWidgets('local evaluation does not save or overwrite student work', (
+    tester,
+  ) async {
+    final simple = ScannedDocument(
+      id: 'simple',
+      userId: 'demo_student',
+      title: 'Phép cộng',
+      subject: 'Toán học',
+      rawText: '2 + 3 = ?',
+      createdAt: DateTime(2026),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: MathDocumentScreen(document: simple)),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('math-document-work'));
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    final evaluate = find.byKey(const Key('evaluate-math-work'));
+    expect(tester.widget<FilledButton>(evaluate).onPressed, isNull);
+    await tester.enterText(field, '4');
+    await tester.pump();
+    await tester.ensureVisible(evaluate);
+    await tester.tap(evaluate);
+    await tester.pumpAndSettle();
+    expect(find.text('Cần xem lại'), findsOneWidget);
+    expect(find.textContaining('Kiểm tra nhanh trên máy'), findsOneWidget);
+    expect(await ScannedDocumentService.instance.getMathWork(simple), isEmpty);
+    expect(tester.widget<TextField>(field).controller!.text, '4');
+    await tester.enterText(field, '5');
+    await tester.pump();
+    expect(find.byKey(const Key('math-evaluation-result')), findsNothing);
+    await tester.ensureVisible(evaluate);
+    await tester.tap(evaluate);
+    await tester.pumpAndSettle();
+    expect(find.text('Đáp số đúng'), findsOneWidget);
+  });
+
+  for (final entry in {
+    'offline': 'Bài này cần trợ lý AI.',
+    'quota_exceeded': 'Bạn đã dùng hết lượt đánh giá AI hôm nay.',
+    'unauthorized': 'Phiên đăng nhập đã hết hạn.',
+    'service_unavailable': 'Chưa thể đánh giá bài làm.',
+  }.entries) {
+    testWidgets('evaluation error preserves work: ${entry.key}', (
+      tester,
+    ) async {
+      final service = MathEvaluationService(
+        userIdProvider: () => 'student',
+        offlineProvider: () => false,
+        remoteEvaluator: (_, _) async =>
+            throw MathEvaluationException(entry.key),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MathDocumentScreen(
+            document: document,
+            evaluationService: service,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('math-document-work'));
+      await tester.enterText(field, 'Em tính 6 × 3 = 18 bút.');
+      await tester.pump();
+      final evaluate = find.byKey(const Key('evaluate-math-work'));
+      await tester.ensureVisible(evaluate);
+      await tester.tap(evaluate);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        'Em tính 6 × 3 = 18 bút.',
+      );
+      expect(tester.widget<FilledButton>(evaluate).onPressed, isNotNull);
+    });
+  }
+
+  testWidgets(
+    'pending evaluation prevents duplicate submission and stale edits',
+    (tester) async {
+      final pending = Completer<Map<String, dynamic>>();
+      var calls = 0;
+      final service = MathEvaluationService(
+        userIdProvider: () => 'student',
+        offlineProvider: () => false,
+        remoteEvaluator: (_, _) {
+          calls++;
+          return pending.future;
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MathDocumentScreen(
+            document: document,
+            evaluationService: service,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('math-document-work'));
+      await tester.enterText(field, 'Em tính 6 × 3 = 18 bút.');
+      await tester.pump();
+      final evaluate = find.byKey(const Key('evaluate-math-work'));
+      await tester.ensureVisible(evaluate);
+      await tester.tap(evaluate);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(evaluate).onPressed, isNull);
+      expect(tester.widget<TextField>(field).enabled, false);
+      pending.complete({
+        'status': 'uncertain',
+        'isCorrect': null,
+        'expectedAnswer': null,
+        'feedback': 'Hãy kiểm tra lại đề được quét.',
+        'hint': 'Đề có hai câu khác nhau.',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Cần kiểm tra thêm'), findsOneWidget);
+      expect(find.textContaining('Nhận xét từ trợ lý AI'), findsOneWidget);
+      expect(calls, 1);
+    },
+  );
+
+  for (final size in [const Size(360, 640), const Size(390, 844)]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('assessment fits $size at text scale $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final service = MathEvaluationService(
+          userIdProvider: () => 'student',
+          offlineProvider: () => false,
+          remoteEvaluator: (_, _) async => {
+            'status': 'needs_review',
+            'isCorrect': false,
+            'expectedAnswer': '18 bút',
+            'feedback': 'Hãy kiểm tra lại phép tính và đơn vị trong bài làm.',
+            'hint': 'Mỗi hộp có 6 bút.',
+          },
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: MathDocumentScreen(
+              document: document,
+              evaluationService: service,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('math-document-work')),
+          '6 + 3 = 9 bút',
+        );
+        await tester.pump();
+        final button = find.byKey(const Key('evaluate-math-work'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('math-evaluation-result')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Cần xem lại'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('math header icons stay white over the global dark icon theme', (
     tester,

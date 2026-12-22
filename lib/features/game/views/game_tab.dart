@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_heading.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/animated_icon.dart';
 import '../../../core/services/supabase_service.dart';
 import '../constants/game_content.dart';
+import '../utils/game_rating_logic.dart';
 import 'multiple_choice_game_screen.dart';
 import 'memory_match_game_screen.dart';
 import 'math_crossword_game_screen.dart';
@@ -77,25 +79,19 @@ class _GameTabState extends ConsumerState<GameTab> {
       // Đồng bộ thêm từ Local Cache nếu offline hoặc chưa đăng nhập
       try {
         final prefs = await SharedPreferences.getInstance();
-        const codes = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'E01', 'E02', 'E03', 'E04', 'E05', 'E06'];
-        for (final code in codes) {
-          final localStars = prefs.getInt('hoczita_best_stars_$code') ?? 0;
-          if (localStars > (tempStarsMap[code] ?? 0)) {
-            tempStarsMap[code] = localStars;
+        const prefix = 'hoczita_best_stars_';
+        for (final key in prefs.getKeys()) {
+          if (!key.startsWith(prefix)) continue;
+          final gameName = key.substring(prefix.length);
+          final localStars = prefs.get(key);
+          if (localStars is int && localStars > (tempStarsMap[gameName] ?? 0)) {
+            tempStarsMap[gameName] = localStars;
           }
-        }
-        final bubbleStars = prefs.getInt('hoczita_best_stars_math_bubbles') ?? 0;
-        if (bubbleStars > (tempStarsMap['math_bubbles'] ?? 0)) {
-          tempStarsMap['math_bubbles'] = bubbleStars;
         }
       } catch (_) {}
 
       int getModeStars(String baseName) {
-        int starsCount = 0;
-        if ((tempStarsMap['${baseName}_easy'] ?? 0) == 3) starsCount++;
-        if ((tempStarsMap['${baseName}_medium'] ?? 0) == 3) starsCount++;
-        if ((tempStarsMap['${baseName}_hard'] ?? 0) == 3) starsCount++;
-        return starsCount;
+        return resolveGameModeStarRating(tempStarsMap, baseName);
       }
 
       final Map<String, int> starsMap = {
@@ -103,37 +99,21 @@ class _GameTabState extends ConsumerState<GameTab> {
         'memory_match': max(tempStarsMap['memory_match'] ?? 0, tempStarsMap['E02'] ?? 0),
         'picture_guess': max(tempStarsMap['picture_guess'] ?? 0, tempStarsMap['E03'] ?? 0),
         'counting': max(tempStarsMap['counting'] ?? 0, tempStarsMap['M01'] ?? 0),
-        'math_ops': max(tempStarsMap['math_ops'] ?? 0, tempStarsMap['M02'] ?? 0),
+        // M02 is a shared legacy key: leave it untouched, but do not attribute it
+        // to either Math Ops or Multiplication Table.
+        'math_ops': getModeStars('math_ops'),
         'comparison': max(tempStarsMap['comparison'] ?? 0, tempStarsMap['M03'] ?? 0),
         'math_crossword': max(getModeStars('math_crossword'), tempStarsMap['M04'] ?? 0),
         'english_crossword': max(getModeStars('english_crossword'), tempStarsMap['E04'] ?? 0),
         'word_scramble': max(getModeStars('word_scramble'), tempStarsMap['E05'] ?? 0),
         'magic_words': max(
-          getModeStars('magic_words') > 0 ? getModeStars('magic_words') : (tempStarsMap['magic_words'] ?? 0),
+          getModeStars('magic_words'),
           tempStarsMap['E06'] ?? 0,
         ),
         'magic_number_path': max(tempStarsMap['magic_number_path'] ?? 0, tempStarsMap['M06'] ?? 0),
-        'sudoku_medium': tempStarsMap['sudoku_medium'] ?? (tempStarsMap['sudoku_easy'] ?? (tempStarsMap['M05'] ?? 0)),
-        'multiplication_table': () {
-          int maxS = tempStarsMap['M02'] ?? 0;
-          for (final k in tempStarsMap.keys) {
-            if (k.startsWith('multiplication_table')) {
-              final s = tempStarsMap[k] ?? 0;
-              if (s > maxS) maxS = s;
-            }
-          }
-          return maxS;
-        }(),
-        'math_bubbles': () {
-          int maxS = 0;
-          for (final k in tempStarsMap.keys) {
-            if (k.startsWith('math_bubbles')) {
-              final s = tempStarsMap[k] ?? 0;
-              if (s > maxS) maxS = s;
-            }
-          }
-          return maxS;
-        }(),
+        'sudoku_medium': getModeStars('sudoku_medium'),
+        'multiplication_table': getModeStars('multiplication_table'),
+        'math_bubbles': getModeStars('math_bubbles'),
       };
 
       if (mounted) {
@@ -176,9 +156,11 @@ class _GameTabState extends ConsumerState<GameTab> {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Hệ thống Mini-Game',
-                style: GoogleFonts.baloo2(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              Flexible(
+                child: AppHeading(
+                  'Hệ thống Mini-Game',
+                  style: GoogleFonts.baloo2(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                ),
               ),
               const SizedBox(width: 8),
               Image.asset(
@@ -588,7 +570,7 @@ class _GameTabState extends ConsumerState<GameTab> {
                           Expanded(
                             child: Text(
                               title,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.baloo2(
                                 fontSize: 16,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/hocdi_avatar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,29 +13,39 @@ import '../services/chat_service.dart';
 List<InlineSpan> parseChatMarkdown(String text, TextStyle baseStyle) {
   if (text.isEmpty) return [TextSpan(text: '', style: baseStyle)];
 
-  final pattern = RegExp(r'(\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)');
+  final pattern = RegExp(
+    r'(\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)',
+  );
   final spans = <InlineSpan>[];
   var currentIndex = 0;
 
   for (final match in pattern.allMatches(text)) {
     if (match.start > currentIndex) {
-      spans.add(TextSpan(
-        text: text.substring(currentIndex, match.start),
-        style: baseStyle,
-      ));
+      spans.add(
+        TextSpan(
+          text: text.substring(currentIndex, match.start),
+          style: baseStyle,
+        ),
+      );
     }
 
     final token = match.group(0)!;
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
-      spans.add(TextSpan(
-        text: token.substring(2, token.length - 2),
-        style: baseStyle.copyWith(fontWeight: FontWeight.w700),
-      ));
-    } else if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
-      spans.add(TextSpan(
-        text: token.substring(1, token.length - 1),
-        style: baseStyle.copyWith(fontStyle: FontStyle.italic),
-      ));
+      spans.add(
+        TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: baseStyle.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
+    } else if (token.startsWith('*') &&
+        token.endsWith('*') &&
+        token.length > 2) {
+      spans.add(
+        TextSpan(
+          text: token.substring(1, token.length - 1),
+          style: baseStyle.copyWith(fontStyle: FontStyle.italic),
+        ),
+      );
     } else {
       spans.add(TextSpan(text: token, style: baseStyle));
     }
@@ -42,10 +53,7 @@ List<InlineSpan> parseChatMarkdown(String text, TextStyle baseStyle) {
   }
 
   if (currentIndex < text.length) {
-    spans.add(TextSpan(
-      text: text.substring(currentIndex),
-      style: baseStyle,
-    ));
+    spans.add(TextSpan(text: text.substring(currentIndex), style: baseStyle));
   }
 
   return spans;
@@ -82,32 +90,47 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isLoading = false;
+  bool _showSuggestions = false;
   String? _speakingMessageId;
 
   @override
   void initState() {
     super.initState();
     TtsService.instance.isSpeakingNotifier.addListener(_onTtsSpeakingChanged);
+    _loadDailySuggestions();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToBottom();
       final prompt = widget.initialPrompt?.trim();
       if (prompt != null && prompt.isNotEmpty) {
-        _handleSendMessage(prompt);
+        _handleSendMessage(predefinedText: prompt);
       }
     });
   }
 
   void _onTtsSpeakingChanged() {
-    if (!TtsService.instance.isSpeakingNotifier.value && mounted && _speakingMessageId != null) {
+    if (!TtsService.instance.isSpeakingNotifier.value &&
+        mounted &&
+        _speakingMessageId != null) {
       setState(() {
         _speakingMessageId = null;
       });
     }
   }
 
+  Future<void> _loadDailySuggestions() async {
+    try {
+      final show = await ChatService.instance.claimDailySuggestions();
+      if (mounted) setState(() => _showSuggestions = show);
+    } catch (error) {
+      debugPrint('Unable to load daily chat suggestions: $error');
+    }
+  }
+
   @override
   void dispose() {
-    TtsService.instance.isSpeakingNotifier.removeListener(_onTtsSpeakingChanged);
+    TtsService.instance.isSpeakingNotifier.removeListener(
+      _onTtsSpeakingChanged,
+    );
     TtsService.instance.stopAll();
     _textController.dispose();
     _scrollController.dispose();
@@ -126,7 +149,10 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
     });
   }
 
-  Future<void> _handleSendMessage([String? predefinedText]) async {
+  Future<void> _handleSendMessage({
+    String? predefinedText,
+    bool isQuickSuggestion = false,
+  }) async {
     final text = (predefinedText ?? _textController.text).trim();
     if (text.isEmpty || _isLoading) return;
 
@@ -157,18 +183,21 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
         message: text,
         context: currentContext,
         history: priorHistory,
+        isQuickSuggestion: isQuickSuggestion,
       );
 
       if (mounted) {
-        ref.read(chatHistoryProvider.notifier).addMessage(
-          ChatMessage(
-            id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
-            text: replyResult.text,
-            isUser: false,
-            timestamp: DateTime.now(),
-            attachedVocab: replyResult.attachedVocab,
-          ),
-        );
+        ref
+            .read(chatHistoryProvider.notifier)
+            .addMessage(
+              ChatMessage(
+                id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+                text: replyResult.text,
+                isUser: false,
+                timestamp: DateTime.now(),
+                attachedVocab: replyResult.attachedVocab,
+              ),
+            );
         setState(() {
           _isLoading = false;
         });
@@ -176,14 +205,17 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
       }
     } catch (e) {
       if (mounted) {
-        ref.read(chatHistoryProvider.notifier).addMessage(
-          ChatMessage(
-            id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
-            text: 'Xin lỗi bạn, mạng đang hơi chập chờn. Bạn thử hỏi lại lần nữa nhé! 🔄',
-            isUser: false,
-            timestamp: DateTime.now(),
-          ),
-        );
+        ref
+            .read(chatHistoryProvider.notifier)
+            .addMessage(
+              ChatMessage(
+                id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+                text:
+                    'Xin lỗi bạn, mạng đang hơi chập chờn. Bạn thử hỏi lại lần nữa nhé.',
+                isUser: false,
+                timestamp: DateTime.now(),
+              ),
+            );
         setState(() {
           _isLoading = false;
         });
@@ -194,19 +226,13 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
 
   String _getContextDisplayName(ChatContext? context) {
     if (context?.screenName == 'flashcard_study') {
-      return 'Trợ giúp: Thẻ Từ Vựng 📚';
+      return 'Trợ giúp: Thẻ Từ Vựng';
     }
     return 'Gia sư Tiếng Anh & Toán Học';
   }
 
   List<String> _getQuickSuggestions(ChatContext? context) {
-    return const [
-      '📖 Nghĩa từ con mèo là gì?',
-      '🚀 Từ vựng chủ đề vũ trụ',
-      '🌊 Động vật dưới biển bằng tiếng Anh',
-      '🧮 Phép cộng là gì?',
-      '✨ Gửi lời động viên',
-    ];
+    return ChatService.quickSuggestions;
   }
 
   @override
@@ -230,27 +256,16 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               boxShadow: [
-                BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
               ],
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF0047AB), width: 1.5),
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'ImageFolder/Designer.png',
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
+                const HocdiAvatar(size: 44),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -276,7 +291,10 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                   tooltip: 'Xóa lịch sử chat',
                   onPressed: () {
                     TtsService.instance.stopAll();
@@ -285,7 +303,10 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -314,20 +335,27 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                   const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF2563EB),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     'HocDi đang suy nghĩ...',
-                    style: GoogleFonts.baloo2(fontSize: 13.5, color: const Color(0xFF64748B)),
+                    style: GoogleFonts.baloo2(
+                      fontSize: 13.5,
+                      color: const Color(0xFF64748B),
+                    ),
                   ),
                 ],
               ),
             ),
 
           // 3. GỢI Ý CÂU HỎI NHANH (QUICK SUGGESTIONS)
-          if (suggestions.isNotEmpty && !_isLoading)
+          if (_showSuggestions && suggestions.isNotEmpty && !_isLoading)
             SizedBox(
+              key: const ValueKey('chat-quick-suggestions'),
               height: 40,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
@@ -337,14 +365,24 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ActionChip(
+                      key: ValueKey('chat-quick-suggestion-$index'),
                       label: Text(
                         suggestions[index],
-                        style: GoogleFonts.baloo2(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF1D4ED8)),
+                        style: GoogleFonts.baloo2(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF1D4ED8),
+                        ),
                       ),
                       backgroundColor: const Color(0xFFEFF6FF),
                       side: BorderSide(color: Colors.blue.shade200),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      onPressed: () => _handleSendMessage(suggestions[index]),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      onPressed: () => _handleSendMessage(
+                        predefinedText: suggestions[index],
+                        isQuickSuggestion: true,
+                      ),
                     ),
                   );
                 },
@@ -364,7 +402,11 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
             decoration: const BoxDecoration(
               color: Colors.white,
               boxShadow: [
-                BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, -2)),
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 4,
+                  offset: Offset(0, -2),
+                ),
               ],
             ),
             child: Row(
@@ -378,10 +420,16 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
                       controller: _textController,
-                      style: GoogleFonts.baloo2(fontSize: 15, color: const Color(0xFF1E293B)),
+                      style: GoogleFonts.baloo2(
+                        fontSize: 15,
+                        color: const Color(0xFF1E293B),
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Hỏi HocDi về bài học...',
-                        hintStyle: GoogleFonts.baloo2(fontSize: 15, color: const Color(0xFF94A3B8)),
+                        hintStyle: GoogleFonts.baloo2(
+                          fontSize: 15,
+                          color: const Color(0xFF94A3B8),
+                        ),
                         border: InputBorder.none,
                       ),
                       onSubmitted: (_) => _handleSendMessage(),
@@ -401,7 +449,11 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                       ),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.send_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                 ),
               ],
@@ -505,13 +557,21 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                 width: 56,
                 height: 56,
                 color: const Color(0xFFEFF6FF),
-                child: const Icon(Icons.image_outlined, color: Color(0xFF93C5FD), size: 22),
+                child: const Icon(
+                  Icons.image_outlined,
+                  color: Color(0xFF93C5FD),
+                  size: 22,
+                ),
               ),
               errorWidget: (context, url, error) => Container(
                 width: 56,
                 height: 56,
                 color: const Color(0xFFEFF6FF),
-                child: const Icon(Icons.menu_book_rounded, color: Color(0xFF60A5FA), size: 24),
+                child: const Icon(
+                  Icons.menu_book_rounded,
+                  color: Color(0xFF60A5FA),
+                  size: 24,
+                ),
               ),
             ),
           ),
@@ -529,7 +589,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                     height: 1.2,
                   ),
                 ),
-                if (vocab.transcription != null && vocab.transcription!.isNotEmpty)
+                if (vocab.transcription != null &&
+                    vocab.transcription!.isNotEmpty)
                   Text(
                     vocab.transcription!,
                     style: GoogleFonts.baloo2(
@@ -587,25 +648,13 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'ImageFolder/Designer.png',
-                  width: 32,
-                  height: 32,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
+            const HocdiAvatar(size: 32),
             const SizedBox(width: 8),
           ],
           Flexible(
@@ -647,7 +696,10 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                         onTap: () => _toggleSpeakMessage(msg),
                         borderRadius: BorderRadius.circular(14),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: isSpeaking
                                 ? const Color(0xFFDBEAFE)
@@ -658,7 +710,9 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                isSpeaking ? Icons.stop_rounded : Icons.volume_up_rounded,
+                                isSpeaking
+                                    ? Icons.stop_rounded
+                                    : Icons.volume_up_rounded,
                                 size: 15,
                                 color: isSpeaking
                                     ? const Color(0xFF1D4ED8)
