@@ -61,7 +61,16 @@
 | **T-48** | Commit đợt `T-29`..`T-42` + `flutter_ci.yml` & Push lên `origin/main` kích hoạt GitHub Actions | `High` | `dev1` (T1) | `DONE` | Đã commit `91db688` và push sạch lên `origin/main` & `origin/ban-tam-thoi` (không force, giữ `chat-tutor/index.ts` & `supabase/.temp/*` ngoài commit). **GitHub Actions CI (`runs/49991128007`): `SUCCESS`, `227/227 PASS`, `0` analyze issues** (khớp 100% local & `T-47`). Từ nay áp dụng quy trình Tiền kiểm qua PR. |
 | **T-49** | Tạo bộ Slide PowerPoint bảo vệ đồ án `.pptx` từ sản phẩm thực tế hiện tại | `High` | `docs` (T4) | `DONE` | Đã tạo `Slide_BaoVe_HocZiTa_NguyenVanCuong.pptx` (`2,75 MB`): kiểm chứng `python-pptx` PASS 100% (`13` slide `16:9`, Cobalt `#0047AB`/`#F8FAFC`, nhúng đủ 8 ảnh Android 15 thật đúng tỉ lệ `1344×2992`, `13/13` slide có Speaker Notes `0:00–10:00`, `0` từ khóa công ty, không sửa repo/`.docx`). |
 | **T-50** | Thiết lập ràng buộc phạm vi tuyệt đối Chatbot HocDi (chỉ Toán cấp 1 & Tiếng Anh sơ cấp 1 theo `ADR-12`) | `High` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `uiux` QA **PASS 100%**: `0` analyze issues, **365/365 PASS**, `git diff --check` exit 0; đủ 3 lớp `ADR-12` (đúng 2 câu mẫu, chặn trước offline & trước quota/LLM, `temperature: 0.3`, chống bypass Unicode/CJK/XML/INST, giữ `GEMINI_ENABLED`). Chờ lệnh push nhánh phụ/PR & deploy `chat-tutor`. |
-| **T-51** | Push nhánh phụ `feat/chat-scope-guard` mở PR vào `main` (tiền kiểm CI) & Deploy lại `chat-tutor` lên Supabase Production | `High` | `dev1` (T1) | `IN_PROGRESS` | Đã có xác nhận người dùng: tách nhánh phụ `feat/chat-scope-guard` (KHÔNG push thẳng `main`), commit `T-50` + `ADR-12`, push nhánh phụ mở PR vào `main` chờ `Flutter CI / Analyze and test` xanh, và deploy `chat-tutor` kèm kiểm chứng live HTTP `401`. |
+| **T-51** | Push nhánh phụ `feat/chat-scope-guard` mở PR vào `main` (tiền kiểm CI) & Deploy lại `chat-tutor` lên Supabase Production | `High` | `dev1` (T1) | `DONE` | Commit `f9b71e5` trên `feat/chat-scope-guard` → **PR #3** (`pull/3`) **CI XANH (`SUCCESS`, `365/365 PASS` — `runs/50028621339`)** khớp QA `uiux` trên cùng commit; **Production `chat-tutor` v52 ACTIVE (`verify_jwt=true`, live HTTP `401`)**. Đủ điều kiện Merge PR #3 vào `main`. |
+| **T-52** | Chụp toàn bộ giao diện hệ thống trên Android 15 (`Pixel_9_Pro_XL`) + đặt tên file chuẩn & `manifest.json` cho T4 | `High` | `DEV-BUS` (`t6. Dev bus`) | `DONE` | Hoàn tất **57 ảnh PNG `1344×2992`** (`01_login.png`..`57_guest_access_restriction.png`, sạch PII, không trùng) + `manifest.json` khớp 100% tại `build/report-screenshots-full/`; đã báo T4 (`wA:p4`) & giải phóng ADB (0 sửa code/docs). |
+| **T-53** | Chuẩn hóa `BaoCaoTN_NguyenVanCuong_BanTam.docx` theo QĐ `925/QĐ-ĐHTDM` & QĐ `1841/QĐ-ĐHTDM` + bổ sung sơ đồ UML/ERD & toàn bộ ảnh giao diện | `High` | `docs` (T4) | `DONE` | Hoàn tất Đợt 1 + Đợt 2 trực tiếp trên 1 file duy nhất `BaoCaoTN_NguyenVanCuong_BanTam.docx` (`15.96 MB`): **`18.556` từ**, **`22` hình** (5 sơ đồ Ch3 300 DPI + 17 cặp Hình 4.1–4.17 với 34 ảnh Android 15 thật từ `T-52`), `52` media, giải thích TRƯỚC mỗi hình, chuẩn QĐ `925` & `1841` STT 120, APA 6th, hiệu đính `MathDocumentScreen` & `CustomOcrGameHubScreen`, đồng bộ `ADR-12` (`365/365 PASS`), `0` từ khóa công ty. |
+| **T-54** | Việt hóa đồng bộ 100% toàn bộ giao diện Mini-game Sudoku (`sudoku_lobby_screen` & `sudoku_game_screen`) | `Medium` | `dev1` (T1) | `DONE` | Đã hoàn tất Việt hóa & 8 widget test mới. |
+| **T-65** | Chuẩn hóa gợi ý HocDi (trả lời đủ chip, ẩn sau lần đầu mỗi ngày, gỡ emoji thừa) & lời văn cảnh báo đa chủ đề lịch sự | `High` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `T3` QA **PASS** (`304/304` targeted, `git diff --check` exit 0, `515/515` full từ `dev1`, giữ nguyên `ADR-12`). |
+| **T-66** | Đánh giá bài làm Tài liệu Toán (`MathDocumentScreen`): local trước + cache `userId` + Edge Function riêng `math-evaluate` (`Gemini` chính → API dự phòng, tiết kiệm `7.5M` token) | `High` | `dev1` (T1) | `IN_REVIEW` | Code xong 8 *Allowed Files*; `20/20` widget PASS, `41` mock + `168` `ADR-12` PASS, `analyze 0`, hash guard/chat-tutor nguyên. Chờ `dev2` (`wA:p5`) ổn định `learning_dashboard_screen.dart` & `learning_goal_weakness_test.dart` để full suite PASS. |
+| **T-67** | Sửa lỗi Bảng cửu chương Dễ/TB hiển thị `q.formulaHeader` thay vì `q.questionText` làm mất phép tính + widget regression 3 mức độ | `High` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `T3` QA **PASS** (`16/16` từ `dev1`, `304/304` targeted từ `T3`, không overflow `360/390dp` scale `1.0/1.3`, minHeight `48dp`, WCAG 2.1 AA). |
+| **T-68** | Sửa 3 lỗi tính sao cốt lõi (#1 bỏ `stars: 0` ở 4 game giải đố, #2 tách sao `M02` / `sudoku_medium` / `getModeStars` trên `GameTab`, #3 sửa `\|\|`→`&&` ở `resolveWendStarRating`) | `High` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `T3` QA **PASS** (9 file, `0` analyze issues, `60/60 PASS` = `48/48` + `12/12`, scoped `git diff --check` exit 0). |
+| **T-69** | Áp dụng mẫu `onthe.html` cho Ôn thẻ nhanh (Flashcard OCR) + widget ảnh dùng chung `custom_flashcard_image.dart` (`BoxFit.contain`, local → Storage) | `High` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `T3` QA **PASS** (5 file, `0` analyze issues, `16/16` test `T-69` PASS, scoped `git diff --check` exit 0; tách riêng 1 fail cũ Memory Match ngoài phạm vi). |
+| **T-70** | Cập nhật UI **Daily Check-in** theo ảnh mẫu (bỏ Gợi ý, current streak màu đỏ + icon lửa, giữ `GameCountUpTimer`, palette pastel, dock 2 nút Undo/Reset) | `Medium` | `dev1` (T1) + `uiux` (T3 QA) | `DONE` | `T3` QA **PASS** (2 file, `0` analyze issues, `8/8 PASS` `360×640`/`390×844` scale `1.0/1.3`, `git diff --check` exit 0). |
 
 ---
 
@@ -338,3 +347,77 @@
   - Lưu/đọc/cập nhật lịch học theo `userId` hoạt động ổn định; logic kiểm tra *"đến giờ học hôm nay & chưa hoàn thành mục tiêu"* có unit test bao phủ đầy đủ các nhánh (đúng thứ, sai thứ, trước giờ, đến giờ, đã xong mục tiêu).
   - UI `StudyScheduleSheet` & banner nhắc học đạt WCAG 2.1 AA, không overflow ở `360–390dp`.
   - `flutter analyze --no-pub lib test` 0 issues, toàn bộ `flutter test --no-pub` PASS 100%.
+
+### [T-65] Chuẩn hóa gợi ý Chatbot HocDi & lời văn cảnh báo đa chủ đề
+- **Mức độ:** `High` | **Owner:** `dev1` (T1) + `uiux` (T3 QA) | **Trạng thái:** `DONE`
+- **Allowed Files:** `lib/features/chat/views/chat_panel.dart`, `lib/features/chat/services/chat_service.dart`, `test/chat_offline_ui_test.dart`, `test/chat_service_and_markdown_test.dart`
+- **Ràng buộc bắt buộc:** Giữ nguyên rào chắn 3 lớp `ADR-12`; không sửa `lib/features/chat/services/chat_scope_guard.dart` hay `supabase/functions/chat-tutor/index.ts`. Android-only, không build APK, không `git push`.
+- **Yêu cầu kỹ thuật:**
+  1. **Mục đề xuất luôn trả lời:** Bỏ toàn bộ emoji khỏi `_getQuickSuggestions`; bỏ `'Phép cộng là gì?'` và `'✨ Gửi lời động viên'`, chuẩn hóa lại nội dung để 100% `inScope` rõ môn học: `'Nghĩa từ con mèo trong tiếng Anh'`, `'Từ vựng tiếng Anh chủ đề vũ trụ'`, `'Động vật dưới biển bằng tiếng Anh'`, `'5 + 3 bằng mấy?'`. Thêm tham số tùy chọn `bool isQuickSuggestion = false` ở `ChatService.sendMessage(...)` (và `_conversationTurn`/`_prepareStudyTurn`); khi `isQuickSuggestion == true`, cập nhật đúng môn theo chip và trả lời ngay mà không kích hoạt cảnh báo đổi chủ đề.
+  2. **Cảnh báo đa chủ đề nhẹ nhàng, lịch sự:** Viết lại `ChatService.topicWarning` (bỏ `!!`, bỏ giọng gắt) và `lockedReply` theo văn phong nhẹ nhàng, tôn trọng:
+     - `topicWarning`: `'Mình thấy bạn đang hỏi xen kẽ nhiều chủ đề khác nhau. Bạn vui lòng chọn một môn học trước (Toán cấp 1 hoặc Tiếng Anh cơ bản) để HocDi hỗ trợ bạn tốt nhất nhé.'`
+     - `lockedReply`: `'Bạn đã chuyển chủ đề khá nhiều lần rồi, mình xin phép tạm nghỉ một chút (khoảng $minutes phút) rồi mình cùng tiếp tục học Toán cấp 1 hoặc Tiếng Anh cơ bản nhé.'`
+  3. **Gợi ý chỉ xuất hiện lần đầu mỗi ngày:** Dùng `SharedPreferences` với key cô lập theo `userId`: `chat_suggestions_last_shown_date_v1:${Uri.encodeComponent(userId)}` (định dạng `YYYY-MM-DD` theo giờ local). Lần mở đầu tiên trong ngày hiển thị thanh gợi ý suốt phiên mở đó và lưu ngày hôm nay; các lần mở tiếp theo trong cùng ngày ẩn thanh gợi ý; sang ngày mới tự hiển thị lại. Cho phép tiêm `DateTime Function()? nowProvider` (hoặc tương đương) để test ổn định.
+  4. **Hạn chế icon/emoji thừa:** Bỏ emoji thừa trong `_getQuickSuggestions`, `_getContextDisplayName` (`'Trợ giúp: Thẻ Từ Vựng'`) và thông báo lỗi mạng (`'Xin lỗi bạn, mạng đang hơi chập chờn. Bạn thử hỏi lại lần nữa nhé.'`). Giữ các icon điều khiển thiết yếu (xóa, đóng, gửi, nghe đọc/dừng đọc).
+- **Tiêu chí nghiệm thu (AC):**
+  - Bấm lần lượt từng mục đề xuất (kể cả chuyển qua lại giữa Toán & Tiếng Anh qua chip) đều nhận câu trả lời nội dung học tập, không bị hỏi lại câu mơ hồ và không dính cảnh báo đổi chủ đề.
+  - Hỏi tự do xen kẽ nhiều chủ đề vẫn bị chặn và nhận cảnh báo lịch sự (không `!!`), không nới lỏng `ADR-12`.
+  - Mở `ChatPanel` lần 1 trong ngày thấy thanh gợi ý; đóng mở lại lần 2 cùng ngày thì ẩn; sang ngày mới (hoặc đổi tài khoản `userId` chưa hiện hôm nay) thấy lại.
+  - Không còn emoji thừa ở chip gợi ý, subtitle header và thông báo lỗi mạng.
+  - `flutter analyze --no-pub lib test` đạt `0 issues`; `flutter test --no-pub` PASS 100%; `git diff --check` exit 0.
+
+### [T-66] Đánh giá bài làm Tài liệu Toán (`MathDocumentScreen`)
+- **Mức độ:** `High` | **Owner:** `dev1` (T1) | **Trạng thái:** `TODO`
+- **Allowed Files:** `lib/features/learn/models/math_evaluation.dart` (mới), `lib/features/learn/services/math_evaluation_service.dart` (mới), `lib/features/learn/views/math_document_screen.dart`, `supabase/functions/math-evaluate/index.ts` (mới), `supabase/migrations/20261221_math_eval_quota.sql` (tùy chọn, chỉ file local), `test/math_document_test.dart`, `test/math_evaluation_service_test.dart` (mới), `test/ocr_math_auto_answer_test.dart` (chỉ sửa case route Toán theo hành vi mới T-66; giữ nguyên unit parser)
+- **Ràng buộc bắt buộc:** Giữ nguyên `ADR-12` (chỉ Toán cấp 1 / lớp 1–5); không sửa `lib/features/chat/services/chat_scope_guard.dart` hay `supabase/functions/chat-tutor/index.ts`. Không deploy, không chạy migration live, không commit/push, không build APK.
+- **Yêu cầu kỹ thuật:**
+  1. Tách gợi ý mẫu (`CustomFlashcardService.suggestMathAnswer`) khỏi ô nhập `Bài làm` khi chưa lưu (để trống ô `Bài làm`, gợi ý mẫu hiển thị riêng dạng tham khảo khi bấm xem).
+  2. Đánh giá 3 tầng tiết kiệm ngân sách `7.5M` token: (a) local evaluator cho bài đơn giản 1 dòng (`0` token), (b) cache `SharedPreferences` theo `userId` + hash `(rawText, studentWork)`, (c) chỉ gọi Edge Function `math-evaluate` khi bài không giải được cục bộ.
+  3. Tạo Edge Function riêng `supabase/functions/math-evaluate/index.ts`: JWT auth (`401` nếu thiếu/sai), kiểm tra phạm vi Toán lớp 1–5 + chống prompt injection/input quá dài, quota ngày (tùy chọn migration SQL local), **Gemini chính** → **API dự phòng** (OpenAI-compatible) chỉ khi lỗi 429/5xx/timeout/network hoặc hết quota; prompt gọn JSON + `maxOutputTokens` thấp + temperature `0.1–0.2`.
+  4. UI `MathDocumentScreen`: nút *Đánh giá bài làm*, thẻ kết quả sạch emoji thừa, thể hiện rõ nguồn (kiểm tra nhanh trên máy / trợ lý AI), xử lý offline/429/lỗi rõ ràng, đạt WCAG 2.1 AA, không overflow `360–390dp`.
+- **Tiêu chí nghiệm thu (AC):**
+  - Tài liệu chưa lưu bài làm mở ra có ô `Bài làm` trống (không tự điền đáp án mẫu).
+  - Bài tính 1 dòng đơn giản đánh giá ngay trên máy (`0` HTTP call); chấm lại cùng nội dung lấy từ cache `userId`.
+  - Bài phức tạp gọi `math-evaluate`, phản hồi chuẩn hóa Đúng/Cần xem lại/Gợi ý, không lộ key/secret.
+  - `flutter analyze --no-pub lib test` (`0 issues`), `flutter test --no-pub` PASS 100%, `git diff --check` exit 0, hash `chat_scope_guard.dart` & `chat-tutor/index.ts` giữ nguyên.
+
+### [T-67] Sửa lỗi hiển thị câu hỏi Bảng cửu chương Dễ & Trung bình
+- **Mức độ:** `High` | **Owner:** `dev1` (T1) + `uiux` (T3 QA) | **Trạng thái:** `DONE`
+- **Allowed Files:** `lib/features/game/views/multiplication_table_game_screen.dart`, `test/multiplication_table_screen_test.dart` (mới)
+- **Nguyên nhân:** Tại `multiplication_table_game_screen.dart:1260-1266`, nhánh không phải Khó ưu tiên `q.formulaHeader` (non-empty) thay vì `q.questionText`, làm mất toàn bộ phép tính ở mức Dễ/Trung bình.
+- **Yêu cầu:**
+  1. Hiển thị đúng `q.questionText` cho cả Dễ & Trung bình (giữ `q.formulaHeader` làm nhãn phụ nhỏ nếu cần).
+  2. Giữ hướng dẫn ngắn gọn cho Trung bình; không gắn emoji vào nhãn độ khó; giữ WCAG 2.1 AA, không overflow ở `360×640` / `390×844` (textScale `1.0` & `1.3`).
+  3. Viết widget regression test `test/multiplication_table_screen_test.dart` cho cả 3 mức độ (Dễ, Trung bình, Khó).
+- **Tiêu chí nghiệm thu (AC):**
+  - `flutter analyze --no-pub lib/features/game/views/multiplication_table_game_screen.dart test/multiplication_table_screen_test.dart` (`0 issues`).
+  - `flutter test --no-pub test/multiplication_question_generator_test.dart test/multiplication_table_screen_test.dart` PASS 100%.
+  - Scoped `git diff --check` exit 0. Không build APK, không commit/push.
+
+### [T-68] Sửa 3 lỗi tính sao cốt lõi (#1, #2, #3)
+- **Mức độ:** `High` | **Owner:** `dev1` (T1) + `uiux` (T3 QA) | **Trạng thái:** `DONE`
+- **Allowed Files:** `lib/features/game/utils/game_rating_logic.dart`, `lib/features/game/views/english_crossword_game_screen.dart`, `lib/features/game/views/math_crossword_game_screen.dart`, `lib/features/game/views/magic_words_game_screen.dart`, `lib/features/game/views/memory_match_game_screen.dart`, `lib/features/game/views/game_tab.dart`, `test/game_rating_logic_test.dart`, `lib/features/game/views/multiplication_table_game_screen.dart` (chỉ đổi lưu `'multiplication_table'`), `lib/features/game/views/multiple_choice_game_screen.dart` (chỉ đổi lưu `'math_ops'`)
+- **Yêu cầu:**
+  1. Sửa `resolveWendStarRating` dòng `40-41`: đổi `||` → `&&`; thêm `resolveMemoryMatchStarRating({required int pairCount, required int wrongFlips})` (3⭐: `<= (pairCount * 0.5).floor()`, 2⭐: `<= (pairCount * 1.25).floor()`, còn lại 1⭐).
+  2. Thay `stars: 0` tại 4 game không có 10 câu (`english_crossword`, `math_crossword`, `magic_words` dùng `resolveWendStarRating`; `memory_match` dùng `resolveMemoryMatchStarRating`).
+  3. Sửa `game_tab.dart`: tách key `multiplication_table` khỏi `math_ops` (`M02`), bỏ fallback `sudoku_medium` sang `sudoku_easy`/`M05`, chuẩn hóa `getModeStars`.
+  4. Thêm unit test cho `resolveWendStarRating`, `resolveZipStarRating`, `resolveMemoryMatchStarRating` trong `test/game_rating_logic_test.dart`.
+- **Tiêu chí nghiệm thu (AC):**
+  - Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/game_rating_logic_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push. Kiểm thử độc lập giao `T3` + GitHub Actions CI.
+
+### [T-69] Áp dụng mẫu `onthe.html` cho Ôn thẻ nhanh & sửa ảnh minh họa thẻ OCR
+- **Mức độ:** `High` | **Owner:** `dev1` (T1) + `uiux` (T3 QA) | **Trạng thái:** `DONE`
+- **Đầu vào:** `C:/Users/nguye/Downloads/onthe.html`
+- **Allowed Files:** `lib/features/learn/views/widgets/custom_flashcard_image.dart` (mới), `lib/features/learn/views/scanned_document_detail_screen.dart`, `lib/features/game/views/custom_ocr_game_hub_screen.dart`, `test/custom_ocr_game_hub_test.dart`, `test/custom_flashcard_image_test.dart` (mới)
+- **Yêu cầu:**
+  1. Tạo widget dùng chung `custom_flashcard_image.dart` (`BoxFit.contain`, local file → Storage signed URL khi local mất/lỗi, tải gọn, loading/error sạch, không emoji).
+  2. Thay vùng `height: 110` + `BoxFit.cover` cắt ảnh ở `scanned_document_detail_screen.dart` bằng `custom_flashcard_image.dart`.
+  3. Áp dụng mẫu `onthe.html` cho `_OcrFlashcardSpeedRunScreen` (`#F4F9FC`, `#0047AB`, font `Baloo 2`, thanh tiến độ theo số thẻ thực, thẻ lớn kèm ảnh giữ tỉ lệ, badge trạng thái, *Cần ôn lại* / *Đã thuộc* ngang bằng, *Thẻ tiếp* full width); giữ SRS/XP/route, WCAG 2.1 AA, không overflow `360×640`/`390×844` (textScale `1.0`/`1.3`).
+- **Tiêu chí nghiệm thu (AC):** Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/custom_ocr_game_hub_test.dart test/custom_flashcard_image_test.dart` PASS 100%, scoped `git diff --check` exit 0. Không build APK, không commit/push. Kiểm thử độc lập giao `T3` + GitHub Actions CI.
+
+### [T-70] Cập nhật UI màn hình Daily Check-in theo ảnh mẫu
+- **Mức độ:** `Medium` | **Owner:** `dev1` (T1) + `uiux` (T3 QA) | **Trạng thái:** `DONE`
+- **Đầu vào:** `C:/Users/nguye/AppData/Local/Temp/codex-clipboard-t4M7hq.png`
+- **Allowed Files:** `lib/features/game/views/daily_checkin_game_screen.dart`, `test/daily_checkin_game_screen_test.dart` (mới)
+- **Yêu cầu:** Bỏ *Gợi ý*; lấy `current streak` qua `CheckinLogic.calculateStreak(checkedDates, today)` từ `ref.watch(checkinProvider)` (không lấy `best`); icon lửa + toàn bộ chữ/số streak màu đỏ; giữ `GameCountUpTimer` chuẩn; palette pastel & bố cục giống ảnh (chip queen/streak, board gọn, dock 2 nút Undo/Reset). Không sửa provider/backend/generator/logic/lưu điểm.
+- **Tiêu chí nghiệm thu (AC):** Scoped `flutter analyze --no-pub` (`0 issues`), `flutter test --no-pub test/daily_checkin_game_screen_test.dart` PASS 100% (`360×640`/`390×844` scale `1.0`/`1.3`, `current != best`, Undo/Reset, không *Gợi ý*, `GameCountUpTimer`), scoped `git diff --check` exit 0. Không build APK, không commit/push. Kiểm thử độc lập giao `T3` + GitHub Actions CI.

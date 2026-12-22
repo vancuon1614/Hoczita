@@ -74,6 +74,7 @@ class CustomFlashcardService {
     String cardId, {
     required bool remembered,
     DateTime? now,
+    bool forceUnmasteredOnWrong = false,
   }) {
     final key = _scopedCacheKey();
     final operation = _reviewWrites.then((_) async {
@@ -84,20 +85,73 @@ class CustomFlashcardService {
             (row) => CustomFlashcard.fromJson(Map<String, dynamic>.from(row)),
           )
           .toList();
-      final current = (await _withReviews(
+      final matches = (await _withReviews(
         cards,
         key,
-      )).firstWhere((card) => card.id == cardId);
+      )).where((card) => card.id == cardId);
+      final current = matches.isNotEmpty
+          ? matches.first
+          : CustomFlashcard(
+              id: cardId,
+              userId: '',
+              documentId: '',
+              word: '',
+              meaning: '',
+              createdAt: now ?? DateTime.now(),
+            );
       final date = now ?? DateTime.now();
-      final level = remembered ? (current.masteryLevel + 1).clamp(1, 3) : 1;
+      final todayStr = _dayKey(date);
+      final yesterdayStr = _dayKey(date.subtract(const Duration(days: 1)));
+
+      bool isUnmastered = current.isUnmastered;
+      int streak = current.unmasteredStreak;
+      String? lastCorrectDate = current.unmasteredLastCorrectDate;
+      int level;
+
+      if (!remembered) {
+        // Làm sai: luôn reset chuỗi ngày về 0; nếu từ màn ghép cặp hoặc đang chưa thuộc thì gắn nhãn "Chưa thuộc"
+        if (forceUnmasteredOnWrong || isUnmastered) {
+          isUnmastered = true;
+        }
+        streak = 0;
+        lastCorrectDate = null;
+        level = 1;
+      } else if (isUnmastered) {
+        // Làm đúng từ đang gắn nhãn "Chưa thuộc": đếm theo ngày liên tục, đủ 3 ngày liên tục sẽ gỡ nhãn
+        if (lastCorrectDate == todayStr) {
+          // Cùng ngày không cộng dồn thêm
+        } else if (lastCorrectDate == yesterdayStr) {
+          streak += 1;
+          lastCorrectDate = todayStr;
+        } else {
+          streak = 1;
+          lastCorrectDate = todayStr;
+        }
+
+        if (streak >= 3) {
+          isUnmastered = false;
+          streak = 0;
+          lastCorrectDate = null;
+          level = 3;
+        } else {
+          level = current.masteryLevel;
+        }
+      } else {
+        level = (current.masteryLevel + 1).clamp(1, 3);
+      }
+
       final next = remembered
-          ? Duration(days: const [0, 1, 3, 7][level])
+          ? Duration(days: const [0, 1, 3, 7][level.clamp(0, 3)])
           : const Duration(hours: 4);
       final updated = current.copyWith(
         masteryLevel: level,
         reviewCount: current.reviewCount + 1,
         lastReviewedAt: date,
         nextReviewAt: date.add(next),
+        isUnmastered: isUnmastered,
+        unmasteredStreak: streak,
+        unmasteredLastCorrectDate: lastCorrectDate,
+        clearUnmasteredDate: lastCorrectDate == null,
       );
       final reviews =
           jsonDecode(prefs.getString('${key}_srs') ?? '{}')
@@ -107,6 +161,9 @@ class CustomFlashcardService {
         'review_count': updated.reviewCount,
         'last_reviewed_at': date.toIso8601String(),
         'next_review_at': updated.nextReviewAt!.toIso8601String(),
+        'is_unmastered': isUnmastered,
+        'unmastered_streak': streak,
+        'unmastered_last_correct_date': lastCorrectDate,
       };
       await prefs.setString('${key}_srs', jsonEncode(reviews));
       reviewVersion.value++;
@@ -117,6 +174,11 @@ class CustomFlashcardService {
       onError: (Object _, StackTrace _) {},
     );
     return operation;
+  }
+
+  String _dayKey(DateTime dt) {
+    final l = dt.toLocal();
+    return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 
   String _scopedCacheKey() {

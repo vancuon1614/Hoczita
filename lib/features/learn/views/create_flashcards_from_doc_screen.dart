@@ -243,7 +243,7 @@ class _CreateFlashcardsFromDocScreenState
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: const Text(
-          'Tạo Flashcard từ OCR',
+          'Tạo Flashcard từ tài liệu',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: const Color(0xFF0047AB),

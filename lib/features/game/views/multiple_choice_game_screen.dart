@@ -357,7 +357,7 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
       final authState = ref.read(authProvider);
       final memberName = authState.username ?? 'Học sinh';
       await GameScoreSyncService.instance.saveScoreParallel(
-        gameCodeOrName: cleanGameCode,
+        gameCodeOrName: widget.gameName == 'math_ops' ? 'math_ops' : cleanGameCode,
         level: cleanLevel,
         score: _score,
         stars: _stars,
@@ -1690,24 +1690,21 @@ class _MultipleChoiceGameScreenState extends ConsumerState<MultipleChoiceGameScr
   void _showQuitConfirmation() async {
     _isQuitDialogOpen = true;
     _gameStopwatch.stop();
-    final isEng = _isEnglishGame;
     final shouldQuit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isEng ? 'Quit Game?' : 'Thoát Trò Chơi?'),
-        content: Text(isEng
-            ? 'Your current game progress and score will not be saved.'
-            : 'Tiến trình chơi và điểm số của lượt này sẽ không được lưu lại.'),
+        title: const Text('Thoát Trò Chơi?'),
+        content: const Text('Tiến trình chơi và điểm số của lượt này sẽ không được lưu lại.'),
         actions: [
           TextButton(
             style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(isEng ? 'Keep Playing' : 'Chơi tiếp'),
+            child: const Text('Chơi tiếp'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(isEng ? 'Quit' : 'Thoát'),
+            child: const Text('Thoát'),
           ),
         ],
       ),

@@ -87,24 +87,31 @@ void main() {
     createdAt: DateTime(2026, 12, 15),
   );
 
-  testWidgets('existing Math route prefills editable work without saving it', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: CreateFlashcardsFromDocScreen(document: doc)),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(MathDocumentScreen), findsOneWidget);
-    final input = find.byKey(const Key('math-document-work'));
-    expect(tester.widget<TextField>(input).controller!.text, '6');
-    expect(await ScannedDocumentService.instance.getMathWork(doc), isEmpty);
-    await tester.enterText(input, '2 × 3 = 6. Em đã kiểm tra đề.');
-    await tester.pump();
-    expect(
-      tester.widget<TextField>(input).controller!.text,
-      contains('Em đã kiểm tra'),
-    );
-  });
+  testWidgets(
+    'existing Math route leaves work empty with a separate sample hint',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(home: CreateFlashcardsFromDocScreen(document: doc)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MathDocumentScreen), findsOneWidget);
+      final input = find.byKey(const Key('math-document-work'));
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      expect(await ScannedDocumentService.instance.getMathWork(doc), isEmpty);
+      final hint = find.byKey(const Key('math-sample-hint'));
+      await tester.ensureVisible(hint);
+      await tester.tap(hint);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Đáp án tham khảo: 6.'), findsOneWidget);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      await tester.enterText(input, '2 × 3 = 6. Em đã kiểm tra đề.');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(input).controller!.text,
+        contains('Em đã kiểm tra'),
+      );
+    },
+  );
 
   for (final work in ['Cách giải của em: 3 + 3 = 6', '  ']) {
     testWidgets('saved work is preserved exactly on reopening: $work', (

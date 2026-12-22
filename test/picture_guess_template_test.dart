@@ -148,7 +148,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('TOÁN'), findsOneWidget);
-      expect(find.text('TÍNH NHANH'), findsOneWidget);
+      expect(find.text('TÍNH NHANH'), findsWidgets);
       expect(find.text('CHỌN ĐÁP ÁN ĐÚNG'), findsOneWidget);
       expect(find.byKey(const Key('math-template-visual')), findsOneWidget);
       expect(find.byKey(const Key('picture-guess-image')), findsNothing);

@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_heading.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -357,7 +358,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             icon: const Icon(Icons.arrow_back_rounded, size: 21),
           ),
         ),
-        title: Text('Đổi mật khẩu', style: _titleStyle.copyWith(fontSize: 18)),
+        title: AppHeading('Đổi mật khẩu', style: _titleStyle.copyWith(fontSize: 18)),
       ),
       body: _isLoading
           ? const Center(

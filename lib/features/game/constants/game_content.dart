@@ -474,8 +474,18 @@ class GameContent {
 
   // 5. Left-Right Comparison Data Generator (Chiếc Cân Toán Học)
   static List<GameQuestion> getComparisonQuestions() {
-
     const emojis = ['🍎', '📚', '⭐'];
+    const totalQuestions = 10;
+    const maxDiff = 100;
+    const maxConsecutive = 3;
+
+    int sumOf(List<int> cards) => cards.fold(0, (a, b) => a + b);
+
+    List<int> finalizeOrder(List<int> values) {
+      values.sort();
+      return _random.nextBool() ? values : values.reversed.toList();
+    }
+
     List<int> makeCards() {
       final count = 1 + _random.nextInt(4);
       final values = List.generate(count, (_) => 1 + _random.nextInt(299));
@@ -490,19 +500,192 @@ class GameContent {
         // Hai thẻ nhỏ có tổng là bội số của 10.
         final first = values[2];
         final candidates = List.generate(99, (i) => i + 1)
-            .where((v) => (v + first) % 10 == 0).toList();
+            .where((v) => (v + first) % 10 == 0)
+            .toList();
         values[3] = candidates[_random.nextInt(candidates.length)];
       }
-      values.sort();
-      return _random.nextBool() ? values : values.reversed.toList();
+      return finalizeOrder(values);
     }
 
+    List<int>? makeCardsForSumWithCount(int targetSum, int count) {
+      if (count == 1) {
+        return (targetSum >= 1 && targetSum <= 299) ? [targetSum] : null;
+      }
+      if (count == 2) {
+        final minA = (targetSum - 299).clamp(1, 299);
+        final maxA = (targetSum - 1).clamp(1, 299);
+        if (targetSum < 2 || targetSum > 598 || minA > maxA) return null;
+        final a = minA + _random.nextInt(maxA - minA + 1);
+        return finalizeOrder([a, targetSum - a]);
+      }
+      if (count == 3) {
+        if (targetSum < 103 || targetSum > 397) return null;
+        final minBig = (targetSum - 198).clamp(101, 199);
+        final maxBig = (targetSum - 2).clamp(101, 199);
+        if (minBig > maxBig) return null;
+        final big = minBig + _random.nextInt(maxBig - minBig + 1);
+        final rem = targetSum - big;
+        if (rem < 2 || rem > 198) return null;
+        final minS = (rem - 99).clamp(1, 99);
+        final maxS = (rem - 1).clamp(1, 99);
+        if (minS > maxS) return null;
+        final s1 = minS + _random.nextInt(maxS - minS + 1);
+        return finalizeOrder([big, s1, rem - s1]);
+      }
+      if (count == 4) {
+        if (targetSum < 212 || targetSum > 588) return null;
+        final minSmallSum = (targetSum - 398).clamp(10, 190);
+        final maxSmallSum = (targetSum - 202).clamp(10, 190);
+        final smallSums = <int>[];
+        for (var s = ((minSmallSum + 9) ~/ 10) * 10; s <= maxSmallSum; s += 10) {
+          if (s >= 10 && s <= 190) {
+            final bigCheck = targetSum - s;
+            if (bigCheck >= 202 && bigCheck <= 398) smallSums.add(s);
+          }
+        }
+        if (smallSums.isEmpty) return null;
+        final smallSum = smallSums[_random.nextInt(smallSums.length)];
+        final bigSum = targetSum - smallSum;
+        final minBig = (bigSum - 199).clamp(101, 199);
+        final maxBig = (bigSum - 101).clamp(101, 199);
+        final minS = (smallSum - 99).clamp(1, 99);
+        final maxS = (smallSum - 1).clamp(1, 99);
+        if (minBig > maxBig || minS > maxS) return null;
+        final b1 = minBig + _random.nextInt(maxBig - minBig + 1);
+        final s1 = minS + _random.nextInt(maxS - minS + 1);
+        return finalizeOrder([b1, bigSum - b1, s1, smallSum - s1]);
+      }
+      return null;
+    }
+
+    List<int>? makeCardsForSum(int targetSum, {int? avoidCount}) {
+      final counts = [1, 2, 3, 4]..shuffle(_random);
+      if (avoidCount != null) {
+        counts.remove(avoidCount);
+        counts.add(avoidCount);
+      }
+      for (final count in counts) {
+        final cards = makeCardsForSumWithCount(targetSum, count);
+        if (cards != null) return cards;
+      }
+      return null;
+    }
+
+    List<String> buildRelationSequence() {
+      final eqCount = 1 + _random.nextInt(2); // 1 hoặc 2 câu '='
+      final rem = totalQuestions - eqCount;
+      final gtCount = rem.isEven ? rem ~/ 2 : (rem ~/ 2) + _random.nextInt(2);
+      final ltCount = rem - gtCount;
+
+      for (var attempt = 0; attempt < 200; attempt++) {
+        final remaining = {'=': eqCount, '>': gtCount, '<': ltCount};
+        final seq = <String>[];
+        var lastDir = '';
+        var run = 0;
+        var ok = true;
+
+        for (var i = 0; i < totalQuestions; i++) {
+          final candidates = remaining.entries
+              .where((e) => e.value > 0)
+              .map((e) => e.key)
+              .where((rel) => rel == '=' || rel != lastDir || run < maxConsecutive)
+              .toList();
+          if (candidates.isEmpty) {
+            ok = false;
+            break;
+          }
+          // Ưu tiên loại còn lại nhiều hơn để '<' và '>' xen kẽ đều.
+          candidates.sort((a, b) => remaining[b]!.compareTo(remaining[a]!));
+          final pick = (candidates.length > 1 && _random.nextBool())
+              ? candidates[_random.nextInt(candidates.length)]
+              : candidates.first;
+          seq.add(pick);
+          remaining[pick] = remaining[pick]! - 1;
+          if (pick == '=') {
+            lastDir = '';
+            run = 0;
+          } else if (pick == lastDir) {
+            run++;
+          } else {
+            lastDir = pick;
+            run = 1;
+          }
+        }
+        if (ok) return seq;
+      }
+
+      // Phương án dự phòng tất định: xen kẽ '>' / '<' và chèn '='.
+      final seq = <String>[];
+      var g = gtCount;
+      var l = ltCount;
+      var e = eqCount;
+      var preferGt = true;
+      while (seq.length < totalQuestions) {
+        if (preferGt && g > 0) {
+          seq.add('>');
+          g--;
+        } else if (!preferGt && l > 0) {
+          seq.add('<');
+          l--;
+        } else if (e > 0) {
+          seq.add('=');
+          e--;
+        } else if (g > 0) {
+          seq.add('>');
+          g--;
+        } else if (l > 0) {
+          seq.add('<');
+          l--;
+        }
+        preferGt = !preferGt;
+      }
+      return seq;
+    }
+
+    final relations = buildRelationSequence();
     final questions = <GameQuestion>[];
-    for (var i = 0; i < 10; i++) {
-      final left = makeCards();
-      final right = makeCards();
-      final leftTotal = left.fold(0, (a, b) => a + b);
-      final rightTotal = right.fold(0, (a, b) => a + b);
+    for (final rel in relations) {
+      List<int> left;
+      List<int> right;
+      if (rel == '=') {
+        left = makeCards();
+        final targetSum = sumOf(left);
+        right = makeCardsForSum(targetSum, avoidCount: left.length) ??
+            List<int>.from(left.reversed);
+      } else {
+        left = makeCards();
+        final leftTotal = sumOf(left);
+        List<int>? candidateRight;
+        for (var attempt = 0; attempt < 200; attempt++) {
+          final trial = makeCards();
+          final diff = (leftTotal - sumOf(trial)).abs();
+          if (diff >= 1 && diff <= maxDiff) {
+            candidateRight = trial;
+            break;
+          }
+        }
+        if (candidateRight == null) {
+          final goLower = leftTotal > 1 && (_random.nextBool() || leftTotal >= 598);
+          final delta = 1 + _random.nextInt(maxDiff);
+          final targetSum = goLower
+              ? (leftTotal - delta).clamp(1, leftTotal - 1)
+              : (leftTotal + delta).clamp(leftTotal + 1, 598);
+          candidateRight = makeCardsForSum(targetSum) ??
+              makeCardsForSum(leftTotal > 1 ? leftTotal - 1 : leftTotal + 1)!;
+        }
+        right = candidateRight;
+        final leftSum = sumOf(left);
+        final rightSum = sumOf(right);
+        if ((rel == '>' && leftSum < rightSum) ||
+            (rel == '<' && leftSum > rightSum)) {
+          final temp = left;
+          left = right;
+          right = temp;
+        }
+      }
+
+      final leftTotal = sumOf(left);
+      final rightTotal = sumOf(right);
       final greater = _random.nextBool();
       final icon = emojis[_random.nextInt(emojis.length)];
       questions.add(GameQuestion(
@@ -513,7 +696,8 @@ class GameContent {
         comparisonLeft: left.map((v) => '$icon $v').join(' + '),
         comparisonRight: right.map((v) => '$icon $v').join(' + '),
         choices: const ['Bên trái', 'Bên phải', 'Bằng nhau'],
-        correctAnswer: leftTotal == rightTotal ? 'Bằng nhau'
+        correctAnswer: leftTotal == rightTotal
+            ? 'Bằng nhau'
             : ((leftTotal > rightTotal) == greater ? 'Bên trái' : 'Bên phải'),
       ));
     }

@@ -265,18 +265,18 @@ class _WordScrambleGameScreenState extends ConsumerState<WordScrambleGameScreen>
     final shouldQuit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Quit Game?'),
-        content: const Text('Your current game progress will not be saved.'),
+        title: const Text('Thoát Trò Chơi?'),
+        content: const Text('Tiến trình chơi hiện tại của bạn sẽ không được lưu lại.'),
         actions: [
           TextButton(
             style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep Playing'),
+            child: const Text('Chơi tiếp'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Quit'),
+            child: const Text('Thoát'),
           ),
         ],
       ),

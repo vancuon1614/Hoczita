@@ -1,3 +1,5 @@
+import '../../../core/widgets/app_heading.dart';
+import 'dart:convert';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../../../core/services/supabase_service.dart';
@@ -17,12 +19,17 @@ import 'widgets/study_schedule_sheet.dart';
 import 'random_flashcard_screen.dart';
 import 'topic_selection_sheet.dart';
 import 'advanced_flashcard_screen.dart';
-import 'scanned_documents_screen.dart';
 import 'math_document_screen.dart';
 import '../../../core/theme/app_theme.dart';
 
 class LearningDashboardScreen extends StatefulWidget {
-  const LearningDashboardScreen({super.key, this.embedded = false});
+  const LearningDashboardScreen({
+    super.key,
+    this.embedded = false,
+    this.studyTools,
+  });
+
+  final Widget? studyTools;
 
   /// Hiển thị kế hoạch và tiến độ trong tab Học tập; route riêng mở thống kê.
   final bool embedded;
@@ -40,6 +47,11 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
   List<CustomFlashcard> _dueCards = [];
   List<ScannedDocument> _documents = [];
   int _checkinStreak = 0;
+  int _bestStreak = 0;
+  int _globalPeakCount = 0;
+  String _globalPeakName = 'Người học HocZiTa';
+  String? _globalPeakAvatarUrl;
+  DateTime? _globalPeakDate;
   int _gamesPlayed = 0;
   double _avgStars = 0;
   List<int> _last7DaysCounts = List.filled(7, 0);
@@ -114,18 +126,26 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
     final cards = await CustomFlashcardService.instance.getAllFlashcards();
 
     int streak = 0;
+    int bestStreak = 0;
     int gamesCount = 0;
     double avgStars = 0;
     final dayCounts = List<int>.filled(7, 0);
+    final allDayCounts = <DateTime, int>{};
     final now = DateTime.now();
 
-    // Đếm tài liệu tạo trong 7 ngày gần nhất
+    // Đếm tài liệu tạo trong 7 ngày gần nhất và toàn bộ lịch sử
     for (final d in docs) {
-      final diff = DateTime(now.year, now.month, now.day)
-          .difference(
-            DateTime(d.createdAt.year, d.createdAt.month, d.createdAt.day),
-          )
-          .inDays;
+      final day = DateTime(
+        d.createdAt.year,
+        d.createdAt.month,
+        d.createdAt.day,
+      );
+      allDayCounts[day] = (allDayCounts[day] ?? 0) + 1;
+      final diff = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).difference(day).inDays;
       if (diff >= 0 && diff < 7) {
         dayCounts[6 - diff] += 1;
       }
@@ -136,6 +156,20 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
       try {
         final checkedDates = await supabase.getCheckinDates();
         streak = CheckinLogic.calculateStreak(checkedDates, now);
+        final sorted =
+            checkedDates
+                .map((d) => DateTime(d.year, d.month, d.day))
+                .toSet()
+                .toList()
+              ..sort();
+        int run = 0;
+        DateTime? prev;
+        for (final d in sorted) {
+          run = (prev != null && d.difference(prev).inDays == 1) ? run + 1 : 1;
+          if (run > bestStreak) bestStreak = run;
+          prev = d;
+        }
+        if (streak > bestStreak) bestStreak = streak;
       } catch (e) {
         debugPrint('LearningDashboardScreen checkin error: $e');
       }
@@ -170,11 +204,13 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
             s['completed_at']?.toString() ?? '',
           )?.toLocal();
           if (dt != null) {
+            final day = DateTime(dt.year, dt.month, dt.day);
+            allDayCounts[day] = (allDayCounts[day] ?? 0) + 1;
             final diff = DateTime(
               now.year,
               now.month,
               now.day,
-            ).difference(DateTime(dt.year, dt.month, dt.day)).inDays;
+            ).difference(day).inDays;
             if (diff >= 0 && diff < 7) {
               dayCounts[6 - diff] += 1;
             }
@@ -182,6 +218,56 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
         }
       } catch (e) {
         debugPrint('LearningDashboardScreen game_scores error: $e');
+      }
+    }
+
+    int bestActivityCount = 0;
+    DateTime? bestActivityDate;
+    for (final entry in allDayCounts.entries) {
+      // Chỉ tính trong năm dương lịch hiện tại: sang năm mới tự reset về 0
+      if (entry.key.year != now.year) {
+        continue;
+      }
+      if (entry.value > bestActivityCount ||
+          (entry.value == bestActivityCount &&
+              (bestActivityDate == null ||
+                  entry.key.isAfter(bestActivityDate)))) {
+        bestActivityCount = entry.value;
+        bestActivityDate = entry.key;
+      }
+    }
+
+    int globalPeakCount = bestActivityCount;
+    String globalPeakName = 'Bạn';
+    String? globalPeakAvatarUrl;
+    DateTime? globalPeakDate = bestActivityDate;
+
+    if (!supabase.isOfflineDemoMode && supabase.isConfigured) {
+      try {
+        final res = await supabase.client.rpc(
+          'get_global_yearly_activity_peak',
+        );
+        if (res is List && res.isNotEmpty) {
+          final row = Map<String, dynamic>.from(res.first as Map);
+          final count = (row['activity_count'] as num?)?.toInt() ?? 0;
+          final date = DateTime.tryParse(
+            row['activity_date']?.toString() ?? '',
+          );
+          final name = row['display_name']?.toString().trim();
+          final avatar = row['avatar_url']?.toString().trim();
+          if (count > 0 && date != null) {
+            globalPeakCount = count;
+            globalPeakDate = date;
+            globalPeakName = (name != null && name.isNotEmpty)
+                ? name
+                : 'Người học HocZiTa';
+            globalPeakAvatarUrl = (avatar != null && avatar.isNotEmpty)
+                ? avatar
+                : null;
+          }
+        }
+      } catch (e) {
+        debugPrint('get_global_yearly_activity_peak fallback to local: $e');
       }
     }
 
@@ -203,6 +289,11 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
           .toList();
       _documents = docs;
       _checkinStreak = streak;
+      _bestStreak = bestStreak;
+      _globalPeakCount = globalPeakCount;
+      _globalPeakName = globalPeakName;
+      _globalPeakAvatarUrl = globalPeakAvatarUrl;
+      _globalPeakDate = globalPeakDate;
       _gamesPlayed = gamesCount;
       _avgStars = avgStars;
       _last7DaysCounts = dayCounts;
@@ -214,13 +305,19 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
   Widget build(BuildContext context) {
     if (widget.embedded) return _buildJourney();
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF4F9FC),
       appBar: AppBar(
-        title: const Text(
-          'Thống kê học tập',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: const AppHeading(
+          'Thống kê hoạt động',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        backgroundColor: AppColors.primary,
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: const Color(0xFF0047AB),
         foregroundColor: Colors.white,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -228,7 +325,7 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
         onRefresh: _loadDashboard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: _buildStatistics(),
         ),
       ),
@@ -240,170 +337,416 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
       key: const Key('learning-journey'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const LearningGoalsCard(expandLessonsInitially: false),
-        const SizedBox(height: 16),
-        Material(
-          color: AppColors.primaryLight,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: AppColors.primary.withValues(alpha: 0.18)),
-          ),
-          child: ListTile(
-            key: const Key('journey-due-review'),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
-            leading: const Icon(Icons.style_outlined, color: AppColors.primary),
-            title: Text(
-              _isLoading
-                  ? 'Đang tải thẻ ôn tập…'
-                  : _dueCards.isEmpty
-                  ? 'Ôn tập tài liệu OCR'
-                  : '${_dueCards.length} thẻ OCR cần ôn hôm nay',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              _dueCards.isEmpty
-                  ? 'Mở đề Toán hoặc ôn thẻ Tiếng Anh.'
-                  : 'Ôn thẻ đến hạn từ nội dung tài liệu đã quét.',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _isLoading
-                ? null
-                : _dueCards.isNotEmpty
-                ? _openDueReview
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ScannedDocumentsScreen(),
+        LearningGoalsCard(
+          expandLessonsInitially: false,
+          afterToday: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_dueCards.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Material(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(16),
+                  child: ListTile(
+                    key: const Key('journey-due-review'),
+                    leading: const Icon(
+                      Icons.style_outlined,
+                      color: AppColors.primary,
                     ),
+                    title: Text(
+                      '${_dueCards.length} thẻ cần ôn hôm nay',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _openDueReview,
                   ),
+                ),
+              ],
+              if (widget.studyTools != null) ...[
+                const SizedBox(height: 12),
+                widget.studyTools!,
+              ],
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _buildStatistics() => _isLoading
-      ? const Center(child: CircularProgressIndicator())
-      : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildXpCard(),
-            const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, constraints) => Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children:
-                    [
-                          _StatTile(
-                            icon: Icons.document_scanner_rounded,
-                            color: const Color(0xFF0047AB),
-                            label: 'Tài liệu đã quét',
-                            value: '$_docCount',
-                          ),
-                          _StatTile(
-                            icon: Icons.style_rounded,
-                            color: const Color(0xFF7C3AED),
-                            label: 'Từ vựng đã tạo',
-                            value: '$_flashcardCount',
-                          ),
-                          _StatTile(
-                            icon: Icons.sports_esports_rounded,
-                            color: const Color(0xFFD97706),
-                            label: 'Lượt chơi Game',
-                            value:
-                                '$_gamesPlayed (${_avgStars.toStringAsFixed(1)}⭐)',
-                          ),
-                          _StatTile(
-                            icon: Icons.local_fire_department_rounded,
-                            color: const Color(0xFFDC2626),
-                            label: 'Ngày điểm danh',
-                            value: '$_checkinStreak ngày',
-                          ),
-                        ]
-                        .map(
-                          (tile) => SizedBox(
-                            width:
-                                constraints.maxWidth < 320 ||
-                                    MediaQuery.textScalerOf(context).scale(14) >
-                                        18
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth - 12) / 2,
-                            child: tile,
-                          ),
-                        )
-                        .toList(),
-              ),
-            ),
-            const SizedBox(height: 18),
-            _buildWeeklyChart(),
-          ],
-        );
+  Widget _buildStatistics() {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
 
-  Widget _buildXpCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildXpCard(),
+        const SizedBox(height: 16),
+        // Asymmetric Metrics: 2 Highlight Cards
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                child: Text(
-                  'Lv.${_xpState.level}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+              Expanded(
+                child: _buildHighlightMetricCard(
+                  bgColor: const Color(0xFFFEF7E0),
+                  icon: Icons.sports_esports_rounded,
+                  iconColor: const Color(0xFF5F1C00),
+                  badge: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        _avgStars.toStringAsFixed(1),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1B22),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ],
                   ),
+                  value: '$_gamesPlayed',
+                  label: 'Lượt chơi Game',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Cấp độ học tập',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                    Text(
-                      '${_xpState.xp} XP',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                child: _buildHighlightMetricCard(
+                  bgColor: const Color(0xFFFCE7F3),
+                  icon: Icons.local_fire_department_rounded,
+                  iconColor: const Color(0xFFBA1A1A),
+                  badge: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.emoji_events_rounded,
+                        size: 13,
+                        color: Color(0xFFF59E0B),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 3),
+                      Text(
+                        'Kỷ lục $_bestStreak',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A1B22),
+                        ),
+                      ),
+                    ],
+                  ),
+                  value: '$_checkinStreak ngày',
+                  label: 'Ngày điểm danh',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: _xpState.progress,
-              minHeight: 10,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+        ),
+        const SizedBox(height: 12),
+        // Secondary Strip: Docs & Vocab
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFC3C6D5).withValues(alpha: 0.4),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0F002D77),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildStripMetric(
+                    iconBg: const Color(0xFFE8F0FE),
+                    icon: Icons.document_scanner_rounded,
+                    iconColor: const Color(0xFF0047AB),
+                    value: '$_docCount',
+                    label: 'Tài liệu đã quét',
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  color: const Color(0xFFC3C6D5).withValues(alpha: 0.35),
+                ),
+                Expanded(
+                  child: _buildStripMetric(
+                    iconBg: const Color(0xFFF3E8FF),
+                    icon: Icons.style_rounded,
+                    iconColor: const Color(0xFF1E3A8A),
+                    value: '$_flashcardCount',
+                    label: 'Từ vựng đã tạo',
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${_xpState.xpInCurrentLevel}/100 XP để lên Level ${_xpState.level + 1}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+        const SizedBox(height: 16),
+        _buildWeeklyChart(),
+      ],
+    );
+  }
+
+  Widget _buildHighlightMetricCard({
+    required Color bgColor,
+    required IconData icon,
+    required Color iconColor,
+    required Widget badge,
+    required String value,
+    required String label,
+  }) {
+    return Container(
+      key: ValueKey('activity-metric-$label'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFC3C6D5).withValues(alpha: 0.3),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F002D77),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 20, color: iconColor),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: badge,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 24,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1B22),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF434653),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStripMetric({
+    required Color iconBg,
+    required IconData icon,
+    required Color iconColor,
+    required String value,
+    required String label,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: iconColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A1B22),
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF434653),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildXpCard() {
+    final remainingXp = 100 - _xpState.xpInCurrentLevel;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFC3C6D5).withValues(alpha: 0.4),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F002D77),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Radial XP Ring
+          SizedBox(
+            width: 80,
+            height: 80,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 80,
+                  height: 80,
+                  child: CircularProgressIndicator(
+                    value: _xpState.progress.clamp(0.03, 1.0),
+                    strokeWidth: 8,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: const Color(0xFFE8F0FE),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color(0xFF0047AB),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Lv.${_xpState.level}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0047AB),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Cấp độ học tập',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF434653),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F0FE),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Lv.${_xpState.level + 1}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0047AB),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_xpState.xp} XP',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A1B22),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Cần thêm $remainingXp XP để lên cấp mới',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF434653),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -411,42 +754,156 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
   }
 
   Widget _buildWeeklyChart() {
-    final maxY = (_last7DaysCounts.reduce((a, b) => a > b ? a : b) + 2)
-        .toDouble();
     final now = DateTime.now();
+    int maxCount = 0;
+    int maxIdx = 6;
+    for (int i = 0; i < _last7DaysCounts.length; i++) {
+      if (_last7DaysCounts[i] >= maxCount) {
+        maxCount = _last7DaysCounts[i];
+        maxIdx = i;
+      }
+    }
+    final int scalePeak = maxCount > _globalPeakCount
+        ? maxCount
+        : _globalPeakCount;
+    final double yStep = scalePeak <= 4 ? 2.0 : (scalePeak / 3).ceilToDouble();
+    final double chartMax = yStep * 3;
+    final bestDay = now.subtract(Duration(days: 6 - maxIdx));
+    final bestLabel =
+        '${bestDay.day.toString().padLeft(2, '0')}/${bestDay.month.toString().padLeft(2, '0')} · $maxCount hoạt động';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFC3C6D5).withValues(alpha: 0.4),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F002D77),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Hoạt động 7 ngày gần nhất',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nhịp độ 7 ngày',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1B22),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Tài liệu đã quét và lượt chơi',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF434653)),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F0FE),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Cao nhất: $maxCount',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0047AB),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const Text(
-            'Tài liệu đã quét và lượt chơi mỗi ngày',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           SizedBox(
-            height: 190,
+            height: 270,
             child: BarChart(
               BarChartData(
-                maxY: maxY < 5 ? 5 : maxY,
-                gridData: const FlGridData(show: true, drawVerticalLine: false),
-                borderData: FlBorderData(show: false),
+                maxY: chartMax,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: yStep,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: const Color(0xFFC3C6D5).withValues(alpha: 0.45),
+                    strokeWidth: 1,
+                    dashArray: [4, 4],
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: const Border(
+                    bottom: BorderSide(color: Color(0xFFC3C6D5), width: 1),
+                  ),
+                ),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
                   rightTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 32,
+                      interval: yStep,
+                      getTitlesWidget: (val, _) {
+                        final isTop = (val - chartMax).abs() < 0.01;
+                        final canTapPeak =
+                            isTop &&
+                            _globalPeakCount > 0 &&
+                            _globalPeakDate != null;
+                        final label = Text(
+                          canTapPeak ? '$_globalPeakCount' : '${val.round()}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: canTapPeak
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: canTapPeak
+                                ? const Color(0xFF0047AB)
+                                : const Color(0xFF434653),
+                            decoration: canTapPeak
+                                ? TextDecoration.underline
+                                : TextDecoration.none,
+                          ),
+                        );
+                        if (!canTapPeak) {
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: label,
+                          );
+                        }
+                        return GestureDetector(
+                          onTap: _showGlobalPeakDialog,
+                          behavior: HitTestBehavior.opaque,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: label,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
@@ -455,11 +912,18 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
                         final idx = val.toInt();
                         if (idx < 0 || idx > 6) return const SizedBox.shrink();
                         final day = now.subtract(Duration(days: 6 - idx));
+                        final isActive = _last7DaysCounts[idx] > 0;
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            '${day.day}/${day.month}',
-                            style: const TextStyle(fontSize: 11),
+                            '${day.day.toString().padLeft(2, '0')}/${day.month.toString().padLeft(2, '0')}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isActive
+                                  ? const Color(0xFF0047AB)
+                                  : const Color(0xFF434653),
+                            ),
                           ),
                         );
                       },
@@ -467,15 +931,20 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
                   ),
                 ),
                 barGroups: List.generate(7, (i) {
+                  final count = _last7DaysCounts[i];
                   return BarChartGroupData(
                     x: i,
                     barRods: [
                       BarChartRodData(
-                        toY: _last7DaysCounts[i].toDouble(),
-                        color: const Color(0xFF2563EB),
-                        width: 18,
+                        toY: count == 0 ? 0.18 : count.toDouble(),
+                        color: count == 0
+                            ? const Color(0xFFE8E7F0)
+                            : (i == maxIdx
+                                  ? const Color(0xFF0047AB)
+                                  : const Color(0xFF1E60D0)),
+                        width: 10,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(6),
+                          top: Radius.circular(999),
                         ),
                       ),
                     ],
@@ -484,14 +953,401 @@ class _LearningDashboardScreenState extends State<LearningDashboardScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            color: const Color(0xFFC3C6D5).withValues(alpha: 0.35),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              const Text(
+                'Ngày tích cực nhất',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF434653),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F0FE),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  bestLabel,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0047AB),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPeakAvatar(String? avatarUrl) {
+    const fallback = Icon(Icons.person_rounded, color: Colors.white, size: 24);
+    if (avatarUrl == null || avatarUrl.isEmpty) return fallback;
+    if (avatarUrl.startsWith('data:image')) {
+      try {
+        final base64Part = avatarUrl.split(',').last;
+        return Image.memory(
+          base64Decode(base64Part),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+    return Image.network(
+      avatarUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+
+  void _showGlobalPeakDialog() {
+    final date = _globalPeakDate;
+    if (date == null || _globalPeakCount <= 0) return;
+    final dateText =
+        '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final avatarUrl = _globalPeakAvatarUrl;
+
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0x8C1A1B22),
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        clipBehavior: Clip.antiAlias,
+        backgroundColor: Colors.white,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Celebratory Top Banner
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF7E0),
+                border: Border(
+                  bottom: BorderSide(
+                    color: const Color(0xFFC3C6D5).withValues(alpha: 0.3),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Icon(
+                      Icons.emoji_events_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kỷ lục toàn hệ thống · ${date.year}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF5F1C00),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Mốc hoạt động cao nhất',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1A1B22),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Modal Body
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Record Holder Card
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F0FE),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF0047AB),
+                            shape: BoxShape.circle,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: _buildPeakAvatar(avatarUrl),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Người giữ kỷ lục',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF001848),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _globalPeakName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0047AB),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 2 Key Metrics
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F3FC),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFC3C6D5,
+                                ).withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.bolt_rounded,
+                                      size: 16,
+                                      color: Color(0xFF0047AB),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        'Số hoạt động',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF434653),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      '$_globalPeakCount',
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0047AB),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Text(
+                                      'lượt/ngày',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF434653),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F3FC),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFC3C6D5,
+                                ).withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 14,
+                                      color: Color(0xFF434653),
+                                    ),
+                                    SizedBox(width: 5),
+                                    Expanded(
+                                      child: Text(
+                                        'Ngày đạt',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF434653),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  dateText,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1A1B22),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // System Reset Notice
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F3FC),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: Color(0xFF434653),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Kỷ lục này được tồn tại trong năm (tính theo thời gian thực). Sau khi qua năm mới hệ thống sẽ reset về mốc ban đầu',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: Color(0xFF434653),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Primary Action
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0047AB),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 10,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text(
+                        'Đóng',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class LearningGoalsCard extends StatefulWidget {
-  const LearningGoalsCard({super.key, this.expandLessonsInitially = true});
+  const LearningGoalsCard({
+    super.key,
+    this.expandLessonsInitially = false,
+    this.afterToday,
+  });
+
+  final Widget? afterToday;
 
   final bool expandLessonsInitially;
   @override
@@ -504,6 +1360,8 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
   Map<String, dynamic>? _englishVocabulary;
   List<Map<String, dynamic>> _reviewTopics = [];
   List<Map<String, dynamic>> _englishTopics = [];
+  bool _mathOpen = false;
+  bool _englishOpen = false;
   int _request = 0;
   int _scheduleRequest = 0;
   StudySchedule? _schedule;
@@ -515,60 +1373,56 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
     setState(() => _schedule = schedule);
   }
 
-  Widget _scheduleControl() => Material(
-    color: AppColors.primaryLight,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: BorderSide(color: AppColors.primary.withValues(alpha: 0.18)),
-    ),
-    child: ListTile(
-      key: const Key('study-plan-schedule'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+  Widget _miniGoalTile({
+    required IconData icon,
+    required String label,
+    required String valueText,
+    required double ratio,
+    required Color barColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 19, color: AppColors.primary),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              valueText,
+              style: const TextStyle(
+                fontSize: 15,
+                color: AppColors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
-        child: const Icon(
-          Icons.calendar_month_outlined,
-          color: AppColors.primary,
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            semanticsLabel: 'Tiến độ $label',
+            value: ratio.clamp(0.0, 1.0),
+            minHeight: 6,
+            backgroundColor: AppColors.primaryLight,
+            valueColor: AlwaysStoppedAnimation<Color>(barColor),
+          ),
         ),
-      ),
-      title: const Text(
-        'Lịch học cá nhân',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primary,
-        ),
-      ),
-      subtitle: Text(
-        _schedule == null
-            ? 'Đang tải lịch học…'
-            : _schedule!.enabled
-            ? '${_schedule!.subject} lúc ${_schedule!.timeLabel}'
-            : 'Chưa bật nhắc học',
-        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-      ),
-      trailing: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Icon(
-          Icons.edit_outlined,
-          size: 20,
-          color: AppColors.primary,
-        ),
-      ),
-      onTap: () => StudyScheduleSheet.show(context),
-    ),
-  );
+      ],
+    );
+  }
 
   Future<void> _openLesson(Widget lesson) async {
     await Navigator.push(
@@ -659,115 +1513,77 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
     VoidCallback onTap, {
     bool last = false,
   }) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 32,
-            child: Column(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '$step',
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (!last)
-                  Expanded(child: Container(width: 2, color: AppColors.border)),
-              ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFFDEE5ED)),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 2,
+          ),
+          leading: CircleAvatar(
+            radius: 15,
+            backgroundColor: const Color(0xFFEEF2FC),
+            child: Text(
+              '$step',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF263D82)),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-              title: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              subtitle: Text(
-                detail,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: AppColors.primary,
-              ),
-              onTap: onTap,
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
           ),
-        ],
+          subtitle: Text(
+            detail,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          trailing: const Icon(
+            Icons.chevron_right,
+            size: 18,
+            color: AppColors.primary,
+          ),
+          onTap: onTap,
+        ),
       ),
     );
   }
 
-  Widget _subjectHeading(
-    String title,
-    IconData icon, {
-    required VoidCallback onEdit,
-    required Key editKey,
-  }) => Container(
+  Widget _progressSummary(String label, String value) => SizedBox(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(
-      color: AppColors.primaryLight,
-      borderRadius: BorderRadius.circular(10),
-    ),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: AppColors.primary, size: 20),
-        const SizedBox(width: 8),
         Expanded(
           child: Text(
-            title,
+            label,
+            textAlign: TextAlign.left,
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF002D77),
+              fontSize: 13,
+              color: AppColors.textSecondary,
             ),
           ),
         ),
-        const SizedBox(width: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 112),
-          child: Tooltip(
-            message: 'Chỉnh sửa mục tiêu $title',
-            child: TextButton(
-              key: editKey,
-              onPressed: onEdit,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.edit_outlined, size: 16),
-                  SizedBox(width: 4),
-                  Flexible(
-                    child: Text('Chỉnh sửa', style: TextStyle(fontSize: 13)),
-                  ),
-                ],
-              ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -775,33 +1591,118 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
     ),
   );
 
-  Widget _progressSummary(String label, String value) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+  Widget _reviewPanel(List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFDEE5ED)),
+    ),
+    child: Material(
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.lightbulb, size: 16, color: Color(0xFFF59E0B)),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Gợi ý ôn tập',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF253B86),
+                  ),
+                ),
+              ),
+              Text(
+                'Đề xuất',
+                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
       ),
-      Text(
-        value,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.primary,
-        ),
-      ),
-    ],
-  );
-
-  Widget _subjectSection(List<Widget> children) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
     ),
   );
+
+  Widget _subjectSection(List<Widget> children, {bool english = false}) {
+    final color = english ? const Color(0xFF253B86) : const Color(0xFF0D7C78);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Material(
+        color: english ? const Color(0xFFF7F5FF) : const Color(0xFFF2FBFB),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: color.withValues(alpha: 0.18)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: Key(english ? 'subject-english' : 'subject-math'),
+            onExpansionChanged: (open) => setState(() {
+              if (english) {
+                _englishOpen = open;
+              } else {
+                _mathOpen = open;
+              }
+            }),
+            initiallyExpanded: widget.expandLessonsInitially,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            childrenPadding: const EdgeInsets.symmetric(horizontal: 10),
+            showTrailingIcon: false,
+            title: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    english
+                        ? Icons.translate_rounded
+                        : Icons.calculate_outlined,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      english ? 'Tiếng Anh' : 'Toán học',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  CircleAvatar(
+                    radius: 13,
+                    backgroundColor: Colors.white,
+                    child: Icon(
+                      (english ? _englishOpen : _mathOpen)
+                          ? Icons.expand_less
+                          : Icons.expand_more,
+                      color: color,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -899,41 +1800,23 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Kế hoạch & Tiến độ học tập',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF002D77),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.outlined(
-              tooltip: 'Kho tài liệu học tập',
-              style: IconButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const ScannedDocumentsScreen(),
-                ),
-              ),
-              icon: const Icon(Icons.folder_open_outlined),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _scheduleControl(),
-        const SizedBox(height: 12),
         Container(
           key: const Key('journey-today'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.14),
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -944,50 +1827,129 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                       'Mục tiêu hôm nay',
                       style: TextStyle(
                         color: AppColors.primary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      '2 môn học',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
+                  PopupMenuButton<bool>(
+                    key: const Key('edit-daily-goals'),
+                    tooltip: 'Chỉnh sửa mục tiêu',
+                    onSelected: (english) => _editGoal(english: english),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: false,
+                        key: Key('edit-math-goal'),
+                        child: Text('Mục tiêu Toán'),
+                      ),
+                      PopupMenuItem(
+                        value: true,
+                        key: Key('edit-english-goal'),
+                        child: Text('Mục tiêu Tiếng Anh'),
+                      ),
+                    ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: 48,
+                        maxWidth: 130,
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Chỉnh sửa mục tiêu',
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              _miniGoalTile(
+                icon: Icons.calculate_outlined,
+                label: 'Toán',
+                valueText:
+                    '${_progress?['count'] ?? 0}/${_progress?['target'] ?? 20} câu',
+                ratio: (_progress?['ratio'] as double?) ?? 0.0,
+                barColor: AppColors.primary,
+              ),
+              const SizedBox(height: 10),
+              _miniGoalTile(
+                icon: Icons.translate_rounded,
+                label: 'Tiếng Anh',
+                valueText:
+                    '${_englishProgress?['count'] ?? 0}/${_englishProgress?['target'] ?? 10} từ',
+                ratio: (_englishProgress?['ratio'] as double?) ?? 0.0,
+                barColor: AppColors.secondary,
+              ),
+
+              const SizedBox(height: 10),
               FilledButton.icon(
                 key: const Key('journey-continue'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.surface,
                   minimumSize: const Size(0, 48),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: _progress == null || _englishProgress == null
                     ? null
                     : _chooseLesson,
                 icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Bắt đầu học hôm nay'),
+                label: const Text(
+                  'Bắt đầu học hôm nay',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                key: const Key('study-plan-schedule'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: () => StudyScheduleSheet.show(context),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_month_rounded, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _schedule == null
+                            ? 'Lịch học: Đang tải…'
+                            : _schedule!.enabled
+                            ? 'Lịch học: ${_schedule!.subject} lúc ${_schedule!.timeLabel}'
+                            : 'Lịch học: Chưa bật nhắc học',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Sửa'),
+                  ],
+                ),
               ),
             ],
           ),
         ),
+        if (widget.afterToday != null) widget.afterToday!,
         const StudyReminderBanner(),
         const SizedBox(height: 12),
         Container(
@@ -1013,13 +1975,6 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _subjectSection([
-                    _subjectHeading(
-                      'Toán học',
-                      Icons.calculate_outlined,
-                      onEdit: _editGoal,
-                      editKey: const Key('edit-math-goal'),
-                    ),
-                    const SizedBox(height: 12),
                     _progressSummary(
                       'Mục tiêu hôm nay',
                       '${_progress?['count'] ?? 0}/${_progress?['target'] ?? 20} câu đúng',
@@ -1028,25 +1983,42 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                     LinearProgressIndicator(
                       value: (_progress?['ratio'] as double?) ?? 0,
                       semanticsLabel: 'Tiến độ mục tiêu Toán hôm nay',
-                      color: AppColors.primary,
-                      backgroundColor: AppColors.primaryLight,
+                      color: const Color(0xFF0D7C78),
+                      backgroundColor: const Color(0xFFDDF3F2),
                       minHeight: 6,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     const SizedBox(height: 8),
-                    ExpansionTile(
+                    Column(
                       key: const Key('journey-math-lessons'),
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(top: 8),
-                      initiallyExpanded: widget.expandLessonsInitially,
-                      title: const Text(
-                        'Bài học Toán',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.subdirectory_arrow_right,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'Bài học Toán',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Text(
+                              '2 phần',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         _pathStep(
                           1,
                           'Làm quen với số',
@@ -1061,75 +2033,70 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                           last: true,
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          weak.isNotEmpty
-                              ? 'Chủ đề cần cải thiện'
-                              : suggestions.isNotEmpty
-                              ? 'Ôn tập củng cố'
-                              : 'Gợi ý ôn tập',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        if (suggestions.isEmpty) ...[
-                          const Text(
-                            'Bạn có thể ôn ngay bên dưới. Gợi ý theo kết quả sẽ xuất hiện sau ít nhất 3 câu mỗi chủ đề.',
+                        _reviewPanel([
+                          Text(
+                            weak.isNotEmpty
+                                ? 'Chủ đề cần cải thiện'
+                                : suggestions.isNotEmpty
+                                ? 'Ôn tập củng cố'
+                                : 'Gợi ý ôn tập',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Ôn đếm số'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CountingLessonScreen(),
+                          if (suggestions.isEmpty) ...[
+                            const Text(
+                              'Bạn có thể ôn ngay bên dưới. Gợi ý theo kết quả sẽ xuất hiện sau ít nhất 3 câu mỗi chủ đề.',
+                            ),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Ôn đếm số'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const CountingLessonScreen(),
+                                ),
                               ),
                             ),
-                          ),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Ôn cộng và trừ'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const MathOpsLessonScreen(),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Ôn cộng và trừ'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const MathOpsLessonScreen(),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                        if (suggestions.isNotEmpty && weak.isEmpty)
-                          const Text(
-                            'Bạn đang làm tốt các chủ đề đã luyện. Ôn lại để ghi nhớ vững hơn.',
-                          ),
-                        for (final topic in suggestions)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(topic['topic'] as String),
-                            subtitle: Text(
-                              '${topic['correct']}/${topic['attempts']} câu đúng',
+                          ],
+                          if (suggestions.isNotEmpty && weak.isEmpty)
+                            const Text(
+                              'Bạn đang làm tốt các chủ đề đã luyện. Ôn lại để ghi nhớ vững hơn.',
                             ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    topic['subject'] == 'math_counting'
-                                    ? const CountingLessonScreen()
-                                    : const MathOpsLessonScreen(),
+                          for (final topic in suggestions)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(topic['topic'] as String),
+                              subtitle: Text(
+                                '${topic['correct']}/${topic['attempts']} câu đúng',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      topic['subject'] == 'math_counting'
+                                      ? const CountingLessonScreen()
+                                      : const MathOpsLessonScreen(),
+                                ),
                               ),
                             ),
-                          ),
+                        ]),
                       ],
                     ),
                   ]),
-                  const Divider(height: 8, color: AppColors.border),
+                  const SizedBox(height: 4),
                   _subjectSection([
-                    _subjectHeading(
-                      'Tiếng Anh',
-                      Icons.translate_rounded,
-                      onEdit: () => _editGoal(english: true),
-                      editKey: const Key('edit-english-goal'),
-                    ),
-                    const SizedBox(height: 12),
                     _progressSummary(
                       'Vốn từ đã thuộc',
                       '${_englishVocabulary?['count'] ?? 0}/${_englishVocabulary?['total'] ?? LearningProgressService.totalBasicVocabCount} từ',
@@ -1143,25 +2110,42 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                     LinearProgressIndicator(
                       value: (_englishProgress?['ratio'] as double?) ?? 0,
                       semanticsLabel: 'Tiến độ mục tiêu Tiếng Anh hôm nay',
-                      color: AppColors.primary,
+                      color: const Color(0xFF253B86),
                       backgroundColor: AppColors.primaryLight,
                       minHeight: 6,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     const SizedBox(height: 8),
-                    ExpansionTile(
+                    Column(
                       key: const Key('journey-english-lessons'),
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(top: 8),
-                      initiallyExpanded: widget.expandLessonsInitially,
-                      title: const Text(
-                        'Bài học Tiếng Anh',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.subdirectory_arrow_right,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'Bài học Tiếng Anh',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Text(
+                              '3 phần',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         _pathStep(
                           1,
                           'Khám phá từ vựng',
@@ -1182,56 +2166,72 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
                           last: true,
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          englishWeak.isNotEmpty
-                              ? 'Chủ đề Tiếng Anh cần cải thiện'
-                              : englishSuggestions.isNotEmpty
-                              ? 'Ôn tập Tiếng Anh củng cố'
-                              : 'Gợi ý học Tiếng Anh',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        if (englishSuggestions.isEmpty) ...[
-                          const Text(
-                            'Học thẻ và hoàn thành kiểm tra từ vựng. Gợi ý theo chủ đề xuất hiện sau ít nhất 3 từ đã kiểm tra.',
-                          ),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Học từ vựng tiếng Anh'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const RandomFlashcardScreen(),
+                        _reviewPanel([
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  englishWeak.isNotEmpty
+                                      ? 'Chủ đề Tiếng Anh cần cải thiện'
+                                      : englishSuggestions.isNotEmpty
+                                      ? 'Ôn tập Tiếng Anh củng cố'
+                                      : 'Gợi ý học Tiếng Anh',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (englishSuggestions.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${englishSuggestions.length} chủ đề',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                        for (final topic in englishSuggestions)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Ôn ${topicNames[(topic['topic'] as String).toLowerCase()] ?? topic['topic']}',
+                          const SizedBox(height: 8),
+                          if (englishSuggestions.isEmpty) ...[
+                            const Text(
+                              'Học thẻ và hoàn thành kiểm tra từ vựng. Gợi ý theo chủ đề xuất hiện sau ít nhất 3 từ đã kiểm tra.',
                             ),
-                            subtitle: Text(
-                              '${topic['correct']}/${topic['attempts']} từ đúng',
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => RandomFlashcardScreen(
-                                  selectedCategory: topic['topic'] as String,
-                                  topicTitle:
-                                      topicNames[(topic['topic'] as String)
-                                          .toLowerCase()] ??
-                                      topic['topic'] as String,
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Học từ vựng tiếng Anh'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RandomFlashcardScreen(),
                                 ),
                               ),
                             ),
-                          ),
+                          ] else
+                            _buildEnglishTopicGrid(
+                              topics: englishSuggestions,
+                              topicNames: topicNames,
+                              isWeak: englishWeak.isNotEmpty,
+                            ),
+                        ]),
                       ],
                     ),
-                  ]),
+                  ], english: true),
                 ],
               ),
             ),
@@ -1240,53 +2240,173 @@ class _LearningGoalsCardState extends State<LearningGoalsCard> {
       ],
     );
   }
-}
 
-class _StatTile extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  final String value;
+  ({IconData icon, Color bg}) _englishTopicVisual(String rawCategory) {
+    switch (rawCategory.toLowerCase()) {
+      case 'space':
+        return (icon: Icons.rocket_launch_rounded, bg: const Color(0xFFE0E7FF));
+      case 'animal':
+        return (icon: Icons.pets_rounded, bg: const Color(0xFFFEF7E0));
+      case 'fruits':
+        return (icon: Icons.local_florist_rounded, bg: const Color(0xFFFCE7F3));
+      case 'vegatable':
+      case 'vegetable':
+        return (icon: Icons.eco_rounded, bg: const Color(0xFFE0F7F4));
+      case 'transportation':
+        return (
+          icon: Icons.directions_car_rounded,
+          bg: const Color(0xFFE0E7FF),
+        );
+      case 'school':
+        return (icon: Icons.school_rounded, bg: const Color(0xFFFFEDD5));
+      case 'home':
+        return (icon: Icons.home_rounded, bg: const Color(0xFFFEF7E0));
+      case 'nature':
+        return (icon: Icons.forest_rounded, bg: const Color(0xFFE0F7F4));
+      case 'sea':
+        return (icon: Icons.waves_rounded, bg: const Color(0xFFF3E8FF));
+      case 'food':
+        return (icon: Icons.restaurant_rounded, bg: const Color(0xFFFCE7F3));
+      case 'toy':
+        return (icon: Icons.toys_rounded, bg: const Color(0xFFFCE7F3));
+      case 'clothing':
+        return (icon: Icons.checkroom_rounded, bg: const Color(0xFFFFEDD5));
+      default:
+        return (icon: Icons.menu_book_rounded, bg: AppColors.primaryLight);
+    }
+  }
 
-  const _StatTile({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.value,
-  });
+  Widget _buildEnglishTopicGrid({
+    required List<Map<String, dynamic>> topics,
+    required Map<String, String> topicNames,
+    required bool isWeak,
+  }) {
+    Widget buildTile(Map<String, dynamic> topic) {
+      final rawCategory = (topic['topic'] as String? ?? '').trim();
+      final title = topicNames[rawCategory.toLowerCase()] ?? rawCategory;
+      final correct = topic['correct'] as int? ?? 0;
+      final attempts = topic['attempts'] as int? ?? 0;
+      final visual = _englishTopicVisual(rawCategory);
+      final countColor = isWeak
+          ? const Color(0xFF5F1C00)
+          : (attempts > 0 && correct >= attempts
+                ? AppColors.primary
+                : AppColors.textSecondary);
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Icon(icon, color: color, size: 24),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+      return Semantics(
+        button: true,
+        label: 'Ôn $title, $correct trên $attempts từ đúng',
+        child: Material(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => RandomFlashcardScreen(
+                  selectedCategory: rawCategory,
+                  topicTitle: title,
                 ),
               ),
-              Text(
-                label,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.border.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: visual.bg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      visual.icon,
+                      size: 18,
+                      color: const Color(0xFF002D77),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$correct/$attempts từ',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: countColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final singleColumn =
+            constraints.maxWidth < 260 ||
+            MediaQuery.textScalerOf(context).scale(12) > 18;
+        if (singleColumn) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < topics.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                buildTile(topics[i]),
+              ],
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < topics.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: buildTile(topics[i])),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < topics.length
+                        ? buildTile(topics[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ],
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

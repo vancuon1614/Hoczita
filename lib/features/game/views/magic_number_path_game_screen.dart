@@ -5,9 +5,9 @@ import 'package:hoczita_app/features/game/utils/game_rating_logic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:async';
 import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/game_score_sync_service.dart';
-import '../../../core/constants/game_strings.dart';
 import '../../../core/widgets/mini_game_timer.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/providers/game_interaction_provider.dart';
@@ -159,15 +159,37 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
   bool _isGameOver = false;
   int _undoCount = 0;
   int _hintCount = 0;
+  bool _hintUsedToday = false;
+  static const String _dailyHintKey = 'magic_number_path_hint_date';
   int _score = 0;
   dynamic _gameActiveNotifier;
-  
+
   Offset? _lastLocalPosition;
+
+  String get _todayDateKey {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadDailyHintStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedDate = prefs.getString(_dailyHintKey);
+    if (!mounted) return;
+    setState(() {
+      _hintUsedToday = savedDate == _todayDateKey;
+    });
+  }
+
+  Future<void> _markDailyHintUsed() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dailyHintKey, _todayDateKey);
+  }
 
   @override
   void initState() {
     super.initState();
     _gameActiveNotifier = ref.read(isGameActiveProvider.notifier);
+    _loadDailyHintStatus();
     _generatePuzzle();
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -490,9 +512,11 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
   }
 
   void _useHint() {
-    if (_isGameOver || _solutionPath.isEmpty) return;
+    if (_isGameOver || _solutionPath.isEmpty || _hintUsedToday) return;
+    _markDailyHintUsed();
 
     setState(() {
+      _hintUsedToday = true;
       _hintCount++;
       if (_currentPath.isEmpty) {
         // Chưa nối: gợi ý ô số 1 đầu tiên
@@ -824,7 +848,7 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
               elevation: 0,
             ),
             child: Text(
-              GameStrings.undo,
+              'Hoàn tác',
               style: GoogleFonts.baloo2(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
@@ -862,7 +886,7 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
         // 3. Gợi ý
         Expanded(
           child: ElevatedButton(
-            onPressed: !_isGameOver ? _useHint : null,
+            onPressed: !_isGameOver && !_hintUsedToday ? _useHint : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               disabledBackgroundColor: Colors.grey.shade200,
@@ -874,7 +898,7 @@ class _MagicNumberPathGameScreenState extends ConsumerState<MagicNumberPathGameS
               elevation: 0,
             ),
             child: Text(
-              GameStrings.hint,
+              _hintUsedToday ? 'Gợi ý (0)' : 'Gợi ý (1)',
               style: GoogleFonts.baloo2(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,

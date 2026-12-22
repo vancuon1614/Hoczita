@@ -234,13 +234,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('0 (0.0⭐)'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.textContaining('⭐)'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.textContaining('⭐)'), findsOneWidget);
+      final scores = await SupabaseService.instance.getScores();
+      final metric = find.byKey(const ValueKey('activity-metric-Lượt chơi Game'));
+      await tester.ensureVisible(metric);
+      expect(find.descendant(of: metric, matching: find.text('${scores.length}')), findsOneWidget);
+      expect(find.descendant(of: metric, matching: find.text('Lượt chơi Game')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

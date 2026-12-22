@@ -14,6 +14,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/game_score_sync_service.dart';
 import '../models/word_completion_entry.dart';
 import '../utils/wend_puzzle_generator.dart';
+import '../utils/game_rating_logic.dart';
 import '../../../core/widgets/mini_game_timer.dart';
 import '../../../core/widgets/game_sound_toggle_button.dart';
 import '../../../core/services/tts_service.dart';
@@ -285,18 +286,18 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          'Quit Game?',
+          'Thoát Trò Chơi?',
           style: GoogleFonts.baloo2(fontWeight: FontWeight.bold),
         ),
         content: Text(
-          'Are you sure you want to return to level selection? Current progress will not be saved.',
+          'Bạn có chắc muốn quay lại chọn cấp độ? Tiến trình chơi hiện tại của bạn sẽ không được lưu lại.',
           style: GoogleFonts.baloo2(fontSize: 15),
         ),
         actions: [
           TextButton(
             style: AppTheme.dialogCancelStyle,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep Playing'),
+            child: const Text('Chơi tiếp'),
           ),
           ElevatedButton(
             style: AppTheme.dialogConfirmStyle,
@@ -309,7 +310,7 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
               });
               _loadHighestStars();
             },
-            child: const Text('Quit'),
+            child: const Text('Thoát'),
           ),
         ],
       ),
@@ -652,18 +653,37 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
       final duration = _selectedDifficulty == MagicWordsDifficulty.easy
           ? _secondsElapsed
           : max(1, _selectedDifficulty!.countdownSeconds - _secondsRemaining);
-      return MagicWordsReportSheet(
-        targetWords: _sortedWords.map((w) => w.word).toList(),
-        secondsElapsed: duration,
-        completionLog: _completionLog,
-        score: _score,
-        onReplay: () => _loadPuzzle(_selectedDifficulty),
-        onGoHome: () {
-          setState(() {
-            _selectedDifficulty = null;
-          });
-          _loadHighestStars();
-        },
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Stars: ${resolveWendStarRating(_errorCount, _hintCount)} / 3',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                ),
+              ),
+              Expanded(
+                child: MagicWordsReportSheet(
+                  targetWords: _sortedWords.map((w) => w.word).toList(),
+                  secondsElapsed: duration,
+                  completionLog: _completionLog,
+                  score: _score,
+                  onReplay: () => _loadPuzzle(_selectedDifficulty),
+                  onGoHome: () {
+                    setState(() {
+                      _selectedDifficulty = null;
+                    });
+                    _loadHighestStars();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -2082,14 +2102,13 @@ class _MagicWordsGameScreenState extends ConsumerState<MagicWordsGameScreen> {
         _isGameOver = true;
       });
 
-      // Tạm thời không tính sao cho mini-games có chế độ
       try {
         final levelStr = diff == MagicWordsDifficulty.easy ? '1' : (diff == MagicWordsDifficulty.medium ? '2' : '3');
         await GameScoreSyncService.instance.saveScoreParallel(
-          gameCodeOrName: 'E06',
+          gameCodeOrName: 'magic_words_${diff.name}',
           level: levelStr,
           score: score,
-          stars: 0,
+          stars: resolveWendStarRating(_errorCount, _hintCount),
           durationSeconds: duration,
           completionLog: _completionLog.map((e) => e.toJson()).toList(),
         );

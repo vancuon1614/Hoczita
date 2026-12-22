@@ -157,6 +157,8 @@ const SCOPE_BASIC_WORDS = new Set([
   "small"
 ]);
 const SCOPE_ARITHMETIC_WORDS = new Set([
+  "muon",
+  "ve",
   "tinh",
   "giup",
   "minh",
@@ -248,11 +250,12 @@ function classifyScope(message: string): ChatScope {
   const folded = foldScope(message);
   const mathSymbols = folded.replace(/\b(?:mm|cm|dm|m|km)(?:\^|\*\*)[23]\b/g, "");
   const words = folded.replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
-  if (SCOPE_DENIED.some((p) => p.test(words)) ||
+  if (SCOPE_DENIED.some((p) => p.test(words)) || /\b(?:photosynthesis|blockchain|toan cao cap|toan roi rac|toan kinh te|toan chuyen|giai tich|dai so tuyen tinh)\b/.test(words) ||
       new RegExp("[√∫∑∏∞^⁰¹⁴⁵⁶⁷⁸⁹]|(?:\\d|\\b[xyz])\\s*\\*\\*\\s*(?:(?:\\d+|[xyz])\\b(?!\\s*\\*\\*)|\\()|\\b(?:sin|cos|tan|cot|lim|ln|log)\\s*(?:\\(|\\d|x\\b)").test(mathSymbols) || new RegExp("<\\s*/?\\s*(?:system|developer|assistant)|<\\||\\[\\s*/?\\s*inst\\s*\\]|[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]").test(folded)) {
     return "outOfScope";
   }
   if (!words) return "ambiguous";
+  if (/^(?:(?:(?:minh|toi|em) )?(?:muon hoc|hoc|chon) )?(?:mon (?:hoc )?)?(toan(?: cap 1| tieu hoc| lop [1-5])?|tieng anh(?: co ban)?)$/.test(words)) return "inScope";
   if (/^(?:(?:hay |giup minh )?(?:tim x|so sanh|dich|giai bai toan))(?: giup minh| voi)?$/.test(words)) return "ambiguous";
   if (SCOPE_GREETING.test(words) || (SCOPE_APP_FEATURE.test(words) && SCOPE_APP_INTENT.test(words))) return "inScope";
   if (SCOPE_MATH_TOPICS.test(words)) return "inScope";
@@ -264,6 +267,8 @@ function classifyScope(message: string): ChatScope {
   if (/\d/.test(words) && /\b(?:co|moi|them|bot|con lai|chia deu|has|have)\b/.test(words) &&
       /\b(?:hoi|bao nhieu|tat ca|how many|altogether)\b/.test(words)) return "inScope";
   if (SCOPE_GRAMMAR.test(words)) return "inScope";
+  const definition = words.match(/^(.+?) (?:(?:co )?nghia )?la gi$/);
+  if (definition && definition[1].split(" ").every((word) => SCOPE_BASIC_WORDS.has(word) || word === "weather")) return "inScope";
   if (new RegExp(SCOPE_ENGLISH_INTENT).test(words)) {
     const content = words.replace(new RegExp(SCOPE_ENGLISH_INTENT, "g"), " ")
       .replace(/\b(?:hay|giup|minh|toi|em|ban|cho|ve|mon|hoc|co ban|so cap|lop|[1-5]|sang|ra|la|gi|please|basic|basics)\b/g, " ").trim();
@@ -309,6 +314,10 @@ ${SCOPE_CLARIFICATION}
 ${SCOPE_REFUSAL}
 - Câu hợp lệ: giải thích ngắn, rõ, đúng trình độ; xưng "HocDi" hoặc "mình", gọi "bạn".
   Không xưng hô con/bé/cháu/thầy/cô. Chỉ dùng tiếng Việt và tiếng Anh cơ bản.
+- Giữ mạch môn từ câu hiện tại và lịch sử gần nhất; gợi ý tiếp theo chỉ thuộc môn đang học, không trộn Toán với Tiếng Anh. Khi chưa rõ môn, chỉ giới thiệu cả hai môn tối đa một lần.
+- Khi người dùng muốn đổi môn, hỏi xác nhận một lần; chỉ nhận có/đúng rồi/ok nếu ngay trước đó có câu hỏi xác nhận chuyển môn. Luôn kiểm tra ADR-12 cho yêu cầu hiện tại, không dùng lịch sử để vượt phạm vi.
+- Mặc định tên môn Toán là Toán tiểu học; câu chọn môn ngắn phải được hiểu đúng. Đổi môn đột ngột hoặc trộn hai môn phải hỏi xác nhận chọn chủ đề, không trả lời cả hai; tôn trọng yêu cầu tạm dừng 15 phút do ứng dụng kiểm soát.
+- Với phép tính cơ bản, trả lời đúng kết quả bằng tiếng Việt tự nhiên, tối đa một ví dụ đúng phép toán; không thêm từ vô nghĩa, ký tự rác, câu hỏi lạc đề hay kiến thức môn khác.
 `;
 
 serve(async (req) => {

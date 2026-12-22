@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_heading.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../../core/utils/avatar_utils.dart';
@@ -166,7 +167,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: AppHeading(
                           'Hồ sơ của bạn',
                           style: GoogleFonts.baloo2(
                             fontSize: 18,

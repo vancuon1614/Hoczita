@@ -42,7 +42,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
   int _correctAnswers = 0;
 
   int? _pendingChoiceIndex;
-  bool _showHint = false;
   bool _roundAudioEnabled = true;
   bool _isAnswering = false;
   bool _canAnswer = false; // Khóa chặn spam đáp án
@@ -112,7 +111,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
         ttsPrompt: prompt,
       );
       _pendingChoiceIndex = null;
-      _showHint = false;
       _isAnswering = false;
       _canAnswer = false; // Tạm khóa để tránh spam tap từ câu trước
     });
@@ -141,6 +139,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
     final isCorrect = (chosenValue == _currentQuestionData.correctResult);
 
     setState(() {
+      _pendingChoiceIndex = index;
       _canAnswer = false;
       _isAnswering = true;
     });
@@ -157,20 +156,22 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       LearningProgressService.instance.recordMathCorrect(subject: 'math_ops');
     }
 
-    Future.delayed(const Duration(milliseconds: 700), () {
+    Future.delayed(const Duration(milliseconds: 400), () {
       if (!mounted) return;
       _animController.reset();
       if (_currentQuestion < _totalQuestions) {
         setState(() {
           _currentQuestion++;
           _pendingChoiceIndex = null;
-      _showHint = false;
           _isAnswering = false;
           _generateNewQuestion();
         });
         _speakCurrentQuestion();
       } else {
-        XpService.instance.addXp(10, reason: 'lesson_math_ops');
+        final earnedXp = _correctAnswers ~/ 3;
+        if (earnedXp > 0) {
+          XpService.instance.addXp(earnedXp, reason: 'lesson_math_ops');
+        }
         setState(() {
           _isGameOver = true;
         });
@@ -183,7 +184,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
       _currentQuestion = 1;
       _correctAnswers = 0;
       _pendingChoiceIndex = null;
-      _showHint = false;
       _isAnswering = false;
       _canAnswer = false;
       _isGameOver = false;
@@ -234,7 +234,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
 
     final q = _currentQuestionData;
     const optionLetters = ['A', 'B', 'C', 'D'];
-    final canSubmit = _canAnswer && !_isAnswering && _pendingChoiceIndex != null;
 
     Widget buildContent(bool isCompactHeight) {
       return Padding(
@@ -311,6 +310,8 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                       _buildHeaderMetric('Câu', '$_currentQuestion / $_totalQuestions'),
                       const SizedBox(width: 8),
                       _buildHeaderMetric('Đúng', '$_correctAnswers'),
+                      const SizedBox(width: 8),
+                      _buildHeaderMetric('EXP', '${_correctAnswers ~/ 3}'),
                     ],
                   ),
                 ],
@@ -341,10 +342,10 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                                 color: AppColors.primaryLight,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: Text(
-                                _showHint ? 'GỢI Ý: Tính hàng đơn vị trước, hàng chục sau' : 'THÊM BỚT',
+                              child: const Text(
+                                'THÊM BỚT',
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.4,
@@ -471,7 +472,7 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                                 return InkWell(
                                   onTap: (!_canAnswer || _isAnswering)
                                       ? null
-                                      : () => setState(() => _pendingChoiceIndex = idx),
+                                      : () => _handleChoiceTap(idx),
                                   borderRadius: BorderRadius.circular(16),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 140),
@@ -531,45 +532,6 @@ class _MathOpsLessonScreenState extends State<MathOpsLessonScreen>
                   ],
                 ],
               ),
-            ),
-            SizedBox(height: isCompactHeight ? 8 : 12),
-
-            // 4. Bottom Dock: Gợi ý + Trả lời
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => setState(() => _showHint = !_showHint),
-                    icon: const Icon(Icons.lightbulb_rounded, size: 18),
-                    label: const Text('Gợi ý', style: TextStyle(fontWeight: FontWeight.w800)),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: _showHint ? AppColors.primaryLight : AppColors.surface,
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    onPressed: canSubmit ? () => _handleChoiceTap(_pendingChoiceIndex!) : null,
-                    icon: const Icon(Icons.check_rounded, size: 18),
-                    label: const Text('Trả lời', style: TextStyle(fontWeight: FontWeight.w800)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: AppColors.textSecondary.withValues(alpha: 0.45),
-                      disabledForegroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),

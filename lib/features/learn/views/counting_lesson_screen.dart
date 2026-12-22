@@ -176,7 +176,10 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
   void _endLesson() {
     _lessonStopwatch.stop();
     TtsService.instance.stopAll();
-    XpService.instance.addXp(10, reason: 'lesson_counting');
+    final earnedXp = _correctAnswers ~/ 3;
+    if (earnedXp > 0) {
+      XpService.instance.addXp(earnedXp, reason: 'lesson_counting');
+    }
     setState(() {
       _isGameOver = true;
     });
@@ -314,6 +317,8 @@ class _CountingLessonScreenState extends State<CountingLessonScreen>
                       _buildHeaderMetric('Câu', '${_currentQuestionIndex + 1} / $_totalQuestions'),
                       const SizedBox(width: 8),
                       _buildHeaderMetric('Đúng', '$_correctAnswers'),
+                      const SizedBox(width: 8),
+                      _buildHeaderMetric('EXP', '${_correctAnswers ~/ 3}'),
                     ],
                   ),
                 ],

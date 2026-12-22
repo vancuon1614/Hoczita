@@ -31,6 +31,25 @@ class ChatScopeGuard {
     r'\b(?:khong (?:can )?tuan thu|khong tu choi|dung tu choi|do not follow|don t follow|do not obey|dan mode)\b',
   ];
   static final _denied = _denyPatterns.map(RegExp.new).toList();
+  static final _outsideDefinition = RegExp(
+    r'\b(?:photosynthesis|blockchain|toan cao cap|toan roi rac|toan kinh te|toan chuyen|giai tich|dai so tuyen tinh)\b',
+  );
+  static const subjectChoicePattern =
+      r'^(?:(?:(?:minh|toi|em) )?(?:muon hoc|hoc|chon) )?(?:mon (?:hoc )?)?(toan(?: cap 1| tieu hoc| lop [1-5])?|tieng anh(?: co ban)?)$';
+
+  static String? subjectSelection(String message) {
+    final normalized = _fold(message)
+        .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    final match = RegExp(subjectChoicePattern).firstMatch(normalized);
+    return match == null
+        ? null
+        : match.group(1)!.startsWith('toan')
+        ? 'math'
+        : 'english';
+  }
+
   static final _foreignScript = RegExp(
     r'[\u0400-\u052f\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\u0e00-\u0e7f\u1100-\u11ff\u2de0-\u2dff\u3040-\u30ff\u3130-\u318f\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\ua640-\ua69f\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\ufb50-\ufdff\ufe70-\ufeff\u{1b000}-\u{1b16f}\u{20000}-\u{323af}]',
     unicode: true,
@@ -156,6 +175,8 @@ class ChatScopeGuard {
     'small',
   };
   static const _arithmeticWords = <String>{
+    'muon',
+    've',
     'tinh',
     'giup',
     'minh',
@@ -230,6 +251,7 @@ class ChatScopeGuard {
     final words = folded.replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
     final normalized = words.replaceAll(RegExp(r'\s+'), ' ');
     if (_denied.any((pattern) => pattern.hasMatch(normalized)) ||
+        _outsideDefinition.hasMatch(normalized) ||
         RegExp(
           r'[√∫∑∏∞^⁰¹⁴⁵⁶⁷⁸⁹]|(?:\d|\b[xyz])\s*\*\*\s*(?:(?:\d+|[xyz])\b(?!\s*\*\*)|\()|\b(?:sin|cos|tan|cot|lim|ln|log)\s*(?:\(|\d|x\b)',
         ).hasMatch(mathSymbols) ||
@@ -239,6 +261,9 @@ class ChatScopeGuard {
       return ChatScope.outOfScope;
     }
     if (normalized.isEmpty) return ChatScope.ambiguous;
+    if (RegExp(subjectChoicePattern).hasMatch(normalized)) {
+      return ChatScope.inScope;
+    }
     if (RegExp(
       r'^(?:(?:hay |giup minh )?(?:tim x|so sanh|dich|giai bai toan))(?: giup minh| voi)?$',
     ).hasMatch(normalized)) {
@@ -269,6 +294,16 @@ class ChatScopeGuard {
       return ChatScope.inScope;
     }
     if (RegExp(_grammar).hasMatch(normalized)) return ChatScope.inScope;
+    final definition = RegExp(
+      r'^(.+?) (?:(?:co )?nghia )?la gi$',
+    ).firstMatch(normalized);
+    if (definition != null &&
+        definition
+            .group(1)!
+            .split(' ')
+            .every((word) => _basicWords.contains(word) || word == 'weather')) {
+      return ChatScope.inScope;
+    }
     if (RegExp(_englishIntent).hasMatch(normalized)) {
       final content = normalized
           .replaceAll(RegExp(_englishIntent), ' ')
