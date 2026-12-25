@@ -1,3 +1,4 @@
+import '../utils/leaderboard_rules.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/game_code_registry.dart';
@@ -113,17 +114,15 @@ class GameScoreSyncService {
       if (xpReward > 0) {
         final signature = '$cleanCode|$level|$score|$stars';
         final now = DateTime.now();
-        final isDuplicate = _lastXpGrantSignature == signature &&
+        final isDuplicate =
+            _lastXpGrantSignature == signature &&
             _lastXpGrantAt != null &&
             now.difference(_lastXpGrantAt!) < const Duration(seconds: 2);
         if (!isDuplicate) {
           _lastXpGrantSignature = signature;
           _lastXpGrantAt = now;
           try {
-            await XpService.instance.addXp(
-              xpReward,
-              reason: 'game_$cleanCode',
-            );
+            await XpService.instance.addXp(xpReward, reason: 'game_$cleanCode');
           } catch (e) {
             debugPrint('[GameScoreSync] Cộng EXP error: $e');
           }
@@ -141,32 +140,35 @@ class GameScoreSyncService {
   }) async {
     final cleanCode = GameCodeRegistry.getCodeFromInternalName(gameCodeOrName);
     final String primaryMyName = _resolveMemberName(null);
-    final bool isEnglish = GameCodeRegistry.isEnglishGame(cleanCode) || GameCodeRegistry.isEnglishGame(gameCodeOrName);
+    final bool isEnglish =
+        GameCodeRegistry.isEnglishGame(cleanCode) ||
+        GameCodeRegistry.isEnglishGame(gameCodeOrName);
     final String youSuffix = isEnglish ? ' (YOU)' : ' (BẠN)';
 
     // 1. Tải Bảng xếp hạng trực tiếp từ Supabase Cloud Database (Hạ tầng chính thức)
     try {
-      final supabaseLeaderboard = await SupabaseService.instance.getFilteredLeaderboard(
-        gameName: internalGameName ?? gameCodeOrName,
-      );
+      final supabaseLeaderboard = await SupabaseService.instance
+          .getFilteredLeaderboard(gameName: internalGameName ?? gameCodeOrName);
       if (supabaseLeaderboard.isNotEmpty) {
-        debugPrint('[GameScoreSync] Đã nạp thành công từ Supabase (${supabaseLeaderboard.length} người)');
+        debugPrint(
+          '[GameScoreSync] Đã nạp thành công từ Supabase (${supabaseLeaderboard.length} người)',
+        );
         final myNameClean = primaryMyName.trim().toLowerCase();
-        final mySupaUser = (SupabaseService.instance.currentUsername ?? '').trim().toLowerCase();
+        final mySupaUser = (SupabaseService.instance.currentUsername ?? '')
+            .trim()
+            .toLowerCase();
         return supabaseLeaderboard.map((item) {
           final u = (item['username'] as String? ?? '').trim();
           final uClean = u.toLowerCase();
-          final isMine = (myNameClean.isNotEmpty && uClean == myNameClean) ||
+          final isMine =
+              (myNameClean.isNotEmpty && uClean == myNameClean) ||
               (mySupaUser.isNotEmpty && uClean == mySupaUser);
           if (isMine &&
               !u.contains('(BẠN)') &&
               !u.contains('(YOU)') &&
               !u.contains('(Bạn)') &&
               !u.contains('(You)')) {
-            return {
-              ...item,
-              'username': '$u$youSuffix',
-            };
+            return {...item, 'username': '$u$youSuffix'};
           }
           return item;
         }).toList();
@@ -179,18 +181,22 @@ class GameScoreSyncService {
     try {
       final prefs = await SharedPreferences.getInstance();
       int localScore = 0;
-      if (gameCodeOrName.toLowerCase() != cleanCode.toLowerCase()) {
+      final specificGame = internalGameName ?? gameCodeOrName;
+      if (LeaderboardRules.modeOf(specificGame) != null) {
+        localScore = prefs.getInt('hoczita_best_score_$specificGame') ?? 0;
+      } else if (gameCodeOrName.toLowerCase() != cleanCode.toLowerCase()) {
         localScore = prefs.getInt('hoczita_best_score_$gameCodeOrName') ?? 0;
       }
-      if (localScore <= 0) {
+      if (localScore <= 0 && LeaderboardRules.modeOf(specificGame) == null) {
         localScore = prefs.getInt('hoczita_best_score_$cleanCode') ?? 0;
       }
-      
+
       // Sử dụng offline benchmark leaderboard để luôn hiển thị đầy đủ các bạn học sinh khác
-      final fallbackList = await SupabaseService.instance.getFilteredLeaderboard(
-        gameName: internalGameName ?? gameCodeOrName,
-        userCurrentScore: localScore,
-      );
+      final fallbackList = await SupabaseService.instance
+          .getFilteredLeaderboard(
+            gameName: internalGameName ?? gameCodeOrName,
+            userCurrentScore: localScore,
+          );
       if (fallbackList.isNotEmpty) {
         return fallbackList;
       }

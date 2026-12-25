@@ -1,3 +1,4 @@
+import '../../../core/utils/leaderboard_rules.dart';
 import '../../../core/widgets/app_heading.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -10,6 +11,9 @@ import '../../../core/services/xp_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'profile_detail_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../rewards/models/reward_shop_preview.dart';
+import '../../rewards/views/reward_shop_screen.dart';
+import '../../rewards/views/reward_shop_widgets.dart';
 
 class ProfileTab extends ConsumerStatefulWidget {
   const ProfileTab({super.key});
@@ -25,6 +29,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
   String? _avatarPath;
 
   String? _selectedGameFilter;
+  String? _selectedModeFilter;
   String _selectedTimeFilter =
       'month'; // default matches the monthly leaderboard
   bool _showFullLeaderboard = false;
@@ -33,6 +38,39 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
   String? _cachedName;
   String? _cachedAvatar;
   int? _cachedPoint;
+  RewardShopPreview? _rewardShopPreview;
+  bool _showRewardShop = false;
+  bool _openingRewardShop = false;
+
+  @override
+  void dispose() {
+    _rewardShopPreview?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openRewardShop() async {
+    if (_openingRewardShop) return;
+    _openingRewardShop = true;
+    final account = ref.read(authProvider).email;
+    try {
+      final points = await _totalScoreFuture;
+      if (!mounted || ref.read(authProvider).email != account) return;
+      setState(() {
+        _rewardShopPreview ??= RewardShopPreview(initialBalance: points);
+        _showRewardShop = true;
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa tải được số dư. Bạn thử lại nhé.'),
+          ),
+        );
+      }
+    } finally {
+      _openingRewardShop = false;
+    }
+  }
 
   @override
   void initState() {
@@ -47,6 +85,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     setState(() {
       _leaderboardFuture = _db.getFilteredLeaderboard(
         gameName: _selectedGameFilter,
+        mode: _selectedModeFilter,
         timePeriod: _selectedTimeFilter,
       );
       _totalScoreFuture = _db.getTotalScore().then((score) {
@@ -70,6 +109,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     setState(() {
       _leaderboardFuture = _db.getFilteredLeaderboard(
         gameName: _selectedGameFilter,
+        mode: _selectedModeFilter,
         timePeriod: _selectedTimeFilter,
       );
     });
@@ -141,12 +181,28 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
 
     ref.listen(authProvider, (previous, next) {
       if (previous?.email != next.email) {
+        _rewardShopPreview?.dispose();
+        _rewardShopPreview = null;
+        _showRewardShop = false;
         _refreshData();
       }
     });
 
     final username = authState.username ?? 'Học sinh';
     final email = authState.email ?? 'guest@hoczita.edu.vn';
+
+    if (_showRewardShop && _rewardShopPreview != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) setState(() => _showRewardShop = false);
+        },
+        child: RewardShopScreen(
+          preview: _rewardShopPreview!,
+          onClose: () => setState(() => _showRewardShop = false),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -195,7 +251,9 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  _buildUserCard(username, email),
+                  _buildUserCard(username),
+                  const SizedBox(height: 12),
+                  _buildRewardShopEntry(),
                   const SizedBox(height: 12),
 
                   // Filter Dropdowns Row
@@ -212,6 +270,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                           ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String?>(
+                              key: const Key('leaderboard-game-filter'),
                               value: _selectedGameFilter,
                               hint: Text(
                                 'Tất cả trò chơi',
@@ -231,7 +290,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                                 ),
                                 DropdownMenuItem<String?>(
                                   value: 'multiplication_table',
-                                  child: Text('Bảng Cửu Chương / Tính Nhanh'),
+                                  child: Text('Bảng Cửu Chương'),
                                 ),
                                 DropdownMenuItem<String?>(
                                   value: 'flashcard_speed',
@@ -278,6 +337,10 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                                   child: Text('Magic Number Path'),
                                 ),
                                 DropdownMenuItem<String?>(
+                                  value: 'math_bubbles',
+                                  child: Text('Bong bóng Toán học'),
+                                ),
+                                DropdownMenuItem<String?>(
                                   value: 'sudoku',
                                   child: Text('Sudoku'),
                                 ),
@@ -285,6 +348,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                               onChanged: (val) {
                                 setState(() {
                                   _selectedGameFilter = val;
+                                  _selectedModeFilter = null;
                                   _updateLeaderboard();
                                 });
                               },
@@ -341,6 +405,36 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  if (LeaderboardRules.modeGames.contains(
+                    _selectedGameFilter,
+                  )) ...[
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('leaderboard-mode-$_selectedGameFilter'),
+                      initialValue: _selectedModeFilter ?? 'all',
+                      decoration: const InputDecoration(
+                        labelText: 'Chế độ',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text('Tất cả chế độ'),
+                        ),
+                        ...LeaderboardRules.modes.entries.map(
+                          (mode) => DropdownMenuItem(
+                            value: mode.key,
+                            child: Text(mode.value),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        _selectedModeFilter = value == 'all' ? null : value;
+                        _updateLeaderboard();
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: _leaderboardFuture,
                     builder: (context, snapshot) {
@@ -707,17 +801,26 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          name + (isMe ? ' (Bạn)' : ''),
-                          style: GoogleFonts.baloo2(
-                            fontSize: 13,
-                            fontWeight: isMe
-                                ? FontWeight.bold
-                                : FontWeight.w600,
-                            color: isMe
-                                ? AppColors.primary
-                                : const Color(0xFF334155),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name + (isMe ? ' (Bạn)' : ''),
+                              style: GoogleFonts.baloo2(
+                                fontSize: 13,
+                                fontWeight: isMe
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                color: isMe
+                                    ? AppColors.primary
+                                    : const Color(0xFF334155),
+                              ),
+                            ),
+                            if (isMe && _rewardShopPreview?.activeTitle != null)
+                              RewardTitleChip(
+                                offer: _rewardShopPreview!.activeTitle!,
+                              ),
+                          ],
                         ),
                       ),
                       Text(
@@ -826,6 +929,10 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
             ),
           ),
           const SizedBox(height: 6),
+          if (isMe && _rewardShopPreview?.activeTitle != null) ...[
+            RewardTitleChip(offer: _rewardShopPreview!.activeTitle!),
+            const SizedBox(height: 4),
+          ],
           Text(
             name,
             maxLines: 1,
@@ -878,11 +985,72 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     );
   }
 
-  Widget _buildUserCard(String username, String email) {
+  Widget _buildRewardShopEntry() => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: AppColors.border),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      key: const Key('open-reward-shop'),
+      onTap: _openRewardShop,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const RewardShopIcon(),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Cửa hàng quy đổi',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  FutureBuilder<int>(
+                    future: _totalScoreFuture,
+                    builder: (context, snapshot) => Text(
+                      '${_rewardShopPreview?.balance ?? snapshot.data ?? _cachedPoint ?? 0} điểm · Xem thử',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF92500B),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Đổi gợi ý học tập và khám phá danh hiệu nổi bật',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.primary,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildUserCard(String username) {
     final String displayName =
         (username.trim().isNotEmpty && username != 'Học sinh')
-            ? username
-            : (_cachedName ?? username);
+        ? username
+        : (_cachedName ?? username);
     final String activeAvatar = _cachedAvatar ?? _avatarPath ?? '';
     final ImageProvider? avatarImage = resolveAvatarImage(activeAvatar);
 
@@ -929,23 +1097,22 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  displayName,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  email,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.baloo2(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      displayName,
+                      style: GoogleFonts.baloo2(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (_rewardShopPreview?.activeTitle case final title?)
+                      RewardTitleChip(offer: title),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 // Score info
@@ -983,6 +1150,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
                                 child: Text(
                                   '${xpState.xpInCurrentLevel}/${xpState.xpForNextLevel} XP',
                                   key: const Key('profile-xp-label'),
+                                  textAlign: TextAlign.right,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.baloo2(

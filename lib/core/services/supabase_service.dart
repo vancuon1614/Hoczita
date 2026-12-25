@@ -1,3 +1,4 @@
+import '../utils/leaderboard_rules.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -6,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/supabase_constants.dart';
-import '../constants/game_code_registry.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -628,23 +628,14 @@ class SupabaseService {
   Future<List<Map<String, dynamic>>> getFilteredLeaderboard({
     String? gameName,
     String timePeriod = 'all', // 'all', 'month', 'year'
+    String? mode,
     int? userCurrentScore,
   }) async {
     if (isOfflineDemoMode) {
       final myUser = _mockUsername ?? 'Bạn';
-      int myScore = 0;
-      if (gameName == null) {
-        myScore = _mockTotalScore;
-      } else {
-        final gameScores = _mockScores
-            .where((s) {
-              final g = s['game_name']?.toString() ?? '';
-              return _isGameMatch(g, gameName);
-            })
-            .map((s) => s['score'] as int? ?? 0)
-            .toList();
-        myScore = gameScores.isEmpty ? 0 : gameScores.reduce(max);
-      }
+      final ownRows = _mockScores.map((row) => {...row, 'profile_id':'demo', 'profiles':{'username':myUser}});
+      final ownBest = LeaderboardRules.bestScores(ownRows,game:gameName,mode:mode,timePeriod:timePeriod);
+      int myScore = ownBest.isEmpty ? 0 : ownBest.first['total_score'] as int;
 
       if (userCurrentScore != null && userCurrentScore > myScore) {
         myScore = userCurrentScore;
@@ -661,10 +652,24 @@ class SupabaseService {
     }
 
     try {
-      var query = client
-          .from('game_scores')
-          .select('score, game_name, completed_at, profiles(username, avatar_url)');
+      final candidates = await _leaderboardRows(timePeriod: timePeriod);
+      if (gameName != null && userCurrentScore != null && userCurrentScore > 0 && mode == null) {
+        candidates.add({'profile_id':client.auth.currentUser?.id,'game_name':gameName,'score':userCurrentScore,
+          'completed_at':DateTime.now().toIso8601String(),'profiles':{'username':currentUsername ?? 'Bạn'}});
+      }
+      return LeaderboardRules.bestScores(candidates,game:gameName,mode:mode,timePeriod:timePeriod);
+    } catch (e) {
+      debugPrint('Get filtered leaderboard error: $e');
+      return [];
+    }
+  }
 
+  Future<List<Map<String,dynamic>>> _leaderboardRows({String? profileId, String timePeriod = 'all'}) async {
+    var query = client
+          .from('game_scores')
+          .select('profile_id, score, game_name, completed_at, profiles(username, avatar_url)');
+
+    if (profileId != null) query = query.eq('profile_id', profileId);
       final DateTime now = DateTime.now();
       DateTime? startDate;
       if (timePeriod == 'month') {
@@ -677,176 +682,14 @@ class SupabaseService {
         query = query.gte('completed_at', startDate.toIso8601String());
       }
 
-      final response = await query.order('completed_at', ascending: true);
-      final List<dynamic> rows = response as List<dynamic>;
-
-      // Khử trùng lặp (deduplication):
-      // Nếu cùng 1 người chơi có các lần lưu cùng điểm số trong vòng 15 giây
-      // (do game screen và sync service cùng lưu đồng thời), chỉ giữ lại 1 bản ghi duy nhất.
-      final Map<String, Map<String, dynamic>> lastSubmissionByUser = {};
-      final List<Map<String, dynamic>> dedupedRows = [];
-
-      for (final raw in rows) {
-        final row = raw as Map<String, dynamic>;
-        final profile = row['profiles'] as Map<String, dynamic>?;
-        final String username = profile?['username']?.toString() ?? 'Ẩn danh';
-        final int score = row['score'] as int? ?? 0;
-        final String rawGameName = row['game_name']?.toString() ?? '';
-
-        // Bỏ qua các bản ghi test cũ của Bảng cửu chương có điểm bất thường (>= 300) theo Phương án B
-        if (_isGameMatch(rawGameName, 'multiplication_table') && score >= 300) {
-          continue;
-        }
-
-        final String? completedAtStr = row['completed_at']?.toString();
-        final DateTime? completedAt = completedAtStr != null ? DateTime.tryParse(completedAtStr) : null;
-
-        if (completedAt != null && lastSubmissionByUser.containsKey(username)) {
-          final last = lastSubmissionByUser[username]!;
-          final lastScore = last['score'] as int;
-          final lastTime = last['time'] as DateTime;
-          final diffSec = completedAt.difference(lastTime).inSeconds.abs();
-
-          if (diffSec <= 15 && score == lastScore) {
-            // Bản ghi trùng lặp trong 15s -> Bỏ qua
-            continue;
-          }
-        }
-
-        if (completedAt != null) {
-          lastSubmissionByUser[username] = {
-            'score': score,
-            'time': completedAt,
-            'game_name': rawGameName,
-          };
-        }
-
-        dedupedRows.add(row);
+    final candidates = <Map<String,dynamic>>[];
+      const pageSize = 1000;
+      for (var offset = 0; ; offset += pageSize) {
+        final page = await query.order('completed_at', ascending: true).order('id', ascending: true).range(offset,offset+pageSize-1);
+        candidates.addAll((page as List).map((row) => Map<String,dynamic>.from(row as Map)));
+        if (page.length < pageSize) break;
       }
-
-      final Map<String, int> userScores = {};
-      final Map<String, String?> userAvatars = {};
-
-      for (final row in dedupedRows) {
-        final profile = row['profiles'] as Map<String, dynamic>?;
-        final String username = profile?['username']?.toString() ?? 'Ẩn danh';
-        final String? avatarUrl = profile?['avatar_url']?.toString();
-        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-          userAvatars[username] = avatarUrl;
-        }
-        final int score = row['score'] as int? ?? 0;
-        final String rawGameName = row['game_name']?.toString() ?? '';
-
-        if (gameName != null) {
-          if (!_isGameMatch(rawGameName, gameName)) {
-            continue;
-          }
-          // Xếp hạng game riêng lẻ: lấy điểm cao nhất (high score) của mỗi người chơi trong game đó
-          userScores[username] = max(userScores[username] ?? 0, score);
-        } else {
-          // BXH tổng: cộng dồn điểm các game
-          userScores[username] = (userScores[username] ?? 0) + score;
-        }
-      }
-
-      if (userCurrentScore != null && userCurrentScore > 0) {
-        final currentName = currentUsername ?? 'Bạn';
-        // Tìm xem người chơi này đã có sẵn tên hoặc alias trong userScores hay chưa
-        String matchedKey = currentName;
-        final emailPrefix = currentUserEmail?.split('@')[0].toLowerCase();
-        for (final k in userScores.keys) {
-          final kLower = k.toLowerCase();
-          if (kLower == currentName.toLowerCase() ||
-              (emailPrefix != null && emailPrefix.isNotEmpty && kLower == emailPrefix)) {
-            matchedKey = k;
-            break;
-          }
-        }
-        if (gameName != null) {
-          userScores[matchedKey] = max(userScores[matchedKey] ?? 0, userCurrentScore);
-        } else {
-          if ((userScores[matchedKey] ?? 0) < userCurrentScore) {
-            userScores[matchedKey] = userCurrentScore;
-          }
-        }
-      }
-
-      final List<Map<String, dynamic>> leaderboard = userScores.entries.map((entry) {
-        return {
-          'username': entry.key,
-          'total_score': entry.value,
-          'avatar_url': userAvatars[entry.key],
-        };
-      }).toList();
-
-      leaderboard.sort((a, b) => (b['total_score'] as int).compareTo(a['total_score'] as int));
-
-      // Đối với BXH game riêng lẻ (gameName != null): CHỈ hiển thị những người đã thực sự chơi game đó
-      // Đối với BXH tổng thể (gameName == null): nếu chưa đủ 10 người, bổ sung tài khoản từ profiles
-      if (gameName == null && leaderboard.length < 10) {
-        final existingNames = leaderboard
-            .map((e) => (e['username'] as String? ?? '').trim().toLowerCase())
-            .toSet();
-
-        try {
-          final profileRes = await client
-              .from('profiles')
-              .select('username, avatar_url, total_score')
-              .order('total_score', ascending: false)
-              .limit(20);
-
-          final List<dynamic> profileList = profileRes as List<dynamic>;
-          for (final raw in profileList) {
-            final p = raw as Map<String, dynamic>;
-            final String u = (p['username'] as String? ?? '').trim();
-            final uLower = u.toLowerCase();
-
-            if (u.isNotEmpty && !existingNames.contains(uLower)) {
-              existingNames.add(uLower);
-              final int pScore = timePeriod == 'all' ? (p['total_score'] as int? ?? 0) : 0;
-              leaderboard.add({
-                'username': u,
-                'total_score': pScore,
-                'avatar_url': p['avatar_url'],
-              });
-              if (leaderboard.length >= 10) break;
-            }
-          }
-        } catch (e) {
-          debugPrint('Fill remaining leaderboard error: $e');
-        }
-
-        // Bổ sung học sinh tiêu biểu nếu vẫn chưa đủ
-        const defaultMockNames = [
-          'Minh Anh', 'Bảo Nam', 'Lan Chi', 'Gia Bách', 
-          'Hải Đăng', 'Khánh An', 'Tuệ Mẫn', 'Đức Khang', 'Bảo Châu', 'Hoàng Long'
-        ];
-        int mockIdx = 0;
-        while (leaderboard.length < 10 && mockIdx < defaultMockNames.length) {
-          final mockName = defaultMockNames[mockIdx++];
-          if (!existingNames.contains(mockName.toLowerCase())) {
-            existingNames.add(mockName.toLowerCase());
-            leaderboard.add({
-              'username': mockName,
-              'total_score': 0,
-              'avatar_url': null,
-            });
-          }
-        }
-
-        leaderboard.sort((a, b) => (b['total_score'] as int).compareTo(a['total_score'] as int));
-      }
-
-      return leaderboard.take(10).toList();
-    } catch (e) {
-      debugPrint('Get filtered leaderboard error: $e');
-      final myUser = currentUsername ?? 'Bạn';
-      return _getMockLeaderboardForGame(
-        gameName: gameName,
-        myUser: myUser,
-        myScore: userCurrentScore ?? 0,
-      );
-    }
+    return candidates;
   }
 
   /// Bảng điểm chuẩn mực mẫu theo từng trò chơi riêng lẻ
@@ -875,46 +718,8 @@ class SupabaseService {
     }
   }
 
-  bool _isGameMatch(String rawGameName, String filterGame) {
-    final cleanRaw = rawGameName.trim().toLowerCase();
-    final cleanFilter = filterGame.trim().toLowerCase();
+  bool _isGameMatch(String rawGameName, String filterGame) => LeaderboardRules.matches(rawGameName, filterGame);
 
-    // 1. Trùng khớp chính xác hoặc cùng prefix (ví dụ: multiplication_table vs multiplication_table_mixed)
-    if (cleanRaw == cleanFilter ||
-        cleanRaw.startsWith('${cleanFilter}_') ||
-        cleanFilter.startsWith('${cleanRaw}_')) {
-      return true;
-    }
-
-    // 2. Phân lập riêng các trò chơi con có đặc thù riêng biệt
-    final isFilterBubbleMath = cleanFilter.startsWith('math_bubbles') || cleanFilter.startsWith('bong_bong_toan');
-    final isRawBubbleMath = cleanRaw.startsWith('math_bubbles') || cleanRaw.startsWith('bong_bong_toan');
-    if (isFilterBubbleMath != isRawBubbleMath && (isFilterBubbleMath || isRawBubbleMath)) {
-      return false;
-    }
-
-    final isFilterMultiplication = cleanFilter.startsWith('multiplication_table') || cleanFilter.startsWith('bang_cuu_chuong');
-    final isRawMultiplication = cleanRaw.startsWith('multiplication_table') || cleanRaw.startsWith('bang_cuu_chuong');
-    if (isFilterMultiplication != isRawMultiplication && (isFilterMultiplication || isRawMultiplication)) {
-      return false;
-    }
-
-    final isFilterBubbleEng = cleanFilter.startsWith('english_bubbles') || cleanFilter.startsWith('bong_bong_tieng_anh');
-    final isRawBubbleEng = cleanRaw.startsWith('english_bubbles') || cleanRaw.startsWith('bong_bong_tieng_anh');
-    if (isFilterBubbleEng != isRawBubbleEng && (isFilterBubbleEng || isRawBubbleEng)) {
-      return false;
-    }
-
-    // 3. Quy chuẩn qua mã game chuẩn (E01..E06, M01..M06)
-    final filterCode = GameCodeRegistry.getCodeFromInternalName(cleanFilter).toUpperCase();
-    final rawCode = GameCodeRegistry.getCodeFromInternalName(cleanRaw).toUpperCase();
-
-    if (filterCode.isNotEmpty && rawCode.isNotEmpty && filterCode == rawCode) {
-      return true;
-    }
-
-    return false;
-  }
 
   List<Map<String, dynamic>> _getMockLeaderboardForGame({
     required String? gameName,
@@ -958,13 +763,17 @@ class SupabaseService {
     int? currentScore,
   }) async {
     try {
+      final ownScores = isOfflineDemoMode ? _mockScores : client.auth.currentUser == null ? <Map<String,dynamic>>[] : await _leaderboardRows(profileId:client.auth.currentUser!.id);
+      final mine = ownScores.where((row) => isOfflineDemoMode || row['profile_id'] == client.auth.currentUser?.id);
+      final ownBest = LeaderboardRules.bestScores(mine.map((row) => {...row, 'profile_id':'current'}),game:gameName);
+      final resolvedScore = max(currentScore ?? 0, ownBest.isEmpty ? 0 : ownBest.first['total_score'] as int);
       final leaderboard = await getFilteredLeaderboard(
         gameName: gameName,
-        userCurrentScore: currentScore,
+        userCurrentScore: resolvedScore,
       );
       final myUser = currentUsername ?? 'Bạn';
       int rank = -1;
-      int bestScore = currentScore ?? 0;
+      int bestScore = resolvedScore;
 
       for (int i = 0; i < leaderboard.length; i++) {
         final entry = leaderboard[i];
@@ -983,11 +792,11 @@ class SupabaseService {
       }
 
       if (rank == -1) {
-        if (currentScore != null && currentScore > 0) {
+        if (resolvedScore > 0) {
           rank = 1;
           for (final entry in leaderboard) {
             final s = entry['total_score'] as int? ?? 0;
-            if (s > currentScore) {
+            if (s > resolvedScore) {
               rank++;
             }
           }

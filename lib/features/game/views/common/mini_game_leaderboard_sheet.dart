@@ -1,3 +1,4 @@
+import '../../../../core/utils/leaderboard_rules.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,7 +8,7 @@ import '../../../../core/services/supabase_service.dart';
 import '../../../../core/services/game_score_sync_service.dart';
 import '../../../../core/utils/avatar_utils.dart';
 
-class MiniGameLeaderboardSheet extends StatelessWidget {
+class MiniGameLeaderboardSheet extends StatefulWidget {
   final String gameName;
   final String gameTitle;
   final List<Map<String, dynamic>>? initialLeaderboard;
@@ -40,6 +41,28 @@ class MiniGameLeaderboardSheet extends StatelessWidget {
       ),
     );
   }
+
+  @override
+  State<MiniGameLeaderboardSheet> createState() => _MiniGameLeaderboardSheetState();
+}
+
+class _MiniGameLeaderboardSheetState extends State<MiniGameLeaderboardSheet> {
+  String? _mode;
+  late Future<List<Map<String,dynamic>>> _leaderboard;
+  String get gameName {
+    final base = LeaderboardRules.gameOf(widget.gameName);
+    return _mode == null ? base : '${base}_$_mode';
+  }
+  String get gameTitle => widget.gameTitle;
+  bool? get isEnglish => widget.isEnglish;
+  @override
+  void initState() {
+    super.initState();
+    _mode = LeaderboardRules.modeOf(widget.gameName);
+    _leaderboard = widget.initialLeaderboard?.isNotEmpty == true
+      ? Future.value(widget.initialLeaderboard!) : _load();
+  }
+  Future<List<Map<String,dynamic>>> _load() => GameScoreSyncService.instance.fetchLeaderboardWithFallback(gameCodeOrName:gameName,internalGameName:gameName);
 
   @override
   Widget build(BuildContext context) {
@@ -119,15 +142,19 @@ class MiniGameLeaderboardSheet extends StatelessWidget {
               ),
               const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
 
+              if (LeaderboardRules.modeGames.contains(LeaderboardRules.gameOf(widget.gameName)))
+                Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:DropdownButtonFormField<String>(
+                  key:const Key('result-leaderboard-mode'),
+                  initialValue:_mode ?? 'all',
+                  decoration:const InputDecoration(labelText:'Chế độ'),
+                  items:[const DropdownMenuItem(value:'all',child:Text('Tất cả chế độ')),
+                    ...LeaderboardRules.modes.entries.map((mode)=>DropdownMenuItem(value:mode.key,child:Text(mode.value)))],
+                  onChanged:(value) => setState(() { _mode=value == 'all' ? null : value; _leaderboard=_load(); }),
+                )),
               // Leaderboard Body
               Expanded(
-                child: initialLeaderboard != null && initialLeaderboard!.isNotEmpty
-                    ? _buildList(context, initialLeaderboard!, english)
-                    : FutureBuilder<List<Map<String, dynamic>>>(
-                        future: GameScoreSyncService.instance.fetchLeaderboardWithFallback(
-                          gameCodeOrName: gameName,
-                          internalGameName: gameName,
-                        ),
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _leaderboard,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState == ConnectionState.waiting) {
                             return const Center(child: CircularProgressIndicator());
